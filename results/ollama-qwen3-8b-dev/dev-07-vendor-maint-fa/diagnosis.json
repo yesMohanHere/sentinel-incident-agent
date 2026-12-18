@@ -1,0 +1,246 @@
+{
+  "incident": {
+    "alert_id": "ALR-12150330-710",
+    "policy": "raw.scan_events ingest freshness",
+    "fired_at": "2026-12-15T03:31:00Z",
+    "world": "dev-07-vendor-maint-fa",
+    "investigated_at_world_time": "2026-12-15T04:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The freshness issue in bq/raw.scan_events is directly linked to TrackHub's scheduled maintenance, which caused ingestion to halt. The logs confirm repeated 503 errors during the maintenance window, and the freshness metric dropped to zero after the maintenance ended.",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "[COMPLETED] TrackHub status page / TrackHub Events API (global) 2026-12-15T03:00:00Z -> 2026-12-15T03:35:00Z: Scheduled maintenance: Events API"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "7 log entries in [2026-12-14T22:35:00Z, 2026-12-15T04:35:00Z]"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-15T04:30:00Z"
+      }
+    ]
+  },
+  "failure_domain": "gcp_service",
+  "severity": "SEV2",
+  "affected_components": [
+    "bq/raw.scan_events",
+    "dataflow/scan-stream",
+    "cloudrun/scan-ingestor",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "bq/ops.dq_results",
+    "cloudrun/eta-api"
+  ],
+  "impact": "The freshness issue in bq/raw.scan_events caused downstream pipelines like composer/shipment_marts and bq/mart.fct_shipments to fail or degrade, impacting data quality and the ETA API's ability to serve fresh data.",
+  "root_cause": {
+    "summary": "TrackHub's scheduled maintenance caused the Events API to return 503 Service Unavailable, halting data ingestion into bq/raw.scan_events.",
+    "component": "cloudrun/scan-ingestor",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Scheduled maintenance: Events API"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Trigger",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Scheduled maintenance: Events API"
+        }
+      ]
+    },
+    {
+      "step": "Impact",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+        }
+      ]
+    },
+    {
+      "step": "Symptom",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "anomalous points (robust z>5): 7; first at 2026-12-15T03:00:00Z value=0.95; last at 2026-12-15T03:30:00Z value=30.95; peak=30.95"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-15T04:30:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-15T03:00:00Z",
+      "event": "TrackHub maintenance started",
+      "evidence_id": "E7"
+    },
+    {
+      "at": "2026-12-15T03:00:00Z",
+      "event": "First 503 error in scan-ingestor",
+      "evidence_id": "E8"
+    },
+    {
+      "at": "2026-12-15T03:30:00Z",
+      "event": "Peak freshness delay of 30.95 minutes",
+      "evidence_id": "E3"
+    },
+    {
+      "at": "2026-12-15T04:30:00Z",
+      "event": "Freshness metric returned to 0.00",
+      "evidence_id": "E9"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "H1",
+      "verdict": "supported",
+      "reason": "The freshness issue is directly linked to TrackHub's scheduled maintenance, which caused ingestion to halt, as evidenced by the 503 errors and the freshness metric drop."
+    },
+    {
+      "hypothesis": "H2",
+      "verdict": "refuted",
+      "reason": "No code changes to scan-ingestor were found that could have caused the issue, and the freshness metric returned to normal after the maintenance ended."
+    }
+  ],
+  "confidence": {
+    "score": 0.95,
+    "level": "high",
+    "rationale": "The freshness issue is directly linked to TrackHub's scheduled maintenance, which caused ingestion to halt. The logs confirm repeated 503 errors during the maintenance window, and the freshness metric dropped to zero after the maintenance ended. No code changes to scan-ingestor were found that could have caused the issue, and the freshness metric returned to normal after the maintenance ended."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 2,
+    "errors": [],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797594312.3559043,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E7"
+          ],
+          "id": "H1",
+          "next_check": "Verify if ingestion resumes after TrackHub maintenance",
+          "statement": "The freshness issue is due to TrackHub's scheduled maintenance causing data ingestion to halt.",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E4"
+          ],
+          "id": "H2",
+          "next_check": "Check recent code changes to scan-ingestor",
+          "statement": "The freshness issue is caused by a code change in scan-ingestor preventing data ingestion.",
+          "status": "open"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "detect"
+    },
+    {
+      "t": 1797594403.7140675,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E7",
+            "E8"
+          ],
+          "id": "H1",
+          "next_check": "Check if ingestion resumes after TrackHub maintenance",
+          "statement": "The freshness issue is due to TrackHub's scheduled maintenance causing data ingestion to halt.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E4"
+          ],
+          "id": "H2",
+          "next_check": "Review scan-ingestor code changes",
+          "statement": "The freshness issue is caused by a code change in scan-ingestor preventing data ingestion.",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    },
+    {
+      "t": 1797594450.0753849,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E7",
+            "E8",
+            "E9"
+          ],
+          "id": "H1",
+          "next_check": "Verify ingestion resumption",
+          "statement": "The freshness issue is due to TrackHub's scheduled maintenance causing data ingestion to halt.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E4"
+          ],
+          "id": "H2",
+          "next_check": "Review scan-ingestor code changes",
+          "statement": "The freshness issue is caused by a code change in scan-ingestor preventing data ingestion.",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

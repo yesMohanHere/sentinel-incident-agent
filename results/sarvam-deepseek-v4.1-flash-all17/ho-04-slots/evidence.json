@@ -1,0 +1,248 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-14T12:35:00Z\nTelemetry available from 2026-12-11T12:35:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12141005-371\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"mart.delivery_kpis freshness SLA\",\n  \"fired_at\": \"2026-12-14T10:06:00Z\",\n  \"resource\": \"bq/mart.delivery_kpis\",\n  \"metric\": \"custom.googleapis.com/table/freshness_minutes\",\n  \"condition\": \"value > 90 minutes for 10 minutes\",\n  \"observed_value\": 97.8,\n  \"monitoring_priority_label\": \"P1\",\n  \"description\": \"Delivery KPI table not refreshed within its 90 minute SLA.\"\n}",
+    "retrieved_at": 1797597471.7652538,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/mart.delivery_kpis",
+      "depth": 3
+    },
+    "content": "bq/mart.delivery_kpis\n  type: bigquery_table\n  tier: 1\n  owner: data-eng\n  description: Hourly delivery KPIs (SLA: fresh within 90 min)\n  code/config: sql/agg_delivery_kpis.sql\n  SLA: updated within 90 minutes\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n- looker/ontime-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1797597471.765673,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/mart.delivery_kpis",
+      "start": "2026-12-14T04:06:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis\nwindow [2026-12-14T04:06:00Z, 2026-12-14T12:35:00Z], 101 points (5 min resolution)\nbaseline (24h before window start): median=15.83 MAD=14.95 n=288\nin window: min=0.00 max=222.78 mean=58.88 last=0.00 at 2026-12-14T12:30:00Z\nanomalous points (robust z>5): 20; first at 2026-12-14T10:35:00Z value=127.78; last at 2026-12-14T12:10:00Z value=222.78; peak=222.78\nseries (downsampled):\n  2026-12-14T04:10:00Z 43.95\n  2026-12-14T04:20:00Z 0.00\n  2026-12-14T04:30:00Z 2.22\n  2026-12-14T04:40:00Z 12.22\n  2026-12-14T04:50:00Z 22.22\n  2026-12-14T05:00:00Z 32.22\n  2026-12-14T05:10:00Z 42.22\n  2026-12-14T05:20:00Z 0.00\n  2026-12-14T05:30:00Z 3.97\n  2026-12-14T05:40:00Z 13.97\n  2026-12-14T05:50:00Z 23.97\n  2026-12-14T06:00:00Z 33.97\n  2026-12-14T06:10:00Z 43.97\n  2026-12-14T06:20:00Z 0.00\n  2026-12-14T06:30:00Z 3.88\n  2026-12-14T06:40:00Z 13.88\n  2026-12-14T06:50:00Z 23.88\n  2026-12-14T07:00:00Z 33.88\n  2026-12-14T07:10:00Z 43.88\n  2026-12-14T07:20:00Z 0.00\n  2026-12-14T07:30:00Z 1.88\n  2026-12-14T07:40:00Z 11.88\n  2026-12-14T07:50:00Z 21.88\n  2026-12-14T08:00:00Z 31.88\n  2026-12-14T08:10:00Z 41.88\n  2026-12-14T08:20:00Z 0.00\n  2026-12-14T08:30:00Z 2.78\n  2026-12-14T08:40:00Z 12.78\n  2026-12-14T08:50:00Z 22.78\n  2026-12-14T09:00:00Z 32.78\n  2026-12-14T09:10:00Z 42.78\n  2026-12-14T09:20:00Z 52.78\n  2026-12-14T09:30:00Z 62.78\n  2026-12-14T09:40:00Z 72.78\n  2026-12-14T09:50:00Z 82.78\n  2026-12-14T10:00:00Z 92.78\n  2026-12-14T10:10:00Z 102.78\n  2026-12-14T10:20:00Z 112.78\n  2026-12-14T10:30:00Z 122.78\n  2026-12-14T10:40:00Z 132.78\n  2026-12-14T10:50:00Z 142.78\n  2026-12-14T11:00:00Z 152.78\n  2026-12-14T11:10:00Z 162.78\n  2026-12-14T11:20:00Z 172.78\n  2026-12-14T11:30:00Z 182.78\n  2026-12-14T11:40:00Z 192.78\n  2026-12-14T11:50:00Z 202.78\n  2026-12-14T12:00:00Z 212.78\n  2026-12-14T12:10:00Z 222.78\n  2026-12-14T12:20:00Z 0.00\n  2026-12-14T12:30:00Z 0.00",
+    "retrieved_at": 1797597471.76782,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T06:06:00Z",
+      "limit": 25
+    },
+    "content": "9 log entries in [2026-12-14T06:06:00Z, 2026-12-14T12:35:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/shipment_marts ERROR: Task shipment_marts.stg_scans (try <n>/<n>) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  (first 2026-12-14T09:15:26Z, last 2026-12-14T11:16:42Z)\n  x3    composer/shipment_marts ERROR: Task shipment_marts.agg_delivery_kpis (try <n>/<n>) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  (first 2026-12-14T10:30:47Z, last 2026-12-14T10:37:37Z)\n  x3    composer/shipment_marts ERROR: Task shipment_marts.fct_shipments (try <n>/<n>) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  (first 2026-12-14T10:49:42Z, last 2026-12-14T10:56:01Z)\nENTRIES (newest 9):\n2026-12-14T09:15:26Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T09:15:00Z\", \"task_id\": \"stg_scans\"}\n2026-12-14T10:16:22Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"stg_scans\"}\n2026-12-14T10:30:47Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-14T10:34:18Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 2/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-14T10:37:37Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 3/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-14T10:49:42Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"fct_shipments\"}\n2026-12-14T10:52:26Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 2/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"fct_shipments\"}\n2026-12-14T10:56:01Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 3/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"fct_shipments\"}\n2026-12-14T11:16:42Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {\"run_id\": \"scheduled__2026-12-14T11:15:00Z\", \"task_id\": \"stg_scans\"}",
+    "retrieved_at": 1797597471.791754,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T22:06:00Z",
+      "limit": 12
+    },
+    "content": "2 task instances in [2026-12-13T22:06:00Z, 2026-12-14T12:35:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis failed: 1\n  shipment_marts.fct_shipments failed: 1\nLATEST 2:\nstart=2026-12-14T10:36:37Z | end=2026-12-14T10:37:37Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=3 | state=failed | duration_s=60 | bq_job_id=bqjob_202612141036_00349 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:54:39Z | end=2026-12-14T10:56:01Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=3 | state=failed | duration_s=82 | bq_job_id=bqjob_202612141054_00354 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout",
+    "retrieved_at": 1797597471.8073578,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T22:06:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-12T22:06:00Z, 2026-12-14T12:35:00Z]:\n2026-12-13T14:47:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T01:35:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T08:03:13Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-14T09:05:00Z [terraform_apply] bq-reservation/prod-batch by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -> 50  details={\"plan\": \"1 to change\", \"commit_message\": \"finops: right-size prod-batch reservation\"}",
+    "retrieved_at": 1797597471.8077996,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-13T10:06:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-13T10:06:00Z, 2026-12-14T12:35:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797597471.8095412,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "start": "2026-12-14T08:30:00Z",
+      "limit": 30
+    },
+    "content": "16 BigQuery jobs in [2026-12-14T08:30:00Z, 2026-12-14T12:35:00Z]; durations: median=1770s max=3256s\nERROR PATTERNS:\n  x9 Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nLATEST 16:\ncreated=2026-12-14T09:15:14Z | job_id=bqjob_202612140915_00344 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T09:17:38Z | job_id=bqjob_202612140917_00345 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1645 | total_slot_ms=25849439\ncreated=2026-12-14T09:45:10Z | job_id=bqjob_202612140945_00346 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=2655 | total_slot_ms=43434049\ncreated=2026-12-14T09:55:00Z | job_id=bqjob_202612140955_00385 | job_type=QUERY | principal=[MASKED:email] | label=adhoc | reservation=prod-batch | duration_s=25 | total_slot_ms=4060799\ncreated=2026-12-14T10:15:29Z | job_id=bqjob_202612141015_00350 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:18:29Z | job_id=bqjob_202612141018_00351 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1770 | total_slot_ms=27723711\ncreated=2026-12-14T10:29:35Z | job_id=bqjob_202612141029_00347 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:33:04Z | job_id=bqjob_202612141033_00348 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:36:37Z | job_id=bqjob_202612141036_00349 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:48:12Z | job_id=bqjob_202612141048_00352 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:51:48Z | job_id=bqjob_202612141051_00353 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T10:54:39Z | job_id=bqjob_202612141054_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T11:15:23Z | job_id=bqjob_202612141115_00355 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\ncreated=2026-12-14T11:19:00Z | job_id=bqjob_202612141119_00356 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1925 | total_slot_ms=42597711\ncreated=2026-12-14T11:51:10Z | job_id=bqjob_202612141151_00357 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=3256 | total_slot_ms=48385546\ncreated=2026-12-14T12:15:29Z | job_id=bqjob_202612141215_00361 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1753 | total_slot_ms=40451009",
+    "retrieved_at": 1797597474.8697672,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "prod-batch"
+    },
+    "content": "Available time series (metric | resource):\nbigquery.googleapis.com/reservation/slots_capacity | bq-reservation/prod-batch",
+    "retrieved_at": 1797597474.8700988,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "get_metric",
+    "args": {
+      "metric": "bigquery.googleapis.com/reservation/slots_capacity",
+      "resource": "bq-reservation/prod-batch",
+      "start": "2026-12-14T06:00:00Z"
+    },
+    "content": "bigquery.googleapis.com/reservation/slots_capacity | bq-reservation/prod-batch\nwindow [2026-12-14T06:00:00Z, 2026-12-14T12:35:00Z], 79 points (5 min resolution)\nbaseline (24h before window start): median=500.00 MAD=25.00 n=288\nin window: min=50.00 max=500.00 mean=260.76 last=50.00 at 2026-12-14T12:30:00Z\nanomalous points (robust z>5): 42; first at 2026-12-14T09:05:00Z value=50.00; last at 2026-12-14T12:30:00Z value=50.00; peak=50.00\nseries (downsampled):\n  2026-12-14T06:00:00Z 500.00\n  2026-12-14T06:10:00Z 500.00\n  2026-12-14T06:20:00Z 500.00\n  2026-12-14T06:30:00Z 500.00\n  2026-12-14T06:40:00Z 500.00\n  2026-12-14T06:50:00Z 500.00\n  2026-12-14T07:00:00Z 500.00\n  2026-12-14T07:10:00Z 500.00\n  2026-12-14T07:20:00Z 500.00\n  2026-12-14T07:30:00Z 500.00\n  2026-12-14T07:40:00Z 500.00\n  2026-12-14T07:50:00Z 500.00\n  2026-12-14T08:00:00Z 500.00\n  2026-12-14T08:10:00Z 500.00\n  2026-12-14T08:20:00Z 500.00\n  2026-12-14T08:30:00Z 500.00\n  2026-12-14T08:40:00Z 500.00\n  2026-12-14T08:50:00Z 500.00\n  2026-12-14T09:00:00Z 500.00\n  2026-12-14T09:10:00Z 50.00\n  2026-12-14T09:20:00Z 50.00\n  2026-12-14T09:30:00Z 50.00\n  2026-12-14T09:40:00Z 50.00\n  2026-12-14T09:50:00Z 50.00\n  2026-12-14T10:00:00Z 50.00\n  2026-12-14T10:10:00Z 50.00\n  2026-12-14T10:20:00Z 50.00\n  2026-12-14T10:30:00Z 50.00\n  2026-12-14T10:40:00Z 50.00\n  2026-12-14T10:50:00Z 50.00\n  2026-12-14T11:00:00Z 50.00\n  2026-12-14T11:10:00Z 50.00\n  2026-12-14T11:20:00Z 50.00\n  2026-12-14T11:30:00Z 50.00\n  2026-12-14T11:40:00Z 50.00\n  2026-12-14T11:50:00Z 50.00\n  2026-12-14T12:00:00Z 50.00\n  2026-12-14T12:10:00Z 50.00\n  2026-12-14T12:20:00Z 50.00\n  2026-12-14T12:30:00Z 50.00",
+    "retrieved_at": 1797597478.2064798,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'scan_events' AS tbl, DATE(ingested_at) AS d, COUNT(*) AS n FROM raw.scan_events GROUP BY 1,2 ORDER BY 2 DESC LIMIT 10"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"ingest_ts\", \"event_ts\", \"event_type\", \"event_id\"\n\nLINE 1: SELECT 'scan_events' AS tbl, DATE(ingested_at) AS d, COUNT(*) AS n FROM raw.scan_events GROUP...\n                                          ^^^^^^^^^^^",
+    "retrieved_at": 1797597478.2457097,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "repo_log",
+    "args": {
+      "since": "2026-12-12T22:00:00Z",
+      "limit": 15
+    },
+    "content": "commit 12d32a60e05894b0e1f973e6efb38982ce4bf041\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-14T08:05:00+00:00\n\n    finops: right-size prod-batch reservation\n\n\n terraform/bigquery.tf | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "retrieved_at": 1797597478.3133216,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "repo_show",
+    "args": {
+      "commit": "12d32a60e05894b0e1f973e6efb38982ce4bf041"
+    },
+    "content": "commit 12d32a60e05894b0e1f973e6efb38982ce4bf041\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-14T08:05:00+00:00\n\n    finops: right-size prod-batch reservation\n\n\ndiff --git a/terraform/bigquery.tf b/terraform/bigquery.tf\nindex 33986d7..804f2fd 100644\n--- a/terraform/bigquery.tf\n+++ b/terraform/bigquery.tf\n@@ -2,7 +2,7 @@\n resource \"google_bigquery_reservation\" \"prod_batch\" {\n   name              = \"prod-batch\"\n   location          = \"us-central1\"\n-  slot_capacity     = 500\n+  slot_capacity     = 50\n   ignore_idle_slots = false\n }\n \n",
+    "retrieved_at": 1797597480.7116594,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT DATE(ingest_ts) AS d, COUNT(*) AS n, MIN(ingest_ts) AS first_ts, MAX(ingest_ts) AS last_ts FROM raw.scan_events GROUP BY 1 ORDER BY 1 DESC LIMIT 8"
+    },
+    "content": "8 row(s)\nd | n | first_ts | last_ts\n2026-12-14 | 1587 | 2026-12-14 00:00:48 | 2026-12-14 12:34:33\n2026-12-13 | 3556 | 2026-12-13 00:00:34 | 2026-12-13 23:59:45\n2026-12-12 | 3446 | 2026-12-12 00:00:11 | 2026-12-12 23:59:36\n2026-12-11 | 3375 | 2026-12-11 00:00:01 | 2026-12-11 23:59:13\n2026-12-10 | 3374 | 2026-12-10 00:00:14 | 2026-12-10 23:59:53\n2026-12-09 | 3417 | 2026-12-09 00:00:07 | 2026-12-09 23:59:46\n2026-12-08 | 3389 | 2026-12-08 00:00:09 | 2026-12-08 23:59:48\n2026-12-07 | 2399 | 2026-12-07 00:00:16 | 2026-12-07 23:59:06",
+    "retrieved_at": 1797597480.7248855,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "start": "2026-12-14T09:00:00Z",
+      "limit": 30
+    },
+    "content": "20 task instances in [2026-12-14T09:00:00Z, 2026-12-14T12:35:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis failed: 1\n  shipment_marts.agg_delivery_kpis up_for_retry: 2\n  shipment_marts.agg_delivery_kpis upstream_failed: 1\n  shipment_marts.dq_checks upstream_failed: 2\n  shipment_marts.fct_shipments failed: 1\n  shipment_marts.fct_shipments success: 2\n  shipment_marts.fct_shipments up_for_retry: 2\n  shipment_marts.publish_kpis upstream_failed: 2\n  shipment_marts.stg_scans success: 4\n  shipment_marts.stg_scans up_for_retry: 3\nLATEST 20:\nstart=2026-12-14T09:15:14Z | end=2026-12-14T09:15:26Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=up_for_retry | duration_s=12 | bq_job_id=bqjob_202612140915_00344 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T09:17:38Z | end=2026-12-14T09:45:03Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T09:15:00Z | try_number=2 | state=success | duration_s=1645 | bq_job_id=bqjob_202612140917_00345\nstart=2026-12-14T09:45:10Z | end=2026-12-14T10:29:25Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=success | duration_s=2655 | bq_job_id=bqjob_202612140945_00346\nstart=2026-12-14T10:15:29Z | end=2026-12-14T10:16:22Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T10:15:00Z | try_number=1 | state=up_for_retry | duration_s=53 | bq_job_id=bqjob_202612141015_00350 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:18:29Z | end=2026-12-14T10:47:59Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T10:15:00Z | try_number=2 | state=success | duration_s=1770 | bq_job_id=bqjob_202612141018_00351\nstart=2026-12-14T10:29:35Z | end=2026-12-14T10:30:47Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=up_for_retry | duration_s=72 | bq_job_id=bqjob_202612141029_00347 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:33:04Z | end=2026-12-14T10:34:18Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=2 | state=up_for_retry | duration_s=73 | bq_job_id=bqjob_202612141033_00348 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:36:37Z | end=2026-12-14T10:37:37Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=3 | state=failed | duration_s=60 | bq_job_id=bqjob_202612141036_00349 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:37:49Z | end=2026-12-14T10:37:49Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0\nstart=2026-12-14T10:37:49Z | end=2026-12-14T10:37:49Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0\nstart=2026-12-14T10:48:12Z | end=2026-12-14T10:49:42Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=1 | state=up_for_retry | duration_s=89 | bq_job_id=bqjob_202612141048_00352 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:51:48Z | end=2026-12-14T10:52:26Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=2 | state=up_for_retry | duration_s=38 | bq_job_id=bqjob_202612141051_00353 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:54:39Z | end=2026-12-14T10:56:01Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=3 | state=failed | duration_s=82 | bq_job_id=bqjob_202612141054_00354 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:56:20Z | end=2026-12-14T10:56:20Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T10:15:00Z | try_number=0 | state=upstream_failed | duration_s=0\nstart=2026-12-14T10:56:20Z | end=2026-12-14T10:56:20Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T10:15:00Z | try_number=0 | state=upstream_failed | duration_s=0\nstart=2026-12-14T10:56:20Z | end=2026-12-14T10:56:20Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-14T10:15:00Z | try_number=0 | state=upstream_failed | duration_s=0\nstart=2026-12-14T11:15:23Z | end=2026-12-14T11:16:42Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T11:15:00Z | try_number=1 | state=up_for_retry | duration_s=78 | bq_job_id=bqjob_202612141115_00355 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T11:19:00Z | end=2026-12-14T11:51:05Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T11:15:00Z | try_number=2 | state=success | duration_s=1925 | bq_job_id=bqjob_202612141119_00356\nstart=2026-12-14T11:51:10Z | end=2026-12-14T12:45:26Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T11:15:00Z | try_number=1 | state=success | duration_s=3256 | bq_job_id=bqjob_202612141151_00357\nstart=2026-12-14T12:15:29Z | end=2026-12-14T12:44:43Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T12:15:00Z | try_number=1 | state=success | duration_s=1753 | bq_job_id=bqjob_202612141215_00361",
+    "retrieved_at": 1797597480.7298918,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT MAX(kpi_hour) AS max_hour, MAX(updated_at) AS max_updated, COUNT(*) AS rows FROM mart.delivery_kpis"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"updated_at\" not found in FROM clause!\nCandidate bindings: \"computed_at\", \"on_time_rate\", \"delivered\", \"avg_transit_hours\"\n\nLINE 1: SELECT MAX(kpi_hour) AS max_hour, MAX(updated_at) AS max_updated, COUNT(*) AS rows FROM mart.deli...\n                                              ^^^^^^^^^^",
+    "retrieved_at": 1797597482.761579,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "task_id": "agg_delivery_kpis",
+      "start": "2026-12-14T08:00:00Z",
+      "limit": 20
+    },
+    "content": "5 task instances in [2026-12-14T08:00:00Z, 2026-12-14T12:35:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis failed: 1\n  shipment_marts.agg_delivery_kpis success: 1\n  shipment_marts.agg_delivery_kpis up_for_retry: 2\n  shipment_marts.agg_delivery_kpis upstream_failed: 1\nLATEST 5:\nstart=2026-12-14T08:24:45Z | end=2026-12-14T08:27:13Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=148 | bq_job_id=bqjob_202612140824_00341\nstart=2026-12-14T10:29:35Z | end=2026-12-14T10:30:47Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=up_for_retry | duration_s=72 | bq_job_id=bqjob_202612141029_00347 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:33:04Z | end=2026-12-14T10:34:18Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=2 | state=up_for_retry | duration_s=73 | bq_job_id=bqjob_202612141033_00348 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:36:37Z | end=2026-12-14T10:37:37Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=3 | state=failed | duration_s=60 | bq_job_id=bqjob_202612141036_00349 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout\nstart=2026-12-14T10:56:20Z | end=2026-12-14T10:56:20Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T10:15:00Z | try_number=0 | state=upstream_failed | duration_s=0",
+    "retrieved_at": 1797597482.767279,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "search_tickets",
+    "args": {
+      "query": "prod-batch reservation slots finops",
+      "limit": 10
+    },
+    "content": "2 ticket(s) matched:\n[INC-2317] (incident, closed, created 2026-11-29T12:35:00Z) BigQuery 'quotaExceeded' on analyst ad-hoc queries\n    components: ['bq-reservation/prod-batch']\n    Analyst ran unbounded cross join. Mitigated by per-user custom quota. Not related to batch reservation.\n[RB-101] (runbook, active, created 2026-10-12T12:35:00Z) Runbook: shipment_marts DAG failures\n    components: ['composer/shipment_marts']\n    1) Check task logs in Composer. 2) Check BigQuery job error_result. 3) Check recent merges to sql/ and terraform/iam.tf. 4) Check reservation prod-batch utilisation. Escalation: #data-oncall.",
+    "retrieved_at": 1797597482.7709901,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT MAX(kpi_hour) AS max_kpi_hour, MAX(computed_at) AS max_computed_at, COUNT(*) AS rows FROM mart.delivery_kpis"
+    },
+    "content": "1 row(s)\nmax_kpi_hour | max_computed_at | rows\n2026-12-14 13:00:00 | 2026-12-14 13:52:25 | 106",
+    "retrieved_at": 1797597484.908963,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/mart.delivery_kpis",
+      "start": "2026-12-14T11:30:00Z",
+      "end": "2026-12-14T12:35:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis\nwindow [2026-12-14T11:30:00Z, 2026-12-14T12:35:00Z], 13 points (5 min resolution)\nbaseline (24h before window start): median=18.93 MAD=15.80 n=288\nin window: min=0.00 max=222.78 mean=140.39 last=0.00 at 2026-12-14T12:30:00Z\nanomalous points (robust z>5): 9; first at 2026-12-14T11:30:00Z value=182.78; last at 2026-12-14T12:10:00Z value=222.78; peak=222.78\nseries (downsampled):\n  2026-12-14T11:30:00Z 182.78\n  2026-12-14T11:35:00Z 187.78\n  2026-12-14T11:40:00Z 192.78\n  2026-12-14T11:45:00Z 197.78\n  2026-12-14T11:50:00Z 202.78\n  2026-12-14T11:55:00Z 207.78\n  2026-12-14T12:00:00Z 212.78\n  2026-12-14T12:05:00Z 217.78\n  2026-12-14T12:10:00Z 222.78\n  2026-12-14T12:15:00Z 0.00\n  2026-12-14T12:20:00Z 0.00\n  2026-12-14T12:25:00Z 0.00\n  2026-12-14T12:30:00Z 0.00",
+    "retrieved_at": 1797597484.9100473,
+    "masked": {},
+    "flags": []
+  }
+]

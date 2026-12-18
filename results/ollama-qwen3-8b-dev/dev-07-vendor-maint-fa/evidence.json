@@ -1,0 +1,113 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-15T04:35:00Z\nTelemetry available from 2026-12-12T04:35:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12150330-710\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"raw.scan_events ingest freshness\",\n  \"fired_at\": \"2026-12-15T03:31:00Z\",\n  \"resource\": \"bq/raw.scan_events\",\n  \"metric\": \"custom.googleapis.com/table/freshness_minutes\",\n  \"condition\": \"value > 30 minutes for 5 minutes\",\n  \"observed_value\": 30.9,\n  \"monitoring_priority_label\": \"P1\",\n  \"description\": \"No new rows in raw.scan_events for over 30 minutes.\"\n}",
+    "retrieved_at": 1797594284.1020682,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/raw.scan_events",
+      "depth": 3
+    },
+    "content": "bq/raw.scan_events\n  type: bigquery_table\n  tier: 1\n  owner: ingestion\n  description: Raw carrier scan events\n  code/config: contracts/scan_events.yaml\n  SLA: ingest lag under 30 minutes\nUPSTREAM (dependencies):\n- dataflow/scan-stream (tier 1, dataflow_job)\n  - pubsub/scan-events (tier 1, pubsub_topic)\n    - cloudrun/scan-ingestor (tier 1, cloud_run_service)\nDOWNSTREAM (dependents / blast radius):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/mart.fct_shipments (tier 1, bigquery_table)\n  - bq/mart.delivery_kpis (tier 1, bigquery_table)\n  - bq/ops.dq_results (tier 2, bigquery_table)\n    - cloudrun/eta-api (tier 1, cloud_run_service)\n    - looker/ontime-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1797594284.1023426,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/raw.scan_events",
+      "start": "2026-12-14T21:31:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\nwindow [2026-12-14T21:31:00Z, 2026-12-15T04:35:00Z], 84 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=30.95 mean=1.33 last=0.00 at 2026-12-15T04:30:00Z\nanomalous points (robust z>5): 7; first at 2026-12-15T03:00:00Z value=0.95; last at 2026-12-15T03:30:00Z value=30.95; peak=30.95\nseries (downsampled):\n  2026-12-14T21:35:00Z 0.00\n  2026-12-14T21:45:00Z 0.00\n  2026-12-14T21:55:00Z 0.00\n  2026-12-14T22:05:00Z 0.00\n  2026-12-14T22:15:00Z 0.00\n  2026-12-14T22:25:00Z 0.00\n  2026-12-14T22:35:00Z 0.00\n  2026-12-14T22:45:00Z 0.00\n  2026-12-14T22:55:00Z 0.00\n  2026-12-14T23:05:00Z 0.00\n  2026-12-14T23:15:00Z 0.00\n  2026-12-14T23:25:00Z 0.00\n  2026-12-14T23:35:00Z 0.00\n  2026-12-14T23:45:00Z 0.00\n  2026-12-14T23:55:00Z 0.00\n  2026-12-15T00:05:00Z 0.00\n  2026-12-15T00:15:00Z 0.00\n  2026-12-15T00:25:00Z 0.00\n  2026-12-15T00:35:00Z 0.00\n  2026-12-15T00:45:00Z 0.00\n  2026-12-15T00:55:00Z 0.00\n  2026-12-15T01:05:00Z 0.00\n  2026-12-15T01:15:00Z 0.00\n  2026-12-15T01:25:00Z 0.00\n  2026-12-15T01:35:00Z 0.00\n  2026-12-15T01:45:00Z 0.00\n  2026-12-15T01:55:00Z 0.00\n  2026-12-15T02:05:00Z 0.00\n  2026-12-15T02:15:00Z 0.00\n  2026-12-15T02:25:00Z 0.00\n  2026-12-15T02:35:00Z 0.00\n  2026-12-15T02:45:00Z 0.00\n  2026-12-15T02:55:00Z 0.00\n  2026-12-15T03:05:00Z 5.95\n  2026-12-15T03:15:00Z 15.95\n  2026-12-15T03:25:00Z 25.95\n  2026-12-15T03:35:00Z 0.00\n  2026-12-15T03:45:00Z 0.00\n  2026-12-15T03:55:00Z 0.00\n  2026-12-15T04:05:00Z 0.00\n  2026-12-15T04:15:00Z 0.00\n  2026-12-15T04:25:00Z 0.00\n  2026-12-15T04:30:00Z 0.00",
+    "retrieved_at": 1797594284.1035168,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T23:31:00Z",
+      "limit": 25
+    },
+    "content": "9 log entries in [2026-12-14T23:31:00Z, 2026-12-15T04:35:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x7    cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  (first 2026-12-15T03:00:00Z, last 2026-12-15T03:30:00Z)\n  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-15T00:24:07Z, last 2026-12-15T00:24:07Z)\n  x1    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-15T03:45:00Z, last 2026-12-15T03:45:00Z)\nENTRIES (newest 9):\n2026-12-15T00:24:07Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-15T03:00:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:20:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:25:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:30:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:45:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}",
+    "retrieved_at": 1797594284.1105022,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T15:31:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-14T15:31:00Z, 2026-12-15T04:35:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797594284.1180139,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T15:31:00Z"
+    },
+    "content": "3 change/audit events in [2026-12-13T15:31:00Z, 2026-12-15T04:35:00Z]:\n2026-12-14T06:47:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T17:35:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-15T01:48:01Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797594284.1208236,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-14T03:31:00Z"
+    },
+    "content": "[COMPLETED] TrackHub status page / TrackHub Events API (global) 2026-12-15T03:00:00Z -> 2026-12-15T03:35:00Z: Scheduled maintenance: Events API\n    updates: Scheduled maintenance window. The Events API returns 503; events are retained and served after the window. | Maintenance completed.",
+    "retrieved_at": 1797594284.1229186,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "search_logs",
+    "args": {
+      "component": "cloudrun/scan-ingestor",
+      "contains": "503",
+      "end": "2026-12-15T04:35:00Z",
+      "order": "oldest"
+    },
+    "content": "7 log entries in [2026-12-14T22:35:00Z, 2026-12-15T04:35:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x7    cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  (first 2026-12-15T03:00:00Z, last 2026-12-15T03:30:00Z)\nENTRIES (oldest 7):\n2026-12-15T03:00:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:20:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:25:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T03:30:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {\"revision\": \"scan-ingestor-00041-kav\"}",
+    "retrieved_at": 1797594368.0216126,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/raw.scan_events",
+      "start": "2026-12-15T03:35:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\nwindow [2026-12-15T03:35:00Z, 2026-12-15T04:35:00Z], 12 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-15T04:30:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-15T03:35:00Z 0.00\n  2026-12-15T03:40:00Z 0.00\n  2026-12-15T03:45:00Z 0.00\n  2026-12-15T03:50:00Z 0.00\n  2026-12-15T03:55:00Z 0.00\n  2026-12-15T04:00:00Z 0.00\n  2026-12-15T04:05:00Z 0.00\n  2026-12-15T04:10:00Z 0.00\n  2026-12-15T04:15:00Z 0.00\n  2026-12-15T04:20:00Z 0.00\n  2026-12-15T04:25:00Z 0.00\n  2026-12-15T04:30:00Z 0.00",
+    "retrieved_at": 1797594427.5650384,
+    "masked": {},
+    "flags": []
+  }
+]

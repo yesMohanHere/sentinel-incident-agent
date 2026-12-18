@@ -1,0 +1,287 @@
+{
+  "incident": {
+    "alert_id": "ALR-12141155-246",
+    "policy": "scan-events subscription backlog age",
+    "fired_at": "2026-12-14T11:56:00Z",
+    "world": "dev-05-dataflow-cap",
+    "investigated_at_world_time": "2026-12-14T14:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The pubsub/scan-events subscription backlog is caused by hot keys in dataflow/scan-stream overwhelming processing capacity after autoscaling limits were applied during peak hour 11.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Investigation clock (now): 2026-12-14T14:30:00Z"
+      },
+      {
+        "evidence_id": "E3",
+        "quote": "pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "1 row(s) hot_key_count 24667"
+      }
+    ]
+  },
+  "failure_domain": "application_code_defect",
+  "severity": "SEV3",
+  "affected_components": [
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events"
+  ],
+  "impact": "Degraded non-critical data with workaround",
+  "root_cause": {
+    "summary": "Hot keys in dataflow/scan-stream overwhelmed processing capacity after autoscaling limits were applied during peak hour 11.",
+    "component": "dataflow/scan-stream",
+    "citations": [
+      {
+        "evidence_id": "E13",
+        "quote": "2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: Updated streaming job scan-stream in place (update=true): autoscaling options changed"
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "1 row(s) hour | msg_count 17 | 1298"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "1 row(s) hour | msg_count 11 | 143"
+      }
+    ],
+    "trigger": "autoscaling options changed in dataflow/scan-stream"
+  },
+  "causal_chain": [
+    {
+      "step": "Autoscaling options were changed in dataflow/scan-stream during peak hour 11 (E13).",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: Updated streaming job scan-stream in place (update=true): autoscaling options changed"
+        }
+      ]
+    },
+    {
+      "step": "Hot keys in raw.scan_events overwhelmed processing capacity (E11).",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "1 row(s) hot_key_count 24667"
+        }
+      ]
+    },
+    {
+      "step": "Pubsub subscription backlog occurred due to unprocessed messages (E3).",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T11:00:00Z",
+      "event": "Autoscaling options changed in dataflow/scan-stream (E13).",
+      "evidence_id": "E13"
+    },
+    {
+      "at": "2026-12-14T11:15:00Z",
+      "event": "Hot key detected in dataflow/scan-stream (E4).",
+      "evidence_id": "E4"
+    },
+    {
+      "at": "2026-12-14T14:25:00Z",
+      "event": "Pubsub subscription backlog reached 6300 seconds (E3).",
+      "evidence_id": "E3"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Real incident: Pubsub backlog caused by dataflow/scan-stream hot keys overwhelming processing.",
+      "verdict": "supported",
+      "reason": "Hot keys in raw.scan_events overwhelmed processing capacity (E11), and autoscaling limits were applied during peak hour 11 (E13)."
+    },
+    {
+      "hypothesis": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+      "verdict": "refuted",
+      "reason": "No provider status issues were reported (E7)."
+    }
+  ],
+  "confidence": {
+    "score": 0.95,
+    "level": "high",
+    "rationale": "Strong evidence from multiple sources (E11, E13, E14, E15) confirms the root cause."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797593587.8967624,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3"
+          ],
+          "id": "H1",
+          "next_check": "Check dataflow job logs for processing delays",
+          "statement": "Real incident: Pubsub subscription backlog due to dataflow/scan-stream processing delay.",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "Verify provider status during window",
+          "statement": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+          "status": "open"
+        }
+      ],
+      "phase": "detect"
+    },
+    {
+      "t": 1797593736.730937,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E11"
+          ],
+          "id": "H1",
+          "next_check": "Check dataflow autoscaling config",
+          "statement": "Real incident: Pubsub backlog caused by dataflow/scan-stream hot keys overwhelming processing.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "No provider status issues",
+          "statement": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    },
+    {
+      "t": 1797593822.3501546,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E11",
+            "E13",
+            "E14"
+          ],
+          "id": "H1",
+          "next_check": "Verify autoscaling impact on processing",
+          "statement": "Real incident: Pubsub backlog caused by dataflow/scan-stream hot keys overwhelming processing after autoscaling cap applied.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "No provider status issues",
+          "statement": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    },
+    {
+      "t": 1797593874.7053294,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E11",
+            "E13",
+            "E14",
+            "E15"
+          ],
+          "id": "H1",
+          "next_check": "Check autoscaling config limits",
+          "statement": "Real incident: Pubsub backlog caused by dataflow/scan-stream hot keys overwhelming processing after autoscaling cap applied during peak hour 11.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "No provider status issues",
+          "statement": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    },
+    {
+      "t": 1797593905.3117085,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E11",
+            "E13",
+            "E14",
+            "E15"
+          ],
+          "id": "H1",
+          "next_check": "Check autoscaling config limits",
+          "statement": "Real incident: Pubsub backlog caused by dataflow/scan-stream hot keys overwhelming processing after autoscaling cap applied during peak hour 11.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "No provider status issues",
+          "statement": "False alarm: Pubsub metric anomaly from temporary cloud provider degradation.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

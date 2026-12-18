@@ -1,0 +1,214 @@
+{
+  "incident": {
+    "alert_id": "ALR-12131405-994",
+    "policy": "mart.delivery_kpis freshness SLA",
+    "fired_at": "2026-12-13T14:06:00Z",
+    "world": "dev-03-iam",
+    "investigated_at_world_time": "2026-12-13T15:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The freshness metric degradation (E3) is directly linked to the IAM policy change (E6) that revoked write access to the `mart` dataset, causing pipeline failures (E4/E5).",
+    "citations": [
+      {
+        "evidence_id": "E3",
+        "quote": "custom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "x9 composer/shipment_marts ERROR: Task shipment_marts.fct_shipments (try <n>/<n>) failed:",
+        "quote_repair": "aligned"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart"
+      }
+    ]
+  },
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "affected_components": [
+    "bq/mart.delivery_kpis",
+    "composer/shipment_marts",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "Tier-1 pipeline broken, SLA at risk, limited external impact",
+  "root_cause": {
+    "summary": "IAM policy change revoked write access to the `mart` dataset, preventing pipeline updates.",
+    "component": "iam/sa-composer",
+    "citations": [
+      {
+        "evidence_id": "E6",
+        "quote": "iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "iam: least-privilege for sa-composer on mart (SEC-482)"
+      }
+    ],
+    "trigger": "Terraform apply (SEC-482) revoking `roles/bigquery.dataEditor` for `sa-composer@nw-data-prod` on `mart` dataset"
+  },
+  "causal_chain": [
+    {
+      "step": "IAM policy change (E6) revoked write access to `mart` dataset",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "iam: least-privilege for sa-composer on mart (SEC-482)"
+        }
+      ]
+    },
+    {
+      "step": "Pipeline `composer/shipment_marts` failed due to 403 Access Denied (E4/E5)",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "composer/shipment_marts ERROR: Task shipment_marts.fct_shipments (try <n>/<n>) failed: 403 Access Denied"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "le.api_core.exceptions: 403 Access Denied: Table nw-data-prod:mart.fct_shipments: Permission bigquery.tables.updateData denied on table nw-"
+        }
+      ]
+    },
+    {
+      "step": "Freshness metric for `bq/mart.delivery_kpis` degraded (E3)",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "custom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T12:09Z",
+      "event": "IAM policy change (E6) revoked write access to `mart` dataset",
+      "evidence_id": "E6"
+    },
+    {
+      "at": "2026-12-13T13:19Z",
+      "event": "First 403 error in logs (E4) for `fct_shipments` write",
+      "evidence_id": "E4"
+    },
+    {
+      "at": "2026-12-13T14:06Z",
+      "event": "Freshness metric breaches SLA (E1)",
+      "evidence_id": "E1"
+    },
+    {
+      "at": "2026-12-13T15:30Z",
+      "event": "Freshness peaks at 182 minutes (E3)",
+      "evidence_id": "E3"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The freshness metric is degraded due to a recent IAM policy change revoking write permissions on the mart dataset, causing pipeline failures.",
+      "verdict": "supported",
+      "reason": "Confirmed by the IAM policy change (E6) and its alignment with the 403 errors (E4/E5)."
+    },
+    {
+      "hypothesis": "The freshness issue is caused by a transient cloud provider outage affecting BigQuery reservations (bq-reservation/prod-batch).",
+      "verdict": "refuted",
+      "reason": "Service health (E7) confirms no cloud provider issues during the incident window."
+    }
+  ],
+  "confidence": {
+    "score": 0.95,
+    "level": "high",
+    "rationale": "The causal chain from the IAM policy change (E6) to the freshness metric degradation (E3) is well-supported by multiple evidence items (E4, E5, E10)."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 2,
+    "errors": [],
+    "repairs": [
+      "detection: quote for E4 aligned to actual evidence text"
+    ]
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797592888.9071577,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E6",
+            "E4",
+            "E5"
+          ],
+          "id": "H1",
+          "next_check": "Verify if the IAM policy change (E6) aligns with the onset of 403 errors (E4/E5).",
+          "statement": "The freshness metric is degraded due to a recent IAM policy change revoking write permissions on the mart dataset, causing pipeline failures.",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "Check if E7's service health excludes BigQuery-related issues.",
+          "statement": "The freshness issue is caused by a transient cloud provider outage affecting BigQuery reservations (bq-reservation/prod-batch).",
+          "status": "open"
+        }
+      ],
+      "phase": "detect"
+    },
+    {
+      "t": 1797592934.144407,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E6",
+            "E4",
+            "E5"
+          ],
+          "id": "H1",
+          "next_check": "Check if the IAM policy change (E6) directly impacted the fct_shipments table (E4/E5).",
+          "statement": "The freshness metric is degraded due to the IAM policy change (E6) revoking write access to the mart dataset, causing the shipment_marts DAG (E5) to fail and preventing table updates.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "No further checks needed.",
+          "statement": "The freshness issue is not caused by a cloud provider outage.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

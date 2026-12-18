@@ -1,0 +1,185 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-14T14:30:00Z\nTelemetry available from 2026-12-11T14:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12141155-246\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"scan-events subscription backlog age\",\n  \"fired_at\": \"2026-12-14T11:56:00Z\",\n  \"resource\": \"pubsub/scan-events\",\n  \"metric\": \"pubsub.googleapis.com/subscription/oldest_unacked_message_age\",\n  \"condition\": \"value > 1200 seconds for 10 minutes\",\n  \"observed_value\": 1500.0,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Oldest unacked message on scan-events-dataflow older than 20 min.\"\n}",
+    "retrieved_at": 1797593552.1151505,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "get_topology",
+    "args": {
+      "component": "pubsub/scan-events",
+      "depth": 3
+    },
+    "content": "pubsub/scan-events\n  type: pubsub_topic\n  tier: 1\n  owner: ingestion\n  description: Topic + subscription scan-events-dataflow\n  code/config: terraform/pubsub.tf\nUPSTREAM (dependencies):\n- cloudrun/scan-ingestor (tier 1, cloud_run_service)\n  - ext/trackhub-api (tier 1, external_api)\n  - secret/trackhub-api-key (tier 1, secret)\nDOWNSTREAM (dependents / blast radius):\n- dataflow/scan-stream (tier 1, dataflow_job)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n    - composer/shipment_marts (tier 1, composer_dag)",
+    "retrieved_at": 1797593552.1154857,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_metric",
+    "args": {
+      "metric": "pubsub.googleapis.com/subscription/oldest_unacked_message_age",
+      "resource": "pubsub/scan-events",
+      "start": "2026-12-14T05:56:00Z"
+    },
+    "content": "pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events\nwindow [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=6300.00 mean=1235.29 last=6300.00 at 2026-12-14T14:25:00Z\nanomalous points (robust z>5): 39; first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00; peak=6300.00\nseries (downsampled):\n  2026-12-14T06:00:00Z 0.00\n  2026-12-14T06:10:00Z 0.00\n  2026-12-14T06:20:00Z 0.00\n  2026-12-14T06:30:00Z 0.00\n  2026-12-14T06:40:00Z 0.00\n  2026-12-14T06:50:00Z 0.00\n  2026-12-14T07:00:00Z 0.00\n  2026-12-14T07:10:00Z 0.00\n  2026-12-14T07:20:00Z 0.00\n  2026-12-14T07:30:00Z 0.00\n  2026-12-14T07:40:00Z 0.00\n  2026-12-14T07:50:00Z 0.00\n  2026-12-14T08:00:00Z 0.00\n  2026-12-14T08:10:00Z 0.00\n  2026-12-14T08:20:00Z 0.00\n  2026-12-14T08:30:00Z 0.00\n  2026-12-14T08:40:00Z 0.00\n  2026-12-14T08:50:00Z 0.00\n  2026-12-14T09:00:00Z 0.00\n  2026-12-14T09:10:00Z 0.00\n  2026-12-14T09:20:00Z 0.00\n  2026-12-14T09:30:00Z 0.00\n  2026-12-14T09:40:00Z 0.00\n  2026-12-14T09:50:00Z 0.00\n  2026-12-14T10:00:00Z 0.00\n  2026-12-14T10:10:00Z 0.00\n  2026-12-14T10:20:00Z 0.00\n  2026-12-14T10:30:00Z 0.00\n  2026-12-14T10:40:00Z 0.00\n  2026-12-14T10:50:00Z 0.00\n  2026-12-14T11:00:00Z 0.00\n  2026-12-14T11:10:00Z 0.00\n  2026-12-14T11:20:00Z 300.00\n  2026-12-14T11:30:00Z 600.00\n  2026-12-14T11:40:00Z 1200.00\n  2026-12-14T11:50:00Z 1500.00\n  2026-12-14T12:00:00Z 1800.00\n  2026-12-14T12:10:00Z 2100.00\n  2026-12-14T12:20:00Z 2100.00\n  2026-12-14T12:30:00Z 2400.00\n  2026-12-14T12:40:00Z 2700.00\n  2026-12-14T12:50:00Z 3000.00\n  2026-12-14T13:00:00Z 3600.00\n  2026-12-14T13:10:00Z 3900.00\n  2026-12-14T13:20:00Z 4200.00\n  2026-12-14T13:30:00Z 4500.00\n  2026-12-14T13:40:00Z 4800.00\n  2026-12-14T13:50:00Z 5100.00\n  2026-12-14T14:00:00Z 5400.00\n  2026-12-14T14:10:00Z 5700.00\n  2026-12-14T14:20:00Z 6000.00\n  2026-12-14T14:25:00Z 6300.00",
+    "retrieved_at": 1797593552.1175034,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T07:56:00Z",
+      "limit": 25
+    },
+    "content": "4 log entries in [2026-12-14T07:56:00Z, 2026-12-14T14:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-14T08:25:00Z, last 2026-12-14T11:15:00Z)\n  x2    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-14T12:29:41Z, last 2026-12-14T14:25:59Z)\nENTRIES (newest 4):\n2026-12-14T08:25:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-14T11:15:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-14T12:29:41Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-14T14:25:59Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}",
+    "retrieved_at": 1797593552.1268697,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T23:56:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-13T23:56:00Z, 2026-12-14T14:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797593552.1338077,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T23:56:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-12T23:56:00Z, 2026-12-14T14:30:00Z]:\n2026-12-13T16:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T03:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T10:44:45Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: Updated streaming job scan-stream in place (update=true): autoscaling options changed  details={\"commit_message\": \"finops: cap scan-stream autoscaling (Q4 cost review)\"}",
+    "retrieved_at": 1797593552.1360698,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-13T11:56:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-13T11:56:00Z, 2026-12-14T14:30:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797593552.1377218,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "search_logs",
+    "args": {
+      "component": "dataflow/scan-stream",
+      "contains": "processing delay|timeout|backlog",
+      "limit": 10,
+      "order": "oldest",
+      "start": "2026-12-14T11:56:00Z"
+    },
+    "content": "0 log entries in [2026-12-14T11:56:00Z, 2026-12-14T14:30:00Z] matching filters. (Unfiltered entries in window: 8; for this component: 0.)",
+    "retrieved_at": 1797593635.598427,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "query_warehouse",
+    "args": {
+      "max_rows": 1,
+      "sql": "SELECT COUNT(*) AS hot_key_count FROM raw.scan_events WHERE TrackingId IN (SELECT TrackingId FROM raw.scan_events GROUP BY TrackingId HAVING COUNT(*) > 1);"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"TrackingId\" not found in FROM clause!\nCandidate bindings: \"tracking_id\", \"facility\"\n\nLINE 1: ...kingId IN (SELECT TrackingId FROM raw.scan_events GROUP BY TrackingId HAVING COUNT(*) > 1);\n                                                                      ^^^^^^^^^^",
+    "retrieved_at": 1797593674.7722669,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 24846 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-21T14:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797593689.7572932,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "query_warehouse",
+    "args": {
+      "max_rows": 1,
+      "sql": "SELECT COUNT(*) AS hot_key_count FROM raw.scan_events WHERE tracking_id IN (SELECT tracking_id FROM raw.scan_events GROUP BY tracking_id HAVING COUNT(*) > 1);"
+    },
+    "content": "1 row(s)\nhot_key_count\n24667",
+    "retrieved_at": 1797593707.1757085,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "contains": "scan-stream",
+      "only_errors": true,
+      "start": "2026-12-14T11:56:00Z"
+    },
+    "content": "0 BigQuery jobs in [2026-12-14T11:56:00Z, 2026-12-14T14:30:00Z]; durations: n/a\nERROR PATTERNS:\n  (no errors)\nLATEST 0:\n",
+    "retrieved_at": 1797593755.3301635,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "list_changes",
+    "args": {
+      "component": "dataflow/scan-stream",
+      "start": "2026-12-14T11:00:00Z"
+    },
+    "content": "1 change/audit events in [2026-12-14T11:00:00Z, 2026-12-14T14:30:00Z]:\n2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: Updated streaming job scan-stream in place (update=true): autoscaling options changed  details={\"commit_message\": \"finops: cap scan-stream autoscaling (Q4 cost review)\"}",
+    "retrieved_at": 1797593777.999666,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "max_rows": 1,
+      "sql": "SELECT EXTRACT(HOUR FROM event_ts) AS hour, COUNT(*) AS msg_count FROM raw.scan_events GROUP BY hour ORDER BY msg_count DESC LIMIT 1;"
+    },
+    "content": "1 row(s)\nhour | msg_count\n17 | 1298",
+    "retrieved_at": 1797593799.7934694,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "max_rows": 1,
+      "sql": "SELECT EXTRACT(HOUR FROM event_ts) AS hour, COUNT(*) AS msg_count FROM raw.scan_events WHERE event_ts BETWEEN '2026-12-14 11:00:00' AND '2026-12-14 14:30:00' GROUP BY hour ORDER BY msg_count DESC LIMIT 1;"
+    },
+    "content": "1 row(s)\nhour | msg_count\n11 | 143",
+    "retrieved_at": 1797593845.4068706,
+    "masked": {},
+    "flags": []
+  }
+]

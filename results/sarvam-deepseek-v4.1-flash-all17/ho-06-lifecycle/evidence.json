@@ -1,0 +1,211 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-16T02:40:00Z\nTelemetry available from 2026-12-13T02:40:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12160212-752\",\n  \"source\": \"Cloud Composer (Airflow on_failure_callback)\",\n  \"policy\": \"Composer task failure: partner_manifest_load.load_manifest\",\n  \"fired_at\": \"2026-12-16T02:12:44Z\",\n  \"resource\": \"composer/partner_manifest_load\",\n  \"metric\": \"composer.googleapis.com/workflow/task/run_count{state=failed}\",\n  \"condition\": \"task instance reached state 'failed' after all retries\",\n  \"observed_value\": 1,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Task load_manifest in DAG partner_manifest_load failed (run_id scheduled__2026-12-16T02:00:00Z).\"\n}",
+    "retrieved_at": 1797597537.9912062,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "get_topology",
+    "args": {
+      "component": "composer/partner_manifest_load",
+      "depth": 3
+    },
+    "content": "composer/partner_manifest_load\n  type: composer_dag\n  tier: 2\n  owner: data-eng\n  description: Daily 02:00Z: GCS manifest -> raw.customs_manifest\n  code/config: dags/partner_manifest_load.py, contracts/customs_manifest.yaml\nUPSTREAM (dependencies):\n- gcs/nw-partner-drops (tier 2, gcs_bucket)\nDOWNSTREAM (dependents / blast radius):\n- bq/raw.customs_manifest (tier 2, bigquery_table)\n  - composer/shipment_marts (tier 1, composer_dag)\n    - bq/mart.fct_shipments (tier 1, bigquery_table)\n    - bq/mart.delivery_kpis (tier 1, bigquery_table)\n    - bq/ops.dq_results (tier 2, bigquery_table)",
+    "retrieved_at": 1797597537.9915402,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-15T22:12:44Z",
+      "limit": 25
+    },
+    "content": "5 log entries in [2026-12-15T22:12:44Z, 2026-12-16T02:40:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/partner_manifest_load ERROR: Task partner_manifest_load.load_manifest (try <n>/<n>) failed: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error   (first 2026-12-16T02:01:08Z, last 2026-12-16T02:11:44Z)\n  x2    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-15T22:56:33Z, last 2026-12-16T01:18:36Z)\nENTRIES (newest 5):\n2026-12-15T22:56:33Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-16T01:18:36Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-16T02:01:08Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 1/3) failed: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found  {\"run_id\": \"scheduled__2026-12-16T02:00:00Z\", \"task_id\": \"load_manifest\"}\n2026-12-16T02:06:25Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 2/3) failed: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found  {\"run_id\": \"scheduled__2026-12-16T02:00:00Z\", \"task_id\": \"load_manifest\"}\n2026-12-16T02:11:44Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 3/3) failed: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found  {\"run_id\": \"scheduled__2026-12-16T02:00:00Z\", \"task_id\": \"load_manifest\"}",
+    "retrieved_at": 1797597537.9987915,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-15T14:12:44Z",
+      "limit": 12
+    },
+    "content": "1 task instances in [2026-12-15T14:12:44Z, 2026-12-16T02:40:00Z]\nCOUNTS BY TASK/STATE:\n  partner_manifest_load.load_manifest failed: 1\nLATEST 1:\nstart=2026-12-16T02:11:25Z | end=2026-12-16T02:11:44Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=3 | state=failed | duration_s=19 | bq_job_id=bqjob_202612160211_00360 | error=google.api_core.exceptions.BadRequest: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found",
+    "retrieved_at": 1797597538.0040889,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-14T14:12:44Z"
+    },
+    "content": "4 change/audit events in [2026-12-14T14:12:44Z, 2026-12-16T02:40:00Z]:\n2026-12-15T04:52:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-15T15:40:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-15T20:20:00Z [terraform_apply] gcs/nw-partner-drops by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Apply: google_storage_bucket.partner_drops lifecycle_rule condition.age 30 -> 0  details={\"plan\": \"1 to change\", \"commit_message\": \"storage: data minimisation for partner drops (DPO-77)\"}\n2026-12-15T22:34:33Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797597538.0045261,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-15T02:12:44Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-15T02:12:44Z, 2026-12-16T02:40:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797597538.0065465,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_storage_objects",
+    "args": {
+      "bucket": "nw-partner-drops",
+      "prefix": "customs/"
+    },
+    "content": "10 object(s):\ngs://nw-partner-drops/customs/manifest_20261207.csv created=2026-12-07T01:27:29Z size=120B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country\ngs://nw-partner-drops/customs/manifest_20261208.csv created=2026-12-08T01:22:01Z size=120B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country\ngs://nw-partner-drops/customs/manifest_20261209.csv created=2026-12-09T01:32:51Z size=46392B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-09,NW9100000014,3896.64,510.87,DE,MX / 2026-12-09,NW9100000021,7115.64,191.12,IN,US\ngs://nw-partner-drops/customs/manifest_20261210.csv created=2026-12-10T01:38:23Z size=47224B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-10,NW9100006055,8042.51,511.92,US,DE / 2026-12-10,NW9100006062,5463.37,131.07,CN,GB\ngs://nw-partner-drops/customs/manifest_20261211.csv created=2026-12-11T01:25:57Z size=48696B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-11,NW9100012229,5770.68,36.00,MX,DE / 2026-12-11,NW9100012243,2394.81,191.75,DE,MX\ngs://nw-partner-drops/customs/manifest_20261212.csv created=2026-12-12T01:28:56Z size=47608B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-12,NW9100018480,1658.83,145.58,FR,US / 2026-12-12,NW9100018487,6369.74,376.69,FR,IN\ngs://nw-partner-drops/customs/manifest_20261213.csv created=2026-12-13T01:39:48Z size=48056B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-13,NW9100024605,9892.88,110.88,US,FR / 2026-12-13,NW9100024612,7778.83,825.15,FR,US\ngs://nw-partner-drops/customs/manifest_20261214.csv created=2026-12-14T01:37:32Z size=47096B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-14,NW9100030863,9073.37,45.62,FR,MX / 2026-12-14,NW9100030870,4413.35,482.04,IN,CN\ngs://nw-partner-drops/customs/manifest_20261215.csv created=2026-12-15T01:25:21Z size=48760B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-15,NW9100036820,5775.52,385.89,CN,FR / 2026-12-15,NW9100036834,2278.20,217.91,IN,MX\ngs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B uploader=[MASKED:email] status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-16,NW9100043071,3716.85,462.08,GB,IN / 2026-12-16,NW9100043085,4250.57,344.01,IN,MX",
+    "retrieved_at": 1797597539.842695,
+    "masked": {
+      "email": 10
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "search_tickets",
+    "args": {
+      "query": "DPO-77 data minimisation partner drops lifecycle",
+      "limit": 10
+    },
+    "content": "4 ticket(s) matched:\n[INC-2304] (incident, closed, created 2026-11-24T02:40:00Z) partner_manifest_load late: partner SFTP outage\n    components: ['composer/partner_manifest_load', 'gcs/nw-partner-drops']\n    Partner SFTP gateway was down; manifest arrived at 05:10Z. No code change needed. Partner contact [MASKED:email].\n[RB-103] (runbook, active, created 2026-10-14T02:40:00Z) Runbook: orders CDC (Datastream) lag\n    components: ['datastream/orders-cdc']\n    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.\n[INC-2291] (incident, closed, created 2026-11-17T02:40:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].\n[RB-101] (runbook, active, created 2026-10-14T02:40:00Z) Runbook: shipment_marts DAG failures\n    components: ['composer/shipment_marts']\n    1) Check task logs in Composer. 2) Check BigQuery job error_result. 3) Check recent merges to sql/ and terraform/iam.tf. 4) Check reservation prod-batch utilisation. Escalation: #data-oncall.",
+    "retrieved_at": 1797597539.8460264,
+    "masked": {
+      "email": 2,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "contracts/customs_manifest.yaml"
+    },
+    "content": "# Data contract: partner customs manifest (owner: partner-integrations)\ndataset: raw\ntable: customs_manifest\nproducer: GlobalCustoms Partner SFTP -> gs://nw-partner-drops/customs/\nversion: 2.0\ncolumns:\n  - {name: manifest_date, type: DATE, required: true}\n  - {name: tracking_id, type: STRING, required: true}\n  - {name: hs_code, type: STRING, required: true, description: \"Harmonized System tariff code\"}\n  - {name: declared_value_usd, type: FLOAT64, required: true}\n  - {name: origin_country, type: STRING, required: true}\n  - {name: dest_country, type: STRING, required: true}\nchange_policy: \"Producer must give 14 days notice for breaking changes (rename/remove/type change).\"\n",
+    "retrieved_at": 1797597539.9009173,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/partner_manifest_load.py"
+    },
+    "content": "\"\"\"Daily partner customs-manifest load (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.sensors.gcs import GCSObjectExistenceSensor\nfrom airflow.providers.google.cloud.transfers.gcs_to_bigquery import GCSToBigQueryOperator\n\nwith DAG(\n    dag_id=\"partner_manifest_load\",\n    schedule=\"0 2 * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n) as dag:\n    wait = GCSObjectExistenceSensor(\n        task_id=\"wait_for_manifest\",\n        bucket=\"nw-partner-drops\",\n        object=\"customs/manifest_{{ ds_nodash }}.csv\",\n        timeout=3 * 3600,\n    )\n    load = GCSToBigQueryOperator(\n        task_id=\"load_manifest\",\n        bucket=\"nw-partner-drops\",\n        source_objects=[\"customs/manifest_{{ ds_nodash }}.csv\"],\n        destination_project_dataset_table=\"raw.customs_manifest\",\n        schema_object=\"contracts/customs_manifest.schema.json\",\n        skip_leading_rows=1,\n        write_disposition=\"WRITE_APPEND\",\n        autodetect=False,\n    )\n    wait >> load\n",
+    "retrieved_at": 1797597539.9240606,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "list_storage_objects",
+    "args": {
+      "bucket": "nw-partner-drops",
+      "prefix": "customs/manifest_2026121"
+    },
+    "content": "7 object(s):\ngs://nw-partner-drops/customs/manifest_20261210.csv created=2026-12-10T01:38:23Z size=47224B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-10,NW9100006055,8042.51,511.92,US,DE / 2026-12-10,NW9100006062,5463.37,131.07,CN,GB\ngs://nw-partner-drops/customs/manifest_20261211.csv created=2026-12-11T01:25:57Z size=48696B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-11,NW9100012229,5770.68,36.00,MX,DE / 2026-12-11,NW9100012243,2394.81,191.75,DE,MX\ngs://nw-partner-drops/customs/manifest_20261212.csv created=2026-12-12T01:28:56Z size=47608B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-12,NW9100018480,1658.83,145.58,FR,US / 2026-12-12,NW9100018487,6369.74,376.69,FR,IN\ngs://nw-partner-drops/customs/manifest_20261213.csv created=2026-12-13T01:39:48Z size=48056B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-13,NW9100024605,9892.88,110.88,US,FR / 2026-12-13,NW9100024612,7778.83,825.15,FR,US\ngs://nw-partner-drops/customs/manifest_20261214.csv created=2026-12-14T01:37:32Z size=47096B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-14,NW9100030863,9073.37,45.62,FR,MX / 2026-12-14,NW9100030870,4413.35,482.04,IN,CN\ngs://nw-partner-drops/customs/manifest_20261215.csv created=2026-12-15T01:25:21Z size=48760B uploader=[MASKED:email] status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-15,NW9100036820,5775.52,385.89,CN,FR / 2026-12-15,NW9100036834,2278.20,217.91,IN,MX\ngs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B uploader=[MASKED:email] status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-16,NW9100043071,3716.85,462.08,GB,IN / 2026-12-16,NW9100043085,4250.57,344.01,IN,MX",
+    "retrieved_at": 1797597544.4915924,
+    "masked": {
+      "email": 7
+    },
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "partner_manifest_load",
+      "start": "2026-12-14T00:00:00Z",
+      "limit": 20
+    },
+    "content": "8 task instances in [2026-12-14T00:00:00Z, 2026-12-16T02:40:00Z]\nCOUNTS BY TASK/STATE:\n  partner_manifest_load.load_manifest failed: 1\n  partner_manifest_load.load_manifest success: 2\n  partner_manifest_load.load_manifest up_for_retry: 2\n  partner_manifest_load.wait_for_manifest success: 3\nLATEST 8:\nstart=2026-12-14T02:00:20Z | end=2026-12-14T02:00:50Z | dag_id=partner_manifest_load | task_id=wait_for_manifest | run_id=scheduled__2026-12-14T02:00:00Z | try_number=1 | state=success | duration_s=30\nstart=2026-12-14T02:01:00Z | end=2026-12-14T02:02:48Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-14T02:00:00Z | try_number=1 | state=success | duration_s=108 | bq_job_id=bqjob_202612140201_00116\nstart=2026-12-15T02:00:20Z | end=2026-12-15T02:00:50Z | dag_id=partner_manifest_load | task_id=wait_for_manifest | run_id=scheduled__2026-12-15T02:00:00Z | try_number=1 | state=success | duration_s=30\nstart=2026-12-15T02:01:00Z | end=2026-12-15T02:02:35Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-15T02:00:00Z | try_number=1 | state=success | duration_s=95 | bq_job_id=bqjob_202612150201_00237\nstart=2026-12-16T02:00:20Z | end=2026-12-16T02:00:50Z | dag_id=partner_manifest_load | task_id=wait_for_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=1 | state=success | duration_s=30\nstart=2026-12-16T02:01:00Z | end=2026-12-16T02:01:08Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=1 | state=up_for_retry | duration_s=8 | bq_job_id=bqjob_202612160201_00358 | error=google.api_core.exceptions.BadRequest: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found\nstart=2026-12-16T02:06:08Z | end=2026-12-16T02:06:25Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=2 | state=up_for_retry | duration_s=16 | bq_job_id=bqjob_202612160206_00359 | error=google.api_core.exceptions.BadRequest: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found\nstart=2026-12-16T02:11:25Z | end=2026-12-16T02:11:44Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=3 | state=failed | duration_s=19 | bq_job_id=bqjob_202612160211_00360 | error=google.api_core.exceptions.BadRequest: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound). Error while reading data, error message: Not found",
+    "retrieved_at": 1797597544.4948387,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT manifest_date, count(*) AS rows, min(_ingested_at) AS first_ingest, max(_ingested_at) AS last_ingest FROM raw.customs_manifest GROUP BY 1 ORDER BY 1 DESC LIMIT 10"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"_ingested_at\" not found in FROM clause!\nCandidate bindings: \"manifest_date\", \"tracking_id\", \"_load_ts\", \"origin_country\", \"declared_value_usd\"\n\nLINE 1: SELECT manifest_date, count(*) AS rows, min(_ingested_at) AS first_ingest, max(_ingested_at) AS last_in...\n                                                    ^^^^^^^^^^^^",
+    "retrieved_at": 1797597544.5451574,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT manifest_date, count(*) AS rows, max(_load_ts) AS last_load FROM raw.customs_manifest GROUP BY 1 ORDER BY 1 DESC LIMIT 8"
+    },
+    "content": "7 row(s)\nmanifest_date | rows | last_load\n2026-12-15 | 760 | 2026-12-15 02:02:35\n2026-12-14 | 734 | 2026-12-14 02:02:48\n2026-12-13 | 749 | 2026-12-13 02:06:00\n2026-12-12 | 742 | 2026-12-12 02:06:00\n2026-12-11 | 759 | 2026-12-11 02:06:00\n2026-12-10 | 736 | 2026-12-10 02:06:00\n2026-12-09 | 723 | 2026-12-09 02:06:00",
+    "retrieved_at": 1797597547.2912292,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "start": "2026-12-15T20:00:00Z",
+      "limit": 15
+    },
+    "content": "35 task instances in [2026-12-15T20:00:00Z, 2026-12-16T02:40:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis success: 7\n  shipment_marts.dq_checks success: 7\n  shipment_marts.fct_shipments success: 7\n  shipment_marts.publish_kpis success: 7\n  shipment_marts.stg_scans success: 7\nLATEST 15:\nstart=2026-12-16T00:15:31Z | end=2026-12-16T00:18:20Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-16T00:15:00Z | try_number=1 | state=success | duration_s=168 | bq_job_id=bqjob_202612160015_00348\nstart=2026-12-16T00:18:29Z | end=2026-12-16T00:25:13Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-16T00:15:00Z | try_number=1 | state=success | duration_s=403 | bq_job_id=bqjob_202612160018_00349\nstart=2026-12-16T00:25:30Z | end=2026-12-16T00:27:26Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-16T00:15:00Z | try_number=1 | state=success | duration_s=115 | bq_job_id=bqjob_202612160025_00350\nstart=2026-12-16T00:27:34Z | end=2026-12-16T00:28:48Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-16T00:15:00Z | try_number=1 | state=success | duration_s=73 | bq_job_id=bqjob_202612160027_00351\nstart=2026-12-16T00:28:52Z | end=2026-12-16T00:29:21Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-16T00:15:00Z | try_number=1 | state=success | duration_s=29 | bq_job_id=bqjob_202612160028_00352\nstart=2026-12-16T01:15:29Z | end=2026-12-16T01:19:24Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-16T01:15:00Z | try_number=1 | state=success | duration_s=235 | bq_job_id=bqjob_202612160115_00353\nstart=2026-12-16T01:19:35Z | end=2026-12-16T01:25:28Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-16T01:15:00Z | try_number=1 | state=success | duration_s=352 | bq_job_id=bqjob_202612160119_00354\nstart=2026-12-16T01:25:31Z | end=2026-12-16T01:28:00Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-16T01:15:00Z | try_number=1 | state=success | duration_s=148 | bq_job_id=bqjob_202612160125_00355\nstart=2026-12-16T01:28:11Z | end=2026-12-16T01:29:32Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-16T01:15:00Z | try_number=1 | state=success | duration_s=80 | bq_job_id=bqjob_202612160128_00356\nstart=2026-12-16T01:29:41Z | end=2026-12-16T01:30:22Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-16T01:15:00Z | try_number=1 | state=success | duration_s=40 | bq_job_id=bqjob_202612160129_00357\nstart=2026-12-16T02:15:11Z | end=2026-12-16T02:18:03Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-16T02:15:00Z | try_number=1 | state=success | duration_s=172 | bq_job_id=bqjob_202612160215_00361\nstart=2026-12-16T02:18:13Z | end=2026-12-16T02:23:49Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-16T02:15:00Z | try_number=1 | state=success | duration_s=335 | bq_job_id=bqjob_202612160218_00362\nstart=2026-12-16T02:24:00Z | end=2026-12-16T02:25:54Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-16T02:15:00Z | try_number=1 | state=success | duration_s=114 | bq_job_id=bqjob_202612160224_00363\nstart=2026-12-16T02:26:00Z | end=2026-12-16T02:27:29Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-16T02:15:00Z | try_number=1 | state=success | duration_s=88 | bq_job_id=bqjob_202612160226_00364\nstart=2026-12-16T02:27:37Z | end=2026-12-16T02:28:22Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-16T02:15:00Z | try_number=1 | state=success | duration_s=44 | bq_job_id=bqjob_202612160227_00365",
+    "retrieved_at": 1797597547.2945502,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "search_tickets",
+    "args": {
+      "query": "lifecycle rule bucket deletion retention customs manifest",
+      "limit": 10
+    },
+    "content": "1 ticket(s) matched:\n[INC-2304] (incident, closed, created 2026-11-24T02:40:00Z) partner_manifest_load late: partner SFTP outage\n    components: ['composer/partner_manifest_load', 'gcs/nw-partner-drops']\n    Partner SFTP gateway was down; manifest arrived at 05:10Z. No code change needed. Partner contact [MASKED:email].",
+    "retrieved_at": 1797597547.2947423,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "partner_drops|lifecycle_rule|age"
+    },
+    "content": "(no matches)",
+    "retrieved_at": 1797597547.4506073,
+    "masked": {},
+    "flags": []
+  }
+]

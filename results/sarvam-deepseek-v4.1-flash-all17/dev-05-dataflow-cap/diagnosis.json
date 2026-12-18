@@ -1,0 +1,380 @@
+{
+  "incident": {
+    "alert_id": "ALR-12141155-095",
+    "policy": "scan-events subscription backlog age",
+    "fired_at": "2026-12-14T11:56:00Z",
+    "world": "dev-05-dataflow-cap",
+    "investigated_at_world_time": "2026-12-14T14:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The scan-events subscription backlog is real and still growing at investigation time: oldest_unacked_message_age rose from 0 to 6300s (last point 14:25Z), Dataflow system_lag tracked it identically, and raw.scan_events ingest dropped from ~110 to 72 rows/hour after 11:00Z. Nothing self-recovered and no maintenance was announced.",
+    "citations": [
+      {
+        "evidence_id": "E3",
+        "quote": "last=6300.00 at 2026-12-14T14:25:00Z"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 1500.0"
+      }
+    ]
+  },
+  "failure_domain": "infra_config_change",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 streaming path (pubsub/scan-events -> dataflow/scan-stream -> raw.scan_events -> shipment_marts -> mart.fct_shipments/delivery_kpis -> eta-api, ontime-dashboard) is degraded with a monotonically growing backlog (6300s and rising) and ~2h stale scan-derived shipment state; the hourly DAG still reports success so the staleness is silent. No total outage and no confirmed wrong values yet, so SEV2 rather than SEV1.",
+  "affected_components": [
+    "dataflow/scan-stream",
+    "pubsub/scan-events",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "cloudrun/eta-api",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "Scan events are being consumed far slower than they are published: the scan-events-dataflow subscription backlog reached 6300s at 14:25Z and grows ~1 min per minute. raw.scan_events ingest fell from ~102-117 rows/hour to 72 rows/hour from the 11:00Z hour. mart.fct_shipments.max(last_scan_ts) is 12:34Z against a 14:30Z clock, so shipment scan state, delivery KPIs, eta-api and the on-time dashboard are roughly 2 hours stale and the gap widens until the job is given capacity back.",
+  "root_cause": {
+    "summary": "Commit 162a4521 ('finops: cap scan-stream autoscaling (Q4 cost review)') changed dataflow/scan_stream.yaml from min_num_workers 2 / max_num_workers 10 to min_num_workers 1 / max_num_workers 1, and was applied in place to the scan-stream streaming job at 11:00Z. With a single worker the job's throughput fell below the steady scan-events publish rate, so the subscription backlog and system lag grow linearly.",
+    "component": "dataflow/scan-stream",
+    "trigger": "Commit 162a4521c9cf54ca7605afe71486cffdf5727ca5 (2026-12-14T10:10Z) applied as an in-place Dataflow job update at 2026-12-14T11:00Z",
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "- max_num_workers: 10",
+        "quote_repair": "aligned"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "Updated streaming job scan-stream in place (update=true): autoscaling options changed"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "2026-12-14T11:00:00Z 1.00"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "FinOps commit caps scan-stream autoscaling to a single worker (min 1, max 1) in dataflow/scan_stream.yaml",
+      "at": "2026-12-14T10:10:00Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "-  min_num_workers: 2\n-  max_num_workers: 10\n+  min_num_workers: 1\n+  max_num_workers: 1"
+        }
+      ]
+    },
+    {
+      "step": "The change is applied in place to the running scan-stream streaming job",
+      "at": "2026-12-14T11:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "Updated streaming job scan-stream in place (update=true): autoscaling options changed"
+        }
+      ]
+    },
+    {
+      "step": "Worker count drops from 2-3 to a hard 1 and stays there",
+      "at": "2026-12-14T11:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "baseline (24h before window start): median=2.00 MAD=0.10 n=288"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "in window: min=1.00 max=3.00 mean=1.56 last=1.00 at 2026-12-14T14:25:00Z"
+        }
+      ]
+    },
+    {
+      "step": "Single-worker throughput falls below the unchanged ingest rate (scan-ingestor still publishes 7-14 events per poll with cursor_lag_s=0), so raw.scan_events ingest drops from ~110 to 72 rows/hour",
+      "at": "2026-12-14T11:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 10:00:00 | 108 | 2026-12-14 10:59:40"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 11:00:00 | 72 | 2026-12-14 11:58:42"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-14T11:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=12 published=12 cursor_lag_s=0"
+        }
+      ]
+    },
+    {
+      "step": "Dataflow system_lag and the subscription's oldest_unacked_message_age grow linearly from 300s at 11:15Z to 6300s at 14:25Z",
+      "at": "2026-12-14T11:15:00Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00"
+        },
+        {
+          "evidence_id": "E3",
+          "quote": "first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00"
+        }
+      ]
+    },
+    {
+      "step": "Alert fires on oldest_unacked_message_age > 1200s for 10 minutes; downstream marts keep running green but on stale scan data (max last_scan_ts 12:34Z)",
+      "at": "2026-12-14T11:56:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"condition\": \"value > 1200 seconds for 10 minutes\""
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "2026-12-14 14:25:20 | 2026-12-14 12:34:21 | 3465 | 3465"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T10:10:00Z",
+      "event": "Commit 162a4521 'finops: cap scan-stream autoscaling (Q4 cost review)' sets min_num_workers 1 and max_num_workers 1",
+      "evidence_id": "E10"
+    },
+    {
+      "at": "2026-12-14T11:00:00Z",
+      "event": "In-place Dataflow job update applied to scan-stream; worker count drops to 1",
+      "evidence_id": "E6"
+    },
+    {
+      "at": "2026-12-14T11:00:00Z",
+      "event": "raw.scan_events ingest falls from 108 to 72 rows/hour while scan-ingestor keeps publishing at the same rate",
+      "evidence_id": "E15"
+    },
+    {
+      "at": "2026-12-14T11:15:00Z",
+      "event": "Dataflow system_lag and oldest_unacked_message_age first become anomalous at 300s",
+      "evidence_id": "E12"
+    },
+    {
+      "at": "2026-12-14T11:56:00Z",
+      "event": "Alert ALR-12141155-095 fires (observed 1500s > 1200s for 10 min)",
+      "evidence_id": "E1"
+    },
+    {
+      "at": "2026-12-14T14:25:00Z",
+      "event": "Backlog reaches 6300s and is still growing; mart.fct_shipments last_scan_ts stuck at 12:34Z",
+      "evidence_id": "E20"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The 11:00Z in-place Dataflow update capping scan-stream autoscaling to 1 worker reduced capacity below the ingest rate, causing the growing backlog (infra_config_change)",
+      "verdict": "supported",
+      "reason": "Worker count fell from 2-3 to 1 exactly at 11:00Z and stayed at 1; system_lag and oldest_unacked_message_age went from ~20s baseline to 300s at 11:15Z and grew linearly to 6300s; raw.scan_events ingest dropped from ~110 to 72 rows/hour at the same hour while ingest volume was unchanged.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "- max_num_workers: 10",
+          "quote_repair": "aligned"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-14T11:00:00Z 1.00"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A hot key in GroupByTrackingId is throttling the scan-stream step and causing the backlog (data_quality_source)",
+      "verdict": "refuted",
+      "reason": "The hot-key warning already occurred at 08:25Z while lag was normal (~17s), and the busiest tracking_id in raw.scan_events today has only 3 events, so there is no key skew to explain a 6300s backlog.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "first 2026-12-14T08:25:00Z, last 2026-12-14T11:15:00Z"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "NW9100041671 | 3 | 2026-12-14 00:00:21 | 2026-12-14 11:07:42"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Upstream ingestion (scan-ingestor / trackhub-api) is emitting a burst or failing, inflating the subscription backlog (api_dependency / data_pipeline)",
+      "verdict": "refuted",
+      "reason": "scan-ingestor polls are steady at 7-14 fetched/published per poll with cursor_lag_s=0 and no errors, and no provider status-page incidents overlap the window.",
+      "citations": [
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-14T12:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=14 published=14 cursor_lag_s=0"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "No status-page incidents overlapping [2026-12-13T11:56:00Z, 2026-12-14T14:30:00Z]"
+        }
+      ]
+    },
+    {
+      "hypothesis": "False alarm or self-recovered blip with no downstream impact",
+      "verdict": "refuted",
+      "reason": "The backlog is still growing at 14:25Z (6300s) and mart.fct_shipments.max(last_scan_ts) is 12:34Z against a 14:30Z clock, so scan-derived shipment state is ~2h stale and worsening.",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "last=6300.00 at 2026-12-14T14:25:00Z"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "2026-12-14 14:25:20 | 2026-12-14 12:34:21 | 3465 | 3465"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.88,
+    "level": "high",
+    "rationale": "Timing, mechanism and impact all line up: the autoscaling cap was committed at 10:10Z, applied at 11:00Z, worker count dropped to 1 at 11:00Z, ingest throughput fell in the same hour, and system_lag/oldest_unacked_message_age grew linearly from 11:15Z onward. Competing causes (hot key, upstream burst, provider incident) are refuted by direct evidence. The only unverified detail is the exact per-worker throughput ceiling, which is not needed for causation."
+  },
+  "missing_evidence": [
+    "Dataflow per-worker throughput / CPU utilisation metric to quantify the exact capacity shortfall (only current_num_workers and system_lag are exposed for dataflow/scan-stream).",
+    "Confirmation of whether any downstream consumer (eta-api, ontime-dashboard) has breached its own freshness SLA; only the mart's max(last_scan_ts) was measurable."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [
+      "root_cause: quote for E10 aligned to actual evidence text",
+      "hypotheses_considered[0]: quote for E10 aligned to actual evidence text"
+    ]
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797597243.2602816,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The 11:00Z in-place Dataflow update to scan-stream that capped autoscaling (finops cost review) reduced worker capacity below the scan-events ingest rate, so the scan-events-dataflow subscription cannot keep up and oldest_unacked_message_age grows monotonically (infra_config_change).",
+          "status": "open",
+          "evidence_ids": [
+            "E3",
+            "E6"
+          ],
+          "next_check": "repo_log/repo_show for the autoscaling commit; Dataflow system lag / worker count / throughput metrics around 11:00Z"
+        },
+        {
+          "id": "H2",
+          "statement": "A hot key in GroupByTrackingId (skewed tracking ids from the source) is throttling the scan-stream step, causing the backlog independently of the autoscaling change (data_quality_source).",
+          "status": "open",
+          "evidence_ids": [
+            "E4"
+          ],
+          "next_check": "Check whether hot-key warnings predate 11:00Z and whether key cardinality/distribution in raw.scan_events changed"
+        },
+        {
+          "id": "H3",
+          "statement": "Upstream ingestion (cloudrun/scan-ingestor or ext/trackhub-api) is emitting a burst of events or failing, inflating the subscription backlog (api_dependency / data_pipeline).",
+          "status": "open",
+          "evidence_ids": [
+            "E2"
+          ],
+          "next_check": "scan-ingestor logs and request/error metrics around 11:00-14:30Z; topic publish rate"
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm / announced maintenance: backlog is expected or already self-recovered with no downstream impact.",
+          "status": "open",
+          "evidence_ids": [
+            "E3"
+          ],
+          "next_check": "Confirm backlog still growing at 14:25Z (6300s) and check downstream raw.scan_events freshness"
+        }
+      ]
+    },
+    {
+      "t": 1797597265.4850423,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E10",
+            "E11",
+            "E12",
+            "E15",
+            "E20"
+          ],
+          "id": "H1",
+          "statement": "The 11:00Z in-place Dataflow update to scan-stream that capped autoscaling (max_num_workers 10->1, min 2->1) cut worker capacity from 2-3 to 1, so scan-stream can no longer keep up with the steady scan-events publish rate; system lag and oldest_unacked_message_age grow linearly (~300s at 11:15Z to 6300s at 14:25Z) and raw.scan_events ingest fell from ~110 to 72 rows/hr (infra_config_change).",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E4",
+            "E16"
+          ],
+          "id": "H2",
+          "statement": "A hot key in GroupByTrackingId is throttling the scan-stream step and causing the backlog (data_quality_source).",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E14"
+          ],
+          "id": "H3",
+          "statement": "Upstream ingestion (scan-ingestor / trackhub-api) is emitting a burst or failing, inflating the backlog (api_dependency / data_pipeline).",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E3",
+            "E12",
+            "E20"
+          ],
+          "id": "H4",
+          "statement": "False alarm / self-recovered: backlog is expected or already resolved with no downstream impact.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 3.23,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

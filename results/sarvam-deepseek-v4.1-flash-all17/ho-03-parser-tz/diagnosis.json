@@ -1,0 +1,371 @@
+{
+  "incident": {
+    "alert_id": "ALR-12131229-750",
+    "policy": "DQ gate failed: no_future_event_ts",
+    "fired_at": "2026-12-13T12:29:16Z",
+    "world": "ho-03-parser-tz",
+    "investigated_at_world_time": "2026-12-13T13:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The DQ gate no_future_event_ts is FAILing on raw.scan_events and the condition is still worsening (42 future rows at 12:28Z, 91 at 13:30Z, 110 in the table now), with the newest shifted row ingested at 13:29:22Z. The bad timestamps have already propagated into the tier-1 mart, so the system will not self-recover.",
+    "citations": [
+      {
+        "evidence_id": "E3",
+        "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "2026-12-13 13:30:35 | no_future_event_ts | raw.scan_events | FAIL | 91.0 | 0.0"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "future_rows | shifted_rows | first_shifted_ingest | last_shifted_ingest | shifted_before_deploy"
+      }
+    ]
+  },
+  "failure_domain": "application_code_defect",
+  "severity": "SEV1",
+  "severity_rationale": "Tier-1 customer-facing shipment marts are already wrong: mart.fct_shipments carries 100 shipments with future last_scan_ts, 26 with future delivered_ts and 81 falsely marked on_time=false, and publish_kpis succeeded despite the failing gate, so incorrect on-time KPIs are being published. Impact is ongoing and grows with every ingest until the parser is fixed.",
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/ops.dq_results"
+  ],
+  "impact": "Every scan event ingested since 11:41Z is timestamped forward by the facility's UTC offset (BOM/DEL +5:30, HKG +8:00, FRA/CDG +1:00). 127 rows are shifted, 110 are future-dated as of 13:30Z and the count is still rising. The DQ gate failed but did not block publication: mart.fct_shipments (refreshed 13:26:31Z) has 100 future last_scan_ts, 32 future first_scan_ts, 26 future delivered_ts and 81 shipments falsely flagged on_time=false, so on-time delivery KPIs published to consumers are wrong. If unaddressed, the error accumulates for every shipment scanned until the parser is rolled back and the affected window is re-ingested and backfilled.",
+  "root_cause": {
+    "summary": "The scan-ingestor parser change in commit e12688e replaced offset-aware conversion with truncation of the ISO-8601 string to 19 characters and re-stamping it as UTC, so every event timestamp is shifted forward by the sender's local UTC offset. The resulting future-dated rows in raw.scan_events trip the no_future_event_ts DQ gate and have already flowed into mart.fct_shipments.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "Deploy of scan-ingestor revision scan-ingestor-00042-pex at 2026-12-13T11:40:00Z (commit e12688e, 'fix(parser): tolerate naive timestamps from TrackHub sandbox')",
+    "citations": [
+      {
+        "evidence_id": "E9",
+        "quote": "-    return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "+    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "Deployed scan-ingestor revision scan-ingestor-00042-pex"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Commit e12688e changes parse_ts to truncate the ISO-8601 offset and stamp UTC, discarding the sender's offset instead of converting it.",
+      "at": "2026-12-13T08:40:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "+    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "fix(parser): tolerate naive timestamps from TrackHub sandbox"
+        }
+      ]
+    },
+    {
+      "step": "scan-ingestor revision scan-ingestor-00042-pex is deployed, activating the broken parser for all incoming scan events.",
+      "at": "2026-12-13T11:40:00Z",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "Deployed scan-ingestor revision scan-ingestor-00042-pex"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "fix(parser): tolerate naive timestamps from TrackHub sandbox"
+        }
+      ]
+    },
+    {
+      "step": "Events ingested from 11:41:12Z onward land in raw.scan_events with event_ts shifted forward by the facility offset (BOM/DEL +5:30, HKG +8:00, FRA/CDG +1:00); 127 rows are shifted and 0 were shifted before the deploy.",
+      "at": "2026-12-13T11:41:12Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "110 | 127 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22 | 0"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "3.0 | DELIVERED | HKG | 8 | 2026-12-13 19:35:41 | 2026-12-13 21:19:02"
+        }
+      ]
+    },
+    {
+      "step": "The shipment_marts DQ check no_future_event_ts sees future-dated rows and flips from PASS (0.0) to FAIL (42.0), firing alert ALR-12131229-750.",
+      "at": "2026-12-13T12:28:16Z",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-13 11:28:46 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0"
+        }
+      ]
+    },
+    {
+      "step": "The failing gate does not block publication: publish_kpis succeeds in the same run, so the shifted timestamps reach mart.fct_shipments (100 future last_scan_ts, 81 falsely on_time=false).",
+      "at": "2026-12-13T12:28:23Z",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "3383 | 100 | 26 | 32 | 81 | 2026-12-13 13:26:31"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T08:40:00Z",
+      "event": "Commit e12688e 'fix(parser): tolerate naive timestamps from TrackHub sandbox' changes parse_ts to truncate the offset and stamp UTC.",
+      "evidence_id": "E7"
+    },
+    {
+      "at": "2026-12-13T11:28:46Z",
+      "event": "Last clean DQ run: no_future_event_ts PASS with observed 0.0.",
+      "evidence_id": "E15"
+    },
+    {
+      "at": "2026-12-13T11:40:00Z",
+      "event": "scan-ingestor revision scan-ingestor-00042-pex deployed with the parser change.",
+      "evidence_id": "E5"
+    },
+    {
+      "at": "2026-12-13T11:41:12Z",
+      "event": "First shifted row ingested into raw.scan_events (event_ts ahead of ingest_ts).",
+      "evidence_id": "E11"
+    },
+    {
+      "at": "2026-12-13T12:28:16Z",
+      "event": "DQ check no_future_event_ts FAILS with observed=42.0, threshold=0.0; alert ALR-12131229-750 fires.",
+      "evidence_id": "E3"
+    },
+    {
+      "at": "2026-12-13T12:28:23Z",
+      "event": "publish_kpis succeeds in the same run despite the failed gate, publishing shifted timestamps downstream.",
+      "evidence_id": "E16"
+    },
+    {
+      "at": "2026-12-13T13:26:31Z",
+      "event": "mart.fct_shipments refreshed with 100 future last_scan_ts, 26 future delivered_ts and 81 falsely on_time=false.",
+      "evidence_id": "E18"
+    },
+    {
+      "at": "2026-12-13T13:30:35Z",
+      "event": "DQ check still FAILing with observed=91.0; 110 future rows in raw.scan_events and newest shifted ingest at 13:29:22Z.",
+      "evidence_id": "E15"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The scan-ingestor parser change (commit e12688e, deployed 11:40Z) truncates the ISO-8601 offset and re-stamps UTC, shifting event_ts forward by the facility offset and producing future-dated rows that trip no_future_event_ts and pollute the mart.",
+      "verdict": "supported",
+      "reason": "The diff removes the offset-aware conversion; 127 rows are shifted with 0 before the 11:40 deploy and the first at 11:41:12Z; future timestamps match facility offsets (HKG +8, BOM/DEL +5:30, FRA/CDG +1); the DQ check flips from PASS to FAIL right after.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "+    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "110 | 127 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22 | 0"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "3.0 | PICKED_UP | BOM | 11 | 2026-12-13 17:15:19 | 2026-12-13 18:48:43"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Upstream producer TrackHub genuinely sent future-dated event timestamps (source data quality issue) independent of our code.",
+      "verdict": "refuted",
+      "reason": "No shifted rows exist before our 11:40 deploy and the first appears one minute after it; the previous parser converted offsets correctly, so the future timestamps are created by our truncation, not by the sender.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "110 | 127 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22 | 0"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "-    return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat()"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Cloud provider degradation or an IAM/credential change caused the bad timestamps.",
+      "verdict": "refuted",
+      "reason": "No status-page incidents overlap the window, and the only IAM change was a read-only dataViewer grant on dataset mart, unrelated to ingestion.",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "No status-page incidents overlapping [2026-12-12T12:29:16Z, 2026-12-13T13:30:00Z]"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The DQ gate blocked downstream publication, containing the impact to raw.scan_events.",
+      "verdict": "refuted",
+      "reason": "publish_kpis succeeded at 12:28:23Z in the same run where dq_checks failed at 12:28:16Z, and mart.fct_shipments already contains 100 future last_scan_ts and 81 falsely on_time=false rows.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "3383 | 100 | 26 | 32 | 81 | 2026-12-13 13:26:31"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.88,
+    "level": "high",
+    "rationale": "The trigger, mechanism and blast radius are each backed by direct evidence: the exact diff line, a clean before/after boundary at the 11:40 deploy (0 shifted rows before, first at 11:41:12Z), facility offsets matching the observed future timestamps, the DQ status flip, and quantified pollution of mart.fct_shipments. Residual uncertainty is limited to the exact definition of the no_future_event_ts gate, which is not present in the repo at HEAD."
+  },
+  "missing_evidence": [
+    "Definition of the no_future_event_ts check is not in sql/dq_checks.sql at HEAD (repo_grep found no matches), so the gate's logic and why it did not block publish_kpis could not be inspected.",
+    "No direct log of the scan-ingestor parser handling a specific offset-bearing payload was retrieved; the mechanism is inferred from the diff plus the offset-aligned future timestamps.",
+    "No confirmation of whether any consumer outside mart.fct_shipments (e.g. dashboards or exports) already read the polluted KPI values."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 2,
+    "errors": [],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797597441.6061678,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The scan-ingestor parser change (commit e12688e, deployed 11:40Z) truncates the ISO-8601 offset and re-stamps UTC, shifting event_ts forward by the facility's local offset (BOM/DEL +5:30, HKG +8, FRA/CDG +1) and producing future-dated rows that trip no_future_event_ts.",
+          "status": "supported",
+          "evidence_ids": [
+            "E5",
+            "E9",
+            "E10",
+            "E11",
+            "E15"
+          ],
+          "next_check": "Confirm whether mart.fct_shipments/agg_delivery_kpis already consumed the shifted rows and whether publish_kpis was gated."
+        },
+        {
+          "id": "H2",
+          "statement": "Upstream producer TrackHub genuinely sent future-dated event timestamps (source data quality issue), independent of our code.",
+          "status": "refuted",
+          "evidence_ids": [
+            "E9",
+            "E11",
+            "E15"
+          ],
+          "next_check": "Refuted: 0 shifted rows before the 11:40 deploy, first shifted ingest 11:41:12; the old parser correctly converted offsets."
+        },
+        {
+          "id": "H3",
+          "statement": "Cloud provider / vendor platform degradation or a credential/IAM change caused the bad timestamps.",
+          "status": "refuted",
+          "evidence_ids": [
+            "E6",
+            "E5"
+          ],
+          "next_check": "No status-page incidents; the only IAM change was a read-only dataViewer grant on dataset mart, unrelated to ingestion."
+        }
+      ]
+    },
+    {
+      "t": 1797597448.5130494,
+      "phase": "diagnose",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E9",
+            "E10",
+            "E11",
+            "E15",
+            "E18"
+          ],
+          "id": "H1",
+          "statement": "scan-ingestor commit e12688e (deployed 11:40Z) truncates the ISO-8601 offset and re-stamps UTC, shifting event_ts forward by the facility offset (BOM/DEL +5:30, HKG +8, FRA/CDG +1); future-dated rows trip no_future_event_ts and have already propagated into mart.fct_shipments (100 future last_scan_ts, 26 future delivered_ts, 81 falsely on_time=false), with publish_kpis succeeding despite the FAIL.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E9",
+            "E11",
+            "E15"
+          ],
+          "id": "H2",
+          "statement": "TrackHub sent genuinely future-dated timestamps (source data quality).",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E5",
+            "E6"
+          ],
+          "id": "H3",
+          "statement": "Cloud provider degradation or IAM/credential change caused the bad timestamps.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E15",
+            "E16"
+          ],
+          "id": "H4",
+          "statement": "The DQ gate blocked downstream publication, containing the impact.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 6.98,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "incident": {
+    "alert_id": "ALR-12131031-499",
+    "policy": "DQ gate failed: unique_event_id",
+    "fired_at": "2026-12-13T10:31:23Z",
+    "world": "dev-06-duplicates",
+    "investigated_at_world_time": "2026-12-13T11:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The 'unique_event_id' data quality check failed due to duplicate event IDs in raw.scan_events, confirmed by duplicate records in the warehouse (E7) and TrackHub's ongoing reprocessing (E6).",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Data quality check 'unique_event_id' failed in shipment_marts.dq_checks."
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "[ONGOING] TrackHub status page / TrackHub Events API (global) 2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "event_id | dup_count evt-041111-2 | 2"
+      }
+    ]
+  },
+  "failure_domain": "data_quality_source",
+  "severity": "SEV3",
+  "affected_components": [
+    "bq/ops.dq_results",
+    "composer/shipment_marts",
+    "bq/raw.scan_events"
+  ],
+  "impact": "Degraded non-critical data with workaround; duplicates are already flagged, no downstream impact.",
+  "root_cause": {
+    "summary": "Unexpected source data from TrackHub re-delivery",
+    "component": "ext/trackhub-api",
+    "citations": [
+      {
+        "evidence_id": "E6",
+        "quote": "Event re-delivery during internal reprocessing"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "TrackHub API returned 503 for 40 minutes (vendor outage)"
+      }
+    ],
+    "trigger": "TrackHub reprocessing event (status page outage, E6)"
+  },
+  "causal_chain": [
+    {
+      "step": "TrackHub reprocessing event",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "Event re-delivery during internal reprocessing"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "TrackHub API returned 503 for 40 minutes (vendor outage)"
+        }
+      ]
+    },
+    {
+      "step": "Duplicate event IDs injected into raw.scan_events",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "event_id | dup_count evt-041111-2 | 2"
+        }
+      ]
+    },
+    {
+      "step": "Data quality check 'unique_event_id' failed",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "Data quality check 'unique_event_id' failed in shipment_marts.dq_checks."
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T09:35:00Z",
+      "event": "TrackHub reprocessing started",
+      "evidence_id": "E6"
+    },
+    {
+      "at": "2026-12-13T10:30:23Z",
+      "event": "First duplicate event ID detected",
+      "evidence_id": "E3"
+    },
+    {
+      "at": "2026-12-13T11:29:01Z",
+      "event": "Last duplicate event ID detected",
+      "evidence_id": "E3"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "H1: The 'unique_event_id' check failed due to TrackHub's reprocessing",
+      "verdict": "supported",
+      "reason": "Confirmed by status page outage (E6), duplicate records in raw.scan_events (E7), and related incident ticket (E10)."
+    },
+    {
+      "hypothesis": "H2: A recent code change introduced a false positive in the unique_event_id check",
+      "verdict": "refuted",
+      "reason": "No changes to dq_checks.sql were found in the specified timeframe (E8)."
+    }
+  ],
+  "confidence": {
+    "score": 0.95,
+    "level": "high",
+    "rationale": "The causal chain from TrackHub reprocessing to duplicate event IDs and the data quality check failure is well-supported by multiple independent evidence sources (E6, E7, E10)."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797594042.8980737,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E6"
+          ],
+          "id": "H1",
+          "next_check": "Verify if TrackHub's reprocessing is the source of duplicates",
+          "statement": "The 'unique_event_id' data quality check failed due to duplicate event IDs in raw.scan_events, likely caused by TrackHub's ongoing event re-delivery.",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E5"
+          ],
+          "id": "H2",
+          "next_check": "Review dq_checks.sql changes since 2026-12-11",
+          "statement": "A recent code change in the dq_checks logic introduced a false positive for the unique_event_id check.",
+          "status": "open"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "detect"
+    },
+    {
+      "t": 1797594206.0778956,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E6",
+            "E7",
+            "E10"
+          ],
+          "id": "H1",
+          "next_check": "Check if TrackHub reprocessing is ongoing",
+          "statement": "The 'unique_event_id' check failed due to duplicate event IDs injected by TrackHub's reprocessing, which is confirmed by the status page outage and duplicate records in raw.scan_events.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E5",
+            "E8"
+          ],
+          "id": "H2",
+          "next_check": "Verify dq_checks.sql change history",
+          "statement": "A recent code change introduced a false positive in the unique_event_id check.",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

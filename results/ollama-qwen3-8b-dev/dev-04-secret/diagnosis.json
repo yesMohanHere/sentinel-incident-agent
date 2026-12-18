@@ -1,0 +1,208 @@
+{
+  "incident": {
+    "alert_id": "ALR-12150837-710",
+    "policy": "raw.scan_events ingest freshness",
+    "fired_at": "2026-12-15T08:38:00Z",
+    "world": "dev-04-secret",
+    "investigated_at_world_time": "2026-12-15T09:17:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The freshness metric spike and ingestion failure are directly linked to the revoked API key (trackhub-api-key) used by cloudrun/scan-ingestor, confirmed by the 401 errors and secret rotation event.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "2026-12-14T06:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+      },
+      {
+        "evidence_id": "E3",
+        "quote": "anomalous points (robust z>5): 15; first at 2026-12-15T08:02:00Z value=1.38; last at 2026-12-15T09:12:00Z value=71.38; peak=71.38"
+      }
+    ]
+  },
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "affected_components": [
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "Blocks tier-1 pipeline (composer/shipment_marts) and downstream dashboards (looker/ontime-dashboard), violating SLA for ingest lag under 30 minutes.",
+  "root_cause": {
+    "summary": "Revoked API credentials (trackhub-api-key) used by cloudrun/scan-ingestor caused ingestion failure.",
+    "component": "cloudrun/scan-ingestor",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "2026-12-14T06:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+      }
+    ],
+    "trigger": "secret/trackhub-api-key rotation (E6)"
+  },
+  "causal_chain": [
+    {
+      "step": "Trigger",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "2026-12-14T06:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+        }
+      ]
+    },
+    {
+      "step": "Effect",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+        }
+      ]
+    },
+    {
+      "step": "Symptom",
+      "citations": [
+        {
+          "evidence_id": "E3",
+          "quote": "anomalous points (robust z>5): 15; first at 2026-12-15T08:02:00Z value=1.38; last at 2026-12-15T09:12:00Z value=71.38; peak=71.38"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T06:02:00Z",
+      "event": "Secret rotation of trackhub-api-key",
+      "evidence_id": "E6"
+    },
+    {
+      "at": "2026-12-15T08:02:00Z",
+      "event": "First 401 error from cloudrun/scan-ingestor",
+      "evidence_id": "E4"
+    },
+    {
+      "at": "2026-12-15T09:12:00Z",
+      "event": "Freshness metric peaks at 71.38 minutes",
+      "evidence_id": "E3"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The raw.scan_events freshness issue is due to revoked API credentials causing ingestion failure.",
+      "verdict": "supported",
+      "reason": "Confirmed by 401 errors (E4) and secret rotation (E6) aligned with freshness metric spikes (E3)."
+    },
+    {
+      "hypothesis": "The freshness metric is falsely elevated due to a monitoring anomaly or data pipeline stall.",
+      "verdict": "refuted",
+      "reason": "No pipeline failures (E5) or data pipeline anomalies found; metric spikes align with 401 errors (E4)."
+    }
+  ],
+  "confidence": {
+    "score": 0.95,
+    "level": "high",
+    "rationale": "The causal chain from secret rotation to ingestion failure to freshness metric spike is fully supported by evidence, with no contradictory data."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797593305.6633615,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "E6"
+          ],
+          "id": "H1",
+          "next_check": "Verify if the trackhub-api-key secret rotation caused the 401 errors.",
+          "statement": "The raw.scan_events freshness issue is due to revoked API credentials causing ingestion failure.",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E5",
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "Check for data pipeline failures or metric calculation errors.",
+          "statement": "The freshness metric is falsely elevated due to a monitoring anomaly or data pipeline stall.",
+          "status": "open"
+        }
+      ],
+      "phase": "detect"
+    },
+    {
+      "t": 1797593352.7552097,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "E6"
+          ],
+          "id": "H1",
+          "next_check": "Verify if the trackhub-api-key secret rotation caused the 401 errors.",
+          "statement": "The raw.scan_events freshness issue is due to revoked API credentials causing ingestion failure.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E1",
+            "E3",
+            "E5",
+            "E7"
+          ],
+          "id": "H2",
+          "next_check": "Check for data pipeline failures or metric calculation errors.",
+          "statement": "The freshness metric is falsely elevated due to a monitoring anomaly or data pipeline stall.",
+          "status": "refuted"
+        }
+      ],
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

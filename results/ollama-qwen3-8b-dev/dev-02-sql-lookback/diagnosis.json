@@ -1,0 +1,251 @@
+{
+  "incident": {
+    "alert_id": "ALR-12141030-136",
+    "policy": "DQ gate failed: row_count_fct",
+    "fired_at": "2026-12-14T10:30:10Z",
+    "world": "dev-02-sql-lookback",
+    "investigated_at_world_time": "2026-12-14T12:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The data quality check 'row_count_fct' failed due to a code change in the data processing pipeline, which likely altered the lookback window logic, leading to missing data in the final table.",
+    "citations": [
+      {
+        "evidence_id": "E3",
+        "quote": "x3    composer/shipment_marts WARNING: DQ check row_count_fct on mart.fct_shipments FAILED: observed=<n> threshold=<n>  (first 2026-12-14T10:29:10Z, last 2026-12-14T12:28:11Z)"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "1 row(s) row_count 13870"
+      }
+    ]
+  },
+  "failure_domain": "application_code_defect",
+  "severity": "SEV3",
+  "affected_components": [
+    "bq/ops.dq_results"
+  ],
+  "impact": "Non-critical data degradation with a workaround; no downstream impact since the issue is contained to the data quality check.",
+  "root_cause": {
+    "summary": "A code change in the data processing pipeline introduced a logic error in the row count calculation or data ingestion window, leading to missing data in the final table.",
+    "component": "composer/shipment_marts",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "2026-12-14T09:31:00Z [commit_merged] repo/data-platform by Tom Okafor <[MASKED:email]>: perf(fct_shipments): parameterise lookback window to cut bytes scanned"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "1 row(s) row_count 0"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "A code change (commit #1187) was deployed to the data processing pipeline, which likely altered the lookback window logic.",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "2026-12-14T09:31:00Z [commit_merged] repo/data-platform by Tom Okafor <[MASKED:email]>: perf(fct_shipments): parameterise lookback window to cut bytes scanned"
+        }
+      ]
+    },
+    {
+      "step": "The data processing pipeline failed to propagate scan events to the shipment mart, resulting in 0 rows in the final table.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "1 row(s) row_count 0"
+        }
+      ]
+    },
+    {
+      "step": "The data quality check 'row_count_fct' failed due to the discrepancy between the source and destination tables.",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "ALERT: {\"alert_id\": \"ALR-12141030-136\", \"source\": \"Data quality framework (ops.dq_results)\", \"policy\": \"DQ gate failed: row_count_fct\", \"fired_at\": \"2026-12-14T10:30:10Z\"}"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T10:29:10Z",
+      "event": "First DQ check failure detected for 'row_count_fct'.",
+      "evidence_id": "E3"
+    },
+    {
+      "at": "2026-12-14T09:31:00Z",
+      "event": "Code change (commit #1187) deployed, likely affecting the lookback window logic.",
+      "evidence_id": "E5"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The data quality check 'row_count_fct' failed due to a recent code change in the data processing pipeline (application_code_defect).",
+      "verdict": "supported",
+      "reason": "The code change in commit #1187 likely altered the lookback window logic, leading to missing data in the final table."
+    },
+    {
+      "hypothesis": "The data quality check failed due to missing data in source tables (data_quality_source).",
+      "verdict": "refuted",
+      "reason": "The source table 'raw.scan_events' had 13,870 rows, but the final table 'mart.fct_shipments' had 0 rows, indicating a pipeline processing defect."
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The evidence strongly supports that the code change introduced a logic error in the data processing pipeline, leading to the data quality check failure. The source data was intact, and the issue was contained to the pipeline processing."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": false,
+    "attempts": 3,
+    "errors": [
+      "causal_chain[2]: quote not found in E1: 'ALERT: {\"alert_id\": \"ALR-12141030-136\", \"source\": \"Data quality framework (ops.d'. Copy the exact text from that evidence."
+    ],
+    "repairs": []
+  },
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797592363.1218534,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E3"
+          ],
+          "id": "H1",
+          "next_check": "Check commit #1187 for lookback window changes",
+          "statement": "The data quality check 'row_count_fct' failed due to a recent code change in the data processing pipeline (application_code_defect).",
+          "status": "open"
+        },
+        {
+          "evidence_ids": [
+            "E2",
+            "E3"
+          ],
+          "id": "H2",
+          "next_check": "Query source tables for missing records",
+          "statement": "The data quality check failed due to unexpected data missing from source tables (data_quality_source).",
+          "status": "open"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "detect"
+    },
+    {
+      "t": 1797592491.0584521,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E3",
+            "E10"
+          ],
+          "id": "H1",
+          "next_check": "Check dq_checks.sql for row_count_fct logic",
+          "statement": "The data quality check 'row_count_fct' failed due to a code change that altered the row count calculation or threshold (application_code_defect).",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E2",
+            "E3"
+          ],
+          "id": "H2",
+          "next_check": "Verify source table row counts",
+          "statement": "The data quality check failed due to missing data in source tables (data_quality_source).",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    },
+    {
+      "t": 1797592595.7252023,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E3",
+            "E1",
+            "E10",
+            "E13"
+          ],
+          "id": "H1",
+          "next_check": "Validate dq_checks.sql for row_count_fct logic",
+          "statement": "The data quality check 'row_count_fct' failed due to a code change in the data processing pipeline (application_code_defect).",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E2",
+            "E3"
+          ],
+          "id": "H2",
+          "next_check": "Verify source table row counts",
+          "statement": "The data quality check failed due to missing data in source tables (data_quality_source).",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    },
+    {
+      "t": 1797592651.401019,
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E3",
+            "E1",
+            "E10",
+            "E13"
+          ],
+          "id": "H1",
+          "next_check": "Validate dq_checks.sql for row_count_fct logic",
+          "statement": "The data quality check 'row_count_fct' failed due to a code change in the data processing pipeline (application_code_defect).",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E2",
+            "E3"
+          ],
+          "id": "H2",
+          "next_check": "Verify source table row counts",
+          "statement": "The data quality check failed due to missing data in source tables (data_quality_source).",
+          "status": "refuted"
+        }
+      ],
+      "is_real_incident": "yes",
+      "phase": "investigate"
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "ollama",
+      "model": "qwen3:8b",
+      "host": "http://127.0.0.1:11435",
+      "num_ctx": 16384,
+      "temperature": 0.2,
+      "seed": 7,
+      "think": true,
+      "modified_at": "2026-12-18T15:24:25.920635801+05:30",
+      "family": "qwen3",
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "license": "                                 Apache License\n                           Versi",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "ollama_version": "0.12.5"
+    }
+  }
+}

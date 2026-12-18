@@ -1,0 +1,209 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T11:30:00Z\nTelemetry available from 2026-12-10T11:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131031-061\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: unique_event_id\",\n  \"fired_at\": \"2026-12-13T10:31:23Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=unique_event_id}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P3\",\n  \"description\": \"Data quality check 'unique_event_id' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1797597280.514363,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1797597280.5146172,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T06:31:23Z",
+      "limit": 25
+    },
+    "content": "2 log entries in [2026-12-13T06:31:23Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts WARNING: DQ check unique_event_id on raw.scan_events FAILED: observed=<n> threshold=<n>  (first 2026-12-13T10:30:23Z, last 2026-12-13T11:29:01Z)\nENTRIES (newest 2):\n2026-12-13T10:30:23Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-13T11:29:01Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=115.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T11:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1797597280.5213065,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-12T22:31:23Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797597280.5266213,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-11T22:31:23Z"
+    },
+    "content": "3 change/audit events in [2026-12-11T22:31:23Z, 2026-12-13T11:30:00Z]:\n2026-12-12T13:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T00:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T08:17:31Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797597280.5270097,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T10:31:23Z"
+    },
+    "content": "[ONGOING] TrackHub status page / TrackHub Events API (global) 2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing\n    updates: We are reprocessing a subset of events. Clients may receive duplicate events with the same id. Consumers should deduplicate on event id.",
+    "retrieved_at": 1797597280.5290236,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingested_at) AS hr, count(*) AS rows, count(*) - count(DISTINCT event_id) AS dup_rows, count(DISTINCT event_id) AS distinct_ids FROM raw.scan_events WHERE ingested_at >= '2026-12-12T00:00:00Z' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"ingest_ts\", \"event_ts\", \"event_type\", \"event_id\"\n\nLINE 1: ...(DISTINCT event_id) AS distinct_ids FROM raw.scan_events WHERE ingested_at >= '2026-12-12T00:00:00Z' GROUP BY 1 ORDER BY 1\n                                                                          ^^^^^^^^^^^",
+    "retrieved_at": 1797597283.9986417,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS hr, count(*) AS rows, count(*) - count(DISTINCT event_id) AS dup_rows FROM raw.scan_events WHERE ingest_ts >= '2026-12-12T12:00:00Z' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "24 row(s)\nhr | rows | dup_rows\n2026-12-12 12:00:00 | 148 | 0\n2026-12-12 13:00:00 | 169 | 0\n2026-12-12 14:00:00 | 143 | 0\n2026-12-12 15:00:00 | 175 | 0\n2026-12-12 16:00:00 | 182 | 0\n2026-12-12 17:00:00 | 187 | 0\n2026-12-12 18:00:00 | 164 | 0\n2026-12-12 19:00:00 | 172 | 0\n2026-12-12 20:00:00 | 151 | 0\n2026-12-12 21:00:00 | 169 | 0\n2026-12-12 22:00:00 | 165 | 0\n2026-12-12 23:00:00 | 156 | 0\n2026-12-13 00:00:00 | 154 | 0\n2026-12-13 01:00:00 | 141 | 0\n2026-12-13 02:00:00 | 127 | 0\n2026-12-13 03:00:00 | 118 | 0\n2026-12-13 04:00:00 | 110 | 0\n2026-12-13 05:00:00 | 117 | 0\n2026-12-13 06:00:00 | 122 | 0\n2026-12-13 07:00:00 | 108 | 0\n2026-12-13 08:00:00 | 105 | 0\n2026-12-13 09:00:00 | 135 | 24\n2026-12-13 10:00:00 | 183 | 61\n2026-12-13 11:00:00 | 94 | 30",
+    "retrieved_at": 1797597285.0457993,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "since": "2026-12-11T23:00:00Z",
+      "limit": 20
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1797597285.084844,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT count(*) AS dup_event_ids, min(c) AS min_copies, max(c) AS max_copies, min(first_ingest) AS earliest_ingest, max(last_ingest) AS latest_ingest FROM (SELECT event_id, count(*) c, min(ingest_ts) first_ingest, max(ingest_ts) last_ingest FROM raw.scan_events WHERE ingest_ts >= '2026-12-13T08:00:00Z' GROUP BY event_id HAVING count(*) > 1)"
+    },
+    "content": "1 row(s)\ndup_event_ids | min_copies | max_copies | earliest_ingest | latest_ingest\n115 | 2 | 2 | 2026-12-13 09:40:20 | 2026-12-13 11:19:29",
+    "retrieved_at": 1797597287.555137,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "search_logs",
+    "args": {
+      "start": "2026-12-13T08:00:00Z",
+      "end": "2026-12-13T11:30:00Z",
+      "contains": "scan-stream|dataflow|retry|replay|duplicate|TrackHub",
+      "limit": 25
+    },
+    "content": "16 log entries in [2026-12-13T08:00:00Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x4    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 2  (first 2026-12-13T08:55:00Z, last 2026-12-13T11:20:00Z)\n  x4    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 4  (first 2026-12-13T09:45:00Z, last 2026-12-13T11:05:00Z)\n  x3    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 3  (first 2026-12-13T08:50:00Z, last 2026-12-13T10:20:00Z)\n  x3    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 3  (first 2026-12-13T09:50:00Z, last 2026-12-13T11:00:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 5  (first 2026-12-13T10:35:00Z, last 2026-12-13T10:35:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 4  (first 2026-12-13T10:40:00Z, last 2026-12-13T10:40:00Z)\nENTRIES (newest 16):\n2026-12-13T08:50:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T08:55:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-13T09:40:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T09:45:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T09:50:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:00:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-13T10:20:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:25:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T10:30:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-13T10:35:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 5  {\"job\": \"scan-stream\"}\n2026-12-13T10:40:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T10:45:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:50:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T11:00:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T11:05:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T11:20:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}",
+    "retrieved_at": 1797597287.5630226,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id FROM raw.scan_events WHERE ingest_ts >= '2026-12-13T09:00:00Z' GROUP BY event_id HAVING count(*)>1) SELECT count(*) AS pairs, sum(CASE WHEN n_distinct_payload = 1 THEN 1 ELSE 0 END) AS identical_payload_pairs, sum(CASE WHEN gap_sec BETWEEN 1 AND 3600 THEN 1 ELSE 0 END) AS redelivered_within_1h FROM (SELECT s.event_id, count(DISTINCT (s.event_type || '|' || CAST(s.event_ts AS VARCHAR) || '|' || COALESCE(CAST(s.site_id AS VARCHAR),''))) AS n_distinct_payload, date_diff('second', min(s.ingest_ts), max(s.ingest_ts)) AS gap_sec FROM raw.scan_events s JOIN d USING (event_id) GROUP BY s.event_id)"
+    },
+    "content": "ERROR: BinderException: Binder Error: Table \"s\" does not have a column named \"site_id\"\n\nCandidate bindings: : \"event_id\"\n\nLINE 1: ... || '|' || CAST(s.event_ts AS VARCHAR) || '|' || COALESCE(CAST(s.site_id AS VARCHAR),''))) AS n_distinct_payload, date_diff...\n                                                                          ^^^^^^^^^",
+    "retrieved_at": 1797597291.4253893,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1797597291.463203,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25194 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T11:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797597292.792069,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "unique_event_id|dedup|QUALIFY|MERGE"
+    },
+    "content": "(no matches)",
+    "retrieved_at": 1797597292.8801496,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id FROM raw.scan_events WHERE ingest_ts >= '2026-12-13T09:00:00Z' GROUP BY event_id HAVING count(*)>1) SELECT count(*) AS dup_ids, sum(CASE WHEN n_payload=1 THEN 1 ELSE 0 END) AS identical_payload, sum(CASE WHEN gap_sec <= 3600 THEN 1 ELSE 0 END) AS gap_le_1h, max(gap_sec) AS max_gap_sec FROM (SELECT s.event_id, count(DISTINCT (s.event_type||'|'||CAST(s.event_ts AS VARCHAR)||'|'||COALESCE(s.facility,'')||'|'||COALESCE(s.tracking_id,''))) AS n_payload, date_diff('second', min(s.ingest_ts), max(s.ingest_ts)) AS gap_sec FROM raw.scan_events s JOIN d USING (event_id) GROUP BY s.event_id)"
+    },
+    "content": "1 row(s)\ndup_ids | identical_payload | gap_le_1h | max_gap_sec\n115 | 115 | 115 | 259",
+    "retrieved_at": 1797597295.05191,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'mart.fct_shipments' AS tbl, count(*) AS rows, count(*) - count(DISTINCT shipment_id) AS dup_ids FROM mart.fct_shipments"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"shipment_id\" not found in FROM clause!\nCandidate bindings: \"tracking_id\", \"promised_delivery_ts\", \"order_id\", \"updated_at\"\n\nLINE 1: ...ments' AS tbl, count(*) AS rows, count(*) - count(DISTINCT shipment_id) AS dup_ids FROM mart.fct_shipments\n                                                                      ^^^^^^^^^^^",
+    "retrieved_at": 1797597295.0525165,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT count(*) AS rows_total, count(*) - count(DISTINCT tracking_id) AS dup_tracking_ids, max(updated_at) AS latest_update FROM mart.fct_shipments"
+    },
+    "content": "1 row(s)\nrows_total | dup_tracking_ids | latest_update\n3401 | 0 | 2026-12-13 11:25:31",
+    "retrieved_at": 1797597298.1487021,
+    "masked": {},
+    "flags": []
+  }
+]
