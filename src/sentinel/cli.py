@@ -44,18 +44,24 @@ def generate(scenario: Optional[str] = typer.Option(None, help="one scenario id 
 
 
 @app.command()
-def investigate(world: Path = typer.Argument(..., help="world directory to investigate"),
+def investigate(world: Path = typer.Argument(..., help="incident bundle directory (see docs/incident_format.md)"),
                 out: Optional[Path] = typer.Option(None, help="output dir (default runs/<world>-<timestamp>)"),
-                provider: str = typer.Option("sarvam", help="sarvam (default: DeepSeek V4.1 Flash via Sarvam AI; needs SARVAM_API_KEY), ollama (local, offline) or deepseek"),
+                provider: str = typer.Option("auto", help="auto (default: sarvam if SARVAM_API_KEY is set, else deepseek if DEEPSEEK_API_KEY is set, else local ollama), sarvam (DeepSeek V4.1 Flash via Sarvam AI), deepseek (DeepSeek API) or ollama (local, offline)"),
                 model: Optional[str] = typer.Option(None, help="model (defaults: deepseekv4.1-flash-1214 for sarvam, qwen3:8b for ollama, deepseek-flash for deepseek)"),
                 host: str = typer.Option(os.environ.get("SENTINEL_OLLAMA_HOST", "http://localhost:11434"), help="Ollama host (env SENTINEL_OLLAMA_HOST)"),
                 num_ctx: int = typer.Option(16384, help="context window / prompt budget (tokens)"),
                 seed: int = typer.Option(7), temperature: float = typer.Option(0.2),
                 think: bool = typer.Option(True, help="enable model reasoning output"),
                 max_tool_calls: int = typer.Option(14, help="investigation tool budget (after triage)")) -> None:
-    """Investigate one alert in a world directory and write the diagnosis package."""
+    """Investigate one alert in an incident bundle and write the diagnosis package."""
     from .agent import Investigation, RunConfig
+    from .sources import validate_bundle
 
+    checks, _ = validate_bundle(world)
+    if any(level == "ERROR" for level, _ in checks):
+        _print_checks(checks)
+        raise typer.Exit(1)
+    provider = _resolve_provider(provider)
     out = out or Path("runs") / f"{world.name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     llm = _provider(provider, model, host, num_ctx, seed, temperature, think)
     with console.status(f"Investigating {world} with {provider}:{getattr(llm, 'model', '')} ..."):
@@ -64,6 +70,34 @@ def investigate(world: Path = typer.Argument(..., help="world directory to inves
     console.print(f"\n[bold]Outputs:[/] {out}/diagnosis.json, diagnosis.md, evidence.json, trace.jsonl, usage.json")
     if not res["validation"]["passed"]:
         raise typer.Exit(2)
+
+
+def _resolve_provider(provider: str) -> str:
+    if provider != "auto":
+        return provider
+    if os.environ.get("SARVAM_API_KEY"):
+        return "sarvam"
+    if os.environ.get("DEEPSEEK_API_KEY"):
+        return "deepseek"
+    return "ollama"
+
+
+def _print_checks(checks: list[tuple[str, str]]) -> None:
+    style = {"OK": "green", "WARN": "yellow", "ERROR": "red"}
+    for level, msg in checks:
+        console.print(f"[{style[level]}]{level:5s}[/] {msg}", highlight=False)
+
+
+@app.command()
+def validate(bundle: Path = typer.Argument(..., help="incident bundle directory")) -> None:
+    """Check an incident bundle (format: docs/incident_format.md) without calling any model."""
+    from .sources import validate_bundle
+
+    checks, _ = validate_bundle(bundle)
+    _print_checks(checks)
+    if any(level == "ERROR" for level, _ in checks):
+        raise typer.Exit(1)
+    console.print("[green]bundle is usable[/]; WARN lines are sources the agent will report as missing evidence.")
 
 
 def _provider(provider: str, model: Optional[str], host: str, num_ctx: int, seed: int, temperature: float, think: bool):
@@ -81,7 +115,7 @@ def _provider(provider: str, model: Optional[str], host: str, num_ctx: int, seed
 def evaluate(split: str = typer.Option("dev", help="dev, heldout or all"),
              scenario: Optional[str] = typer.Option(None),
              worlds: Path = typer.Option(Path("worlds")), truth: Path = typer.Option(Path("scenarios/truth")),
-             provider: str = typer.Option("sarvam", help="sarvam (default), ollama or deepseek"), model: Optional[str] = typer.Option(None),
+             provider: str = typer.Option("auto", help="auto (default), sarvam, deepseek or ollama"), model: Optional[str] = typer.Option(None),
              host: str = typer.Option(os.environ.get("SENTINEL_OLLAMA_HOST", "http://localhost:11434")),
              num_ctx: int = typer.Option(16384), seed: int = typer.Option(7), think: bool = typer.Option(True),
              max_tool_calls: int = typer.Option(14)) -> None:
@@ -92,6 +126,7 @@ def evaluate(split: str = typer.Option("dev", help="dev, heldout or all"),
     from .evaluate import load_truth, score, summarize
     from .llm import BudgetExceeded
 
+    provider = _resolve_provider(provider)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     base = Path("runs") / f"eval-{provider}-{scenario or split}-{stamp}"
     rows = []

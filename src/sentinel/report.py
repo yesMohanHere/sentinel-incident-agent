@@ -13,6 +13,11 @@ def _cites(cits: list[dict[str, Any]] | None) -> str:
     return " ".join(f"[{c.get('evidence_id')}]" for c in cits)
 
 
+def _md_safe(text: str) -> str:
+    """Quotes are raw evidence: keep placeholders like <n> visible (Markdown would drop them as HTML tags)."""
+    return text.replace("<", "\\<").replace(">", "\\>")
+
+
 def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, Any]) -> str:
     inc = r.get("incident", {})
     det = r.get("detection") or {}
@@ -99,7 +104,7 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
         src = f"{ev.tool} {ev.args}" if ev else "unknown"
         L.append(f"- **{eid}** ({src})")
         for q in dict.fromkeys(cited[eid]):
-            L.append(f"  > {q}")
+            L.append(f"  > {_md_safe(q)}")
     L.append("")
     L.append("## Usage")
     L.append(f"LLM calls: {usage.get('llm_calls')}, input tokens: {usage.get('input_tokens')}, output tokens: "

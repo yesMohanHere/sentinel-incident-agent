@@ -193,6 +193,8 @@ def validate(d: dict[str, Any], store: EvidenceStore, catalog_ids: set[str], rep
     if det.get("verdict") == "real_incident" and d.get("severity") == "NONE":
         errors.append("severity: a real incident needs a severity SEV1-SEV4")
     comp = rc.get("component")
+    if not catalog_ids:  # bundle without a service catalog: names cannot be checked
+        return errors
     if comp and comp not in catalog_ids and comp != "unknown":
         errors.append(f"root_cause.component {comp!r} is not a catalog component id (use get_topology), or 'unknown'")
     bad = [c for c in d.get("affected_components") or [] if c not in catalog_ids]

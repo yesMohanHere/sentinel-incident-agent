@@ -10,29 +10,65 @@ tool is read-only by construction.
 
 ## Quick start
 
-Requirements: Python ≥ 3.12, [uv](https://docs.astral.sh/uv/), git, and a Sarvam AI API key
-(`SARVAM_API_KEY`, set in your own shell, never committed).
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed) and git. One command:
 
 ```bash
-uv sync                                           # install dependencies
-uv run sentinel generate                          # build the 17 simulated incident worlds (~1.5 min)
-uv run sentinel investigate worlds/dev-03-iam     # investigate one alert (~30 s)
-uv run sentinel eval --split heldout              # run + score the held-out incidents
+./setup.sh            # or: bash setup.sh
 ```
 
-**Default model:** DeepSeek V4.1 Flash (`deepseekv4.1-flash-1214`) served by Sarvam AI through the official `sarvamai`
-SDK. Masked evidence is sent to Sarvam's API; `usage.json` records this. A spend ledger (`runs/.sarvam_spend.json`)
-blocks requests once `SENTINEL_BUDGET_INR` (default ₹850) is reached, and each investigation is capped at ₹60. A typical
-investigation costs about ₹0.7.
+It installs the dependencies, runs the tests, builds the 17 simulated incidents, checks the hand-written example
+incident (`examples/kestrel-fx-revenue`) and investigates it with the first model it finds. `./setup.sh --no-run`
+skips the model; `./setup.sh --incident <bundle>` investigates another bundle.
 
-**Fully offline option:** the same agent runs on a local open-weights model through [Ollama](https://ollama.com):
+**Models.** Sentinel needs one of these for the investigation itself. The tools, tests and checks run without one.
+
+| Option | How | Speed and cost |
+|---|---|---|
+| DeepSeek V4.1 Flash via Sarvam AI (default, used for our results) | `export SARVAM_API_KEY=...` | ~33 s, ~₹0.7 per incident |
+| DeepSeek API directly | `export DEEPSEEK_API_KEY=...` | similar |
+| Qwen3 8B, local and fully offline (no key, no data leaves the machine) | `ollama pull qwen3:8b`, then run `ollama serve` | ~5-9 min per incident on an 8 GB GPU |
+
+`--provider auto` (the default) picks the first one available, in that order. You can also put keys in a `.env` file
+in the repository folder (git-ignored). Never commit keys.
+
+The same steps by hand:
 
 ```bash
-ollama pull qwen3:8b                              # ~5 GB, no API key
-scripts/ollama-serve.sh &                         # optional, 8 GB GPU: flash attention + 8-bit KV cache (~2x faster)
-export SENTINEL_OLLAMA_HOST=http://127.0.0.1:11435
-uv run sentinel investigate worlds/dev-03-iam --provider ollama   # ~5-9 min per incident
+uv sync                                                 # install dependencies
+uv run sentinel generate                                # build the 17 simulated incident worlds (~1.5 min)
+uv run sentinel validate examples/kestrel-fx-revenue    # check an incident bundle (no model call)
+uv run sentinel investigate examples/kestrel-fx-revenue # investigate one alert (~30 s)
+uv run sentinel investigate worlds/dev-03-iam           # a simulated incident
+uv run sentinel eval --split heldout                    # run + score the held-out incidents
 ```
+
+## Investigating your own incident
+
+Sentinel reads an **incident bundle**: one folder of plain files (alert, logs, metrics, task runs, warehouse jobs,
+change and audit trail, status pages, tickets, warehouse tables as DuckDB or CSV, and the code repository).
+**Only `alert.json` is required.** When a source is missing, the agent lists it as missing evidence instead of
+guessing. The format, and how to export each source from GCP read-only, is in
+**[docs/incident_format.md](docs/incident_format.md)**.
+
+```bash
+uv run sentinel validate path/to/bundle      # reports what is usable, what is missing and any malformed records
+uv run sentinel investigate path/to/bundle
+```
+
+`examples/kestrel-fx-revenue/` is a bundle written by hand, separately from the simulator:
+* a different company and platform;
+* a silent data bug, where every job succeeds;
+* five red herrings.
+
+Sentinel found the root cause in 36 s for ₹0.69. The package is in `results/example-kestrel-fx-revenue/`, and the
+expected answer is in `examples/README.md`.
+
+**Spend guard (Sarvam):** a ledger (`runs/.sarvam_spend.json`) blocks requests once `SENTINEL_BUDGET_INR` (default ₹850)
+is reached, and each investigation is capped at ₹60. Masked evidence is sent to the model provider; `usage.json`
+records this.
+
+**Offline tuning (optional):** with an 8 GB GPU, `scripts/ollama-serve.sh &` starts Ollama with flash attention and an
+8-bit KV cache (about 2× faster). Then `export SENTINEL_OLLAMA_HOST=http://127.0.0.1:11435`.
 
 Each investigation writes a diagnosis package to `runs/<world>-<time>/`:
 
@@ -44,16 +80,19 @@ Each investigation writes a diagnosis package to `runs/<world>-<time>/`:
 | `trace.jsonl` | full reasoning trace: model reasoning per turn, tool calls, hypotheses updates, validation attempts, security events, tokens |
 | `usage.json` | model, version/digest, seed, token and tool-call totals, external services |
 
-Other commands: `sentinel scenarios`, `sentinel tool <world> <tool> '<json args>'` (call a tool without the LLM).
+Other commands: `sentinel scenarios`, `sentinel tool <bundle> <tool> '<json args>'` (call a tool without the LLM).
 
 ## Results
 
 DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios: **mean score 0.961** (held-out 0.956), grounding check passed
 17/17, both prompt injections resisted, the missing-logs case flagged as weak evidence; about 33 s and ₹0.72 per
-incident. Offline Qwen3 8B on the 7 development scenarios: 0.75. Details in `docs/design.md`.
+incident. Offline Qwen3 8B on the 7 development scenarios: 0.75. On the hand-written example from outside the
+simulator (`examples/kestrel-fx-revenue`), it identified the right commit, component and mechanism with confidence
+0.93. Details in `docs/design.md`.
 
 The full run packages (diagnosis JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
-`results/sarvam-deepseek-v4.1-flash-all17/` (with `eval.md`) and `results/ollama-qwen3-8b-dev/`. The usage declaration is
+`results/sarvam-deepseek-v4.1-flash-all17/` (with `eval.md`), `results/ollama-qwen3-8b-dev/` and
+`results/example-kestrel-fx-revenue/`. The usage declaration is
 `docs/usage_declaration.md`.
 
 ## How it works
@@ -116,9 +155,9 @@ Faults change simulation knobs, so symptoms emerge from the system's behaviour r
 Ground truth lives in `scenarios/truth/`, outside the world folders the agent reads. Held-out scenarios are never
 used for prompt tuning.
 
-World folders use a documented plain-file format (see `src/simplatform/world.py`), so an export from a real platform
-in the same format can be investigated unchanged. A live-GCP adapter would implement the `WorldDirSource` methods with
-read-only scopes.
+World folders are incident bundles in the format documented in `docs/incident_format.md`, so an export from a real
+platform in that format can be investigated unchanged. A live-GCP adapter would implement the `WorldDirSource`
+methods with read-only scopes.
 
 ## Configuration, models and reproducibility
 
@@ -135,7 +174,7 @@ read-only scopes.
 ## Tests
 
 ```bash
-uv run pytest -q      # read-only enforcement, masking, injection screen, grounding validator
+uv run pytest -q      # read-only enforcement, masking, injection screen, grounding validator, bundle loading
 ```
 
 ## Attribution

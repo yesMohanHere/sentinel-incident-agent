@@ -1,0 +1,21 @@
+platform: kestrel-finance-data-platform
+gcp_project: ks-analytics-prod
+region: asia-south1
+tiers:
+  1: 'business critical: exec and statutory reporting'
+  2: 'important: analytics, business hours'
+slas:
+  bq/finance.revenue_daily: 'previous day built by 03:00Z, DQ checks passing, before the 06:00Z CFO email'
+  bq/ref.fx_rates: 'previous-day close rates for INR, EUR, GBP, USD by 01:00Z'
+components:
+- {id: ext/openfx-api, type: external_api, tier: 1, owner: 'vendor: OpenFX', description: 'FX rates vendor API (v1 sunset 2027-01-31)', upstream: []}
+- {id: secret/openfx-token, type: secret, tier: 1, owner: platform, description: 'Secret Manager token for OpenFX', upstream: []}
+- {id: cloudrun/fx-rates-sync, type: cloud_run_job, tier: 1, owner: fin-data, description: 'Daily 00:30Z: loads previous-day FX close rates into ref.fx_rates', upstream: [ext/openfx-api, secret/openfx-token], code: 'jobs/fx_sync/, config/fx_sync.yaml'}
+- {id: bq/ref.fx_rates, type: bigquery_table, tier: 1, owner: fin-data, description: 'FX rates; rate_to_usd = USD per 1 unit of currency', upstream: [cloudrun/fx-rates-sync]}
+- {id: cloudsql/shop-db, type: cloud_sql, tier: 1, owner: commerce, description: 'Shop OLTP Postgres', upstream: []}
+- {id: datastream/orders-cdc, type: datastream, tier: 1, owner: fin-data, description: 'CDC shop-db -> raw.orders', upstream: [cloudsql/shop-db]}
+- {id: bq/raw.orders, type: bigquery_table, tier: 1, owner: fin-data, description: 'Orders (contains customer PII)', upstream: [datastream/orders-cdc]}
+- {id: composer/finance_daily, type: composer_dag, tier: 1, owner: fin-data, description: 'Daily 02:00Z: build_revenue then dq_revenue', upstream: [bq/raw.orders, bq/ref.fx_rates], code: 'dags/finance_daily.py, sql/revenue_daily.sql, dq/checks.yaml'}
+- {id: bq/finance.revenue_daily, type: bigquery_table, tier: 1, owner: fin-data, description: 'Daily revenue by currency in local currency and USD', upstream: [composer/finance_daily]}
+- {id: looker/finance-dashboard, type: dashboard, tier: 1, owner: finance, description: 'Finance dashboard and 06:00Z CFO email', upstream: [bq/finance.revenue_daily]}
+- {id: cloudrun/checkout-api, type: cloud_run_service, tier: 1, owner: commerce, description: 'Checkout API', upstream: [cloudsql/shop-db]}

@@ -130,7 +130,10 @@ rated a code defect SEV1 against an expected SEV2.
 but plans investigations less well; it chased non-existent BigQuery partition columns on the SQL regression.
 
 **Caveats.** All scenarios, including the held-out ones, were written by the team, so held-out is not an independent
-test; the hidden incidents are. One run per scenario on a hosted model is not deterministic. Confidence is poorly
+test; the hidden incidents are. As a step towards that, we wrote one incident by hand outside the simulator
+(`examples/kestrel-fx-revenue`: a silent FX-unit bug with five red herrings). Sentinel found the right commit and
+mechanism with confidence 0.93. Bundles need only `alert.json`; missing sources become missing evidence
+(`docs/incident_format.md`). One run per scenario on a hosted model is not deterministic. Confidence is poorly
 spread: wrong answers also scored 0.82–0.88, so confidence should not yet be read as a probability.
 
 ## 6. Limitations and next steps (Level 2)

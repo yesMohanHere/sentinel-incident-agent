@@ -1,8 +1,9 @@
 """Read-only access to the systems under investigation.
 
-`PlatformSource` is the adapter boundary. `WorldDirSource` reads a world
-directory (the simulated platform, or an export of a real one in the same
-format). A live-GCP adapter would implement the same methods with read-only
+`PlatformSource` is the adapter boundary. `WorldDirSource` reads an incident
+bundle: a folder of plain files (the simulated platform, or an export of a real
+one). The format is documented in docs/incident_format.md; only alert.json is
+required, every other source is optional. A live-GCP adapter would implement the same methods with read-only
 API scopes (logging.viewer, monitoring.viewer, bigquery.dataViewer/jobUser,
 composer.user, cloudasset.viewer, source repo reader).
 
@@ -17,10 +18,13 @@ Read-only is enforced here, not just requested in a prompt:
 
 from __future__ import annotations
 
+import atexit
 import csv
 import json
 import re
+import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timedelta, timezone
 from functools import cached_property
 from pathlib import Path
@@ -33,6 +37,10 @@ UTC = timezone.utc
 
 class ReadOnlyViolation(Exception):
     pass
+
+
+def _iso(d: datetime) -> str:
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse_time(value: str | None, now: datetime, default: datetime) -> datetime:
@@ -55,7 +63,31 @@ def parse_time(value: str | None, now: datetime, default: datetime) -> datetime:
 
 
 def ts(s: str) -> datetime:
-    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    """Parse an ISO-8601 timestamp (Z, offset, fractional seconds or space separator); naive values are UTC."""
+    try:
+        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except (TypeError, ValueError):
+        dt = datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+        return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).astimezone(UTC)
+
+
+REQ = object()  # marker: field is required
+
+# Fields every record of a source must have (missing optional fields are filled with these defaults).
+# Keys marked REQ are required for a record to be usable; see docs/incident_format.md.
+RECORD_FIELDS: dict[str, dict[str, Any]] = {
+    "logs.jsonl": {"ts": REQ, "severity": "INFO", "component": "unknown", "message": REQ, "labels": {}},
+    "runs.jsonl": {"dag_id": REQ, "task_id": "", "run_id": "", "state": REQ, "start": REQ, "end": None, "try_number": 1},
+    "jobs.jsonl": {"job_id": REQ, "created": REQ, "job_type": "QUERY", "principal": "", "state": "DONE", "destination": None},
+    "changes.jsonl": {"ts": REQ, "kind": "change", "component": "unknown", "actor": "unknown", "summary": REQ, "details": {}},
+    "service_health.jsonl": {"start": REQ, "end": None, "service": REQ, "provider": "", "region": "", "status": "", "title": "",
+                             "updates": []},
+    "tickets.jsonl": {"id": REQ, "type": "ticket", "created": "", "status": "", "title": REQ, "body": "", "components": []},
+    "storage.jsonl": {"bucket": REQ, "name": REQ, "created": "", "size_bytes": 0, "preview_first_lines": []},
+    "schema_history.jsonl": {"ts": REQ, "table": REQ, "change": REQ, "column": "", "actor": "unknown"},
+}
+TIME_FIELDS = {"logs.jsonl": "ts", "runs.jsonl": "start", "jobs.jsonl": "created", "changes.jsonl": "ts",
+               "service_health.jsonl": "start", "schema_history.jsonl": "ts"}
 
 
 _SQL_ALLOWED_START = re.compile(r"^\s*(select|with|describe|show|summarize|explain|from)\b", re.I)
@@ -90,11 +122,34 @@ class WorldDirSource:
 
     def __init__(self, root: str | Path):
         self.root = Path(root).resolve()
-        if not (self.root / "manifest.json").exists():
-            raise FileNotFoundError(f"{self.root} is not a world directory (manifest.json missing)")
-        self.manifest = self._json("manifest.json")
-        self.now = ts(self.manifest["observation_window"]["end"])
-        self.window_start = ts(self.manifest["observation_window"]["start"])
+        if not (self.root / "alert.json").exists():
+            raise FileNotFoundError(f"{self.root} is not an incident bundle (alert.json missing; see docs/incident_format.md)")
+        self.manifest = self._json("manifest.json") if (self.root / "manifest.json").exists() else {}
+        win = self.manifest.get("observation_window") or {}
+        if win.get("end"):
+            self.now = ts(win["end"])
+        else:  # no manifest: the investigation clock is the newest timestamp in the bundle (or the alert time)
+            times = self._all_times()
+            self.now = max(times) if times else datetime.now(UTC)
+        if win.get("start"):
+            self.window_start = ts(win["start"])
+        else:
+            times = self._all_times()
+            self.window_start = min(times) if times else self.now - timedelta(days=3)
+        self.manifest.setdefault("platform", self.catalog.get("platform") or "(platform name not given)")
+
+    def _all_times(self) -> list[datetime]:
+        out = []
+        for name, field in TIME_FIELDS.items():
+            for r in self._records(name):
+                try:
+                    out.append(ts(r[field]))
+                except (TypeError, ValueError):
+                    pass
+        out += [t for series in self.metrics.values() for t, _ in series]
+        if self.alert.get("fired_at"):
+            out.append(ts(self.alert["fired_at"]))
+        return out
 
     # ----------------------------------------------------------- raw readers
     def _json(self, name: str) -> Any:
@@ -108,65 +163,127 @@ class WorldDirSource:
         with open(p, "r") as f:
             return [json.loads(line) for line in f if line.strip()]
 
+    def _records(self, name: str) -> list[dict]:
+        """Records of one JSONL source with optional fields defaulted and unusable records (missing required
+        fields or bad timestamps) dropped. `validate_bundle` reports what was dropped."""
+        if name in self._rec_cache:
+            return self._rec_cache[name]
+        fields, tf, out = RECORD_FIELDS.get(name, {}), TIME_FIELDS.get(name), []
+        for r in self._jsonl(name):
+            if not isinstance(r, dict) or any(r.get(k) in (None, "") for k, d in fields.items() if d is REQ):
+                continue
+            for k, d in fields.items():
+                if k not in r:
+                    r[k] = d.copy() if isinstance(d, (dict, list)) else d
+            if tf:
+                try:
+                    r[tf] = _iso(ts(r[tf]))
+                except (TypeError, ValueError):
+                    continue
+            out.append(r)
+        if tf:
+            out.sort(key=lambda r: r[tf])
+        self._rec_cache[name] = out
+        return out
+
+    @cached_property
+    def _rec_cache(self) -> dict[str, list[dict]]:
+        return {}
+
     @cached_property
     def alert(self) -> dict:
         return self._json("alert.json")
 
     @cached_property
     def catalog(self) -> dict:
-        with open(self.root / "catalog.yaml", "r") as f:
-            return yaml.safe_load(f)
+        p = self.root / "catalog.yaml"
+        cat: dict = {}
+        if p.exists():
+            with open(p, "r") as f:
+                cat = yaml.safe_load(f) or {}
+        comps = []
+        for c in cat.get("components") or []:
+            if isinstance(c, dict) and c.get("id"):
+                c = {"type": "component", "tier": "?", "owner": "unknown", "description": "", "upstream": [], **c}
+                comps.append(c)
+        cat["components"] = comps
+        return cat
 
     @cached_property
     def logs(self) -> list[dict]:
-        return self._jsonl("logs.jsonl")
+        return self._records("logs.jsonl")
 
     @cached_property
     def runs(self) -> list[dict]:
-        return self._jsonl("runs.jsonl")
+        return self._records("runs.jsonl")
 
     @cached_property
     def jobs(self) -> list[dict]:
-        return self._jsonl("jobs.jsonl")
+        return self._records("jobs.jsonl")
 
     @cached_property
     def changes(self) -> list[dict]:
-        return self._jsonl("changes.jsonl")
+        return self._records("changes.jsonl")
 
     @cached_property
     def health(self) -> list[dict]:
-        return self._jsonl("service_health.jsonl")
+        return self._records("service_health.jsonl")
 
     @cached_property
     def tickets(self) -> list[dict]:
-        return self._jsonl("tickets.jsonl")
+        return self._records("tickets.jsonl")
 
     @cached_property
     def objects(self) -> list[dict]:
-        return self._jsonl("storage.jsonl")
+        return self._records("storage.jsonl")
 
     @cached_property
     def schema_history(self) -> list[dict]:
-        return self._jsonl("schema_history.jsonl")
+        return self._records("schema_history.jsonl")
 
     @cached_property
     def metrics(self) -> dict[tuple[str, str], list[tuple[datetime, float]]]:
         out: dict[tuple[str, str], list[tuple[datetime, float]]] = {}
-        with open(self.root / "metrics.csv", "r", newline="") as f:
+        p = self.root / "metrics.csv"
+        if not p.exists():
+            return out
+        with open(p, "r", newline="") as f:
             for row in csv.DictReader(f):
-                out.setdefault((row["metric"], row["resource"]), []).append((ts(row["ts"]), float(row["value"])))
+                try:
+                    out.setdefault((row["metric"], row["resource"]), []).append((ts(row["ts"]), float(row["value"])))
+                except (KeyError, TypeError, ValueError):
+                    continue
+        for series in out.values():
+            series.sort()
         return out
 
     # ------------------------------------------------------------- warehouse
     @cached_property
     def _duck(self):
+        """warehouse.duckdb (opened read-only), or warehouse/<dataset>.<table>.csv|parquet files loaded into an
+        in-memory database (the source files are only read). External access is then disabled and the
+        configuration locked, so model-written SQL cannot read files, reach the network or change settings."""
         import duckdb
 
-        return duckdb.connect(
-            str(self.root / "warehouse.duckdb"),
-            read_only=True,
-            config={"enable_external_access": False, "lock_configuration": True},
-        )
+        db = self.root / "warehouse.duckdb"
+        if db.exists():
+            return duckdb.connect(str(db), read_only=True,
+                                  config={"enable_external_access": False, "lock_configuration": True})
+        files = sorted(f for f in (self.root / "warehouse").glob("*") if f.suffix in (".csv", ".parquet")) \
+            if (self.root / "warehouse").is_dir() else []
+        if not files:
+            raise ValueError("this incident bundle has no warehouse data (no warehouse.duckdb or warehouse/ folder)")
+        con = duckdb.connect(":memory:", config={"TimeZone": "UTC"})  # global default, so cursors inherit it
+        for f in files:
+            parts = f.stem.split(".")
+            if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z_]\w*", x) for x in parts):
+                continue  # file names must be <dataset>.<table>.csv
+            reader = "read_parquet" if f.suffix == ".parquet" else "read_csv_auto"
+            con.execute(f'CREATE SCHEMA IF NOT EXISTS "{parts[0]}"')
+            con.execute(f'CREATE TABLE "{parts[0]}"."{parts[1]}" AS SELECT * FROM {reader}(?)', [str(f)])
+        con.execute("SET enable_external_access = false")
+        con.execute("SET lock_configuration = true")
+        return con
 
     def normalize_table_refs(self, text: str) -> str:
         """Accept BigQuery-style names: `project.dataset.table` / project.dataset.table -> dataset.table."""
@@ -187,11 +304,32 @@ class WorldDirSource:
         return cols, rows[:max_rows], len(rows) > max_rows
 
     # ------------------------------------------------------------------- git
+    @cached_property
+    def repo_dir(self) -> Path:
+        """The platform repository: manifest 'repo_path' (a local clone, never modified), repo/ (a git checkout), or
+        repo.bundle (a `git bundle` file, unpacked into a private temporary clone)."""
+        if self.manifest.get("repo_path"):
+            p = (self.root / self.manifest["repo_path"]).resolve()
+            if (p / ".git").exists() or (p / "HEAD").exists():
+                return p
+            raise ValueError(f"manifest repo_path {p} is not a git repository")
+        if (self.root / "repo" / ".git").exists():
+            return self.root / "repo"
+        bundle = self.root / "repo.bundle"
+        if bundle.exists():
+            tmp = Path(tempfile.mkdtemp(prefix="sentinel-repo-"))
+            atexit.register(shutil.rmtree, tmp, True)
+            subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(bundle), str(tmp / "repo")], check=True,
+                           capture_output=True, timeout=60, env={"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(tmp),
+                                                                 "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
+            return tmp / "repo"
+        raise ValueError("this incident bundle has no code repository (no repo/, repo.bundle or manifest repo_path)")
+
     def git(self, *args: str) -> str:
         allowed = {"log", "show", "grep", "ls-tree"}
         if not args or args[0] not in allowed:
             raise ReadOnlyViolation(f"git subcommand not allowed: {args[:1]}")
-        cmd = ["git", "--no-pager", "-c", "core.pager=cat", "-c", "color.ui=never", "-C", str(self.root / "repo"), *args]
+        cmd = ["git", "--no-pager", "-c", "core.pager=cat", "-c", "color.ui=never", "-C", str(self.repo_dir), *args]
         env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "PATH": "/usr/bin:/bin:/usr/local/bin",
                "GIT_TERMINAL_PROMPT": "0", "HOME": "/nonexistent"}
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=20, env=env)
@@ -210,3 +348,63 @@ class WorldDirSource:
         if not _GIT_PATH.match(path or ""):
             raise ValueError("invalid repository path")
         return path
+
+
+# ------------------------------------------------------------------ bundle check
+def validate_bundle(root: str | Path) -> tuple[list[tuple[str, str]], WorldDirSource | None]:
+    """Check an incident bundle before investigating it. Returns ([(level, message)], source).
+    level is OK, WARN (a source is missing or partly unusable; the agent will report it as missing evidence) or ERROR."""
+    root = Path(root)
+    out: list[tuple[str, str]] = []
+    if not root.is_dir():
+        return [("ERROR", f"{root} is not a directory")], None
+    try:
+        src = WorldDirSource(root)
+        alert = src.alert
+    except Exception as e:  # noqa: BLE001
+        return [("ERROR", f"cannot load bundle: {type(e).__name__}: {e}")], None
+    if not isinstance(alert, dict) or not alert:
+        out.append(("ERROR", "alert.json must be a non-empty JSON object"))
+    else:
+        missing = [k for k in ("fired_at", "resource", "description") if not alert.get(k)]
+        out.append(("WARN" if missing else "OK", "alert.json" + (f": recommended fields missing: {missing}" if missing else "")))
+        if alert.get("fired_at"):
+            try:
+                ts(alert["fired_at"])
+            except (TypeError, ValueError):
+                out.append(("ERROR", f"alert.json fired_at is not an ISO-8601 time: {alert['fired_at']!r}"))
+    out.append(("OK" if src.manifest.get("observation_window") else "WARN",
+                f"investigation clock {_iso(src.now)}, telemetry from {_iso(src.window_start)}"
+                + ("" if src.manifest.get("observation_window") else " (derived from the data: no manifest.json observation_window)")))
+    comps = src.catalog["components"]
+    out.append(("OK" if comps else "WARN", f"catalog.yaml: {len(comps)} components" if comps else
+                "catalog.yaml missing or empty: no topology / blast radius; component names will not be checked"))
+    if comps and alert.get("resource") and alert["resource"] not in {c["id"] for c in comps}:
+        out.append(("WARN", f"alert resource {alert['resource']!r} is not a catalog component id"))
+    for name, fields in RECORD_FIELDS.items():
+        raw = src._jsonl(name) if (root / name).exists() else None
+        if raw is None:
+            out.append(("WARN", f"{name}: not provided"))
+            continue
+        kept = len(src._records(name))
+        req = [k for k, d in fields.items() if d is REQ]
+        level = "OK" if kept == len(raw) else ("ERROR" if kept == 0 and raw else "WARN")
+        out.append((level, f"{name}: {kept}/{len(raw)} records usable" +
+                    ("" if kept == len(raw) else f" (records need fields {req} and ISO-8601 times)")))
+    n = sum(len(v) for v in src.metrics.values())
+    out.append(("OK" if n else "WARN", f"metrics.csv: {len(src.metrics)} series, {n} points" if n else
+                "metrics.csv: not provided (columns: ts,metric,resource,value)"))
+    if alert.get("metric") and alert.get("resource") and n and (alert["metric"], alert["resource"]) not in src.metrics:
+        out.append(("WARN", "the alert's metric/resource pair has no series in metrics.csv"))
+    try:
+        _, rows, _ = src.sql("SELECT table_schema || '.' || table_name FROM information_schema.tables "
+                             "WHERE table_schema NOT IN ('information_schema', 'pg_catalog') ORDER BY 1", max_rows=100)
+        out.append(("OK", f"warehouse: {len(rows)} tables: {', '.join(r[0] for r in rows[:12])}{' ...' if len(rows) > 12 else ''}"))
+    except Exception as e:  # noqa: BLE001
+        out.append(("WARN", f"warehouse: {e}"))
+    try:
+        n_commits = len(src.git("log", "--format=%H").split())
+        out.append(("OK", f"repository: {n_commits} commits ({src.repo_dir})"))
+    except Exception as e:  # noqa: BLE001
+        out.append(("WARN", f"repository: {e}"))
+    return out, src

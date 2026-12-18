@@ -139,6 +139,16 @@ def list_metrics(src: WorldDirSource, a: dict) -> str:
     return "Available time series (metric | resource):\n" + "\n".join(f"{m} | {r}" for m, r in keys)
 
 
+def _n(v: float) -> str:
+    """2 decimals, but keep significant digits for small values (e.g. FX rates, ratios)."""
+    return f"{v:.2f}" if abs(v) >= 1 or abs(v) < 1e-4 else f"{v:.4g}"
+
+
+def _step(pts: list) -> str:
+    secs = statistics.median((b[0] - a[0]).total_seconds() for a, b in zip(pts, pts[1:]))
+    return f"{secs / 3600:g} h" if secs >= 3600 else f"{secs / 60:g} min"
+
+
 def get_metric(src: WorldDirSource, a: dict) -> str:
     metric, resource = a["metric"], a["resource"]
     series = src.metrics.get((metric, resource))
@@ -155,19 +165,20 @@ def get_metric(src: WorldDirSource, a: dict) -> str:
     anomalies = [(t, v, (v - med) / (1.4826 * mad)) for t, v in pts if abs(v - med) / (1.4826 * mad) > 5]
     vals = [v for _, v in pts]
     out = [f"{metric} | {resource}",
-           f"window [{_iso(start)}, {_iso(end)}], {len(pts)} points (5 min resolution)",
-           f"baseline (24h before window start): median={med:.2f} MAD={mad:.2f} n={len(base)}",
-           f"in window: min={min(vals):.2f} max={max(vals):.2f} mean={statistics.mean(vals):.2f} last={vals[-1]:.2f} at {_iso(pts[-1][0])}"]
+           f"window [{_iso(start)}, {_iso(end)}], {len(pts)} points"
+           + (f" ({_step(pts)} resolution)" if len(pts) > 1 else ""),
+           f"baseline (24h before window start): median={_n(med)} MAD={_n(mad)} n={len(base)}",
+           f"in window: min={_n(min(vals))} max={_n(max(vals))} mean={_n(statistics.mean(vals))} last={_n(vals[-1])} at {_iso(pts[-1][0])}"]
     if anomalies:
-        out.append(f"anomalous points (robust z>5): {len(anomalies)}; first at {_iso(anomalies[0][0])} value={anomalies[0][1]:.2f}; "
-                   f"last at {_iso(anomalies[-1][0])} value={anomalies[-1][1]:.2f}; peak={max(anomalies, key=lambda x: abs(x[2]))[1]:.2f}")
+        out.append(f"anomalous points (robust z>5): {len(anomalies)}; first at {_iso(anomalies[0][0])} value={_n(anomalies[0][1])}; "
+                   f"last at {_iso(anomalies[-1][0])} value={_n(anomalies[-1][1])}; peak={_n(max(anomalies, key=lambda x: abs(x[2]))[1])}")
     else:
         out.append("no anomalous points vs baseline (robust z>5)")
     step = max(1, len(pts) // 36)
     out.append("series (downsampled):")
-    out.extend(f"  {_iso(t)} {v:.2f}" for t, v in pts[::step])
+    out.extend(f"  {_iso(t)} {_n(v)}" for t, v in pts[::step])
     if pts[-1] not in pts[::step]:
-        out.append(f"  {_iso(pts[-1][0])} {pts[-1][1]:.2f}")
+        out.append(f"  {_iso(pts[-1][0])} {_n(pts[-1][1])}")
     return "\n".join(out)
 
 
@@ -335,11 +346,11 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "get_alert", "description": "Return the triggering alert and the investigation clock ('now'). Start here.",
      "input_schema": _schema({}), "handler": get_alert},
     {"name": "get_topology", "description": "Service catalog. Without 'component': list every component with type, tier, owner, SLAs. "
-     "With 'component' (e.g. 'composer/shipment_marts'): details plus transitive upstream dependencies and downstream blast radius.",
+     "With 'component' (a component id from that list): details plus transitive upstream dependencies and downstream blast radius.",
      "input_schema": _schema({"component": {"type": "string"}, "depth": {"type": "integer"}}), "handler": get_topology},
     {"name": "search_logs", "description": "Search Cloud Logging-style entries. Filters combine with AND. Returns message patterns "
      "with counts and first/last seen, then entries. 'contains' is a case-insensitive substring; use 'a|b' for OR.",
-     "input_schema": _schema({"component": {"type": "string", "description": "component id or substring, e.g. 'scan-ingestor'"},
+     "input_schema": _schema({"component": {"type": "string", "description": "component id or substring"},
                               "severity_min": {"type": "string", "enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]},
                               "contains": {"type": "string"}, "start": T, "end": T,
                               "order": {"type": "string", "enum": ["newest", "oldest"]}, "limit": {"type": "integer"}}),
@@ -360,8 +371,8 @@ TOOLS: list[dict[str, Any]] = [
      "input_schema": _schema({"only_errors": {"type": "boolean"}, "principal": {"type": "string"}, "destination": {"type": "string"},
                               "contains": {"type": "string"}, "start": T, "end": T, "limit": {"type": "integer"}}),
      "handler": list_warehouse_jobs},
-    {"name": "query_warehouse", "description": "Run ONE read-only SQL query (DuckDB dialect; datasets are schemas, e.g. "
-     "raw.scan_events, mart.fct_shipments, ops.dq_results). Only SELECT/WITH/DESCRIBE/SHOW/SUMMARIZE. Personal-data columns "
+    {"name": "query_warehouse", "description": "Run ONE read-only SQL query (DuckDB dialect; datasets are schemas, so "
+     "tables are dataset.table; 'SHOW ALL TABLES' lists them). Only SELECT/WITH/DESCRIBE/SHOW/SUMMARIZE. Personal-data columns "
      "are masked. Prefer aggregates over raw rows.",
      "input_schema": _schema({"sql": {"type": "string"}, "max_rows": {"type": "integer"}}, ["sql"]), "handler": query_warehouse},
     {"name": "describe_table", "description": "Columns, row count and recorded schema-change history of a warehouse table.",
