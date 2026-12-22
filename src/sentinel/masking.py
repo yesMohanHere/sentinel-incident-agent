@@ -33,6 +33,28 @@ def _mask_phone(m: re.Match[str]) -> str:
     return "[MASKED:phone]" if 9 <= len(re.sub(r"\D", "", m.group(0))) <= 15 else m.group(0)
 
 
+def _mask_card(m: re.Match[str]) -> str:
+    """Mask payment card numbers only: usual grouping, issuer digit 2-6 and a valid Luhn check digit. A run of digits can
+    hold a card next to another number, so every run of whole groups is tried."""
+    text = m.group(0)
+    groups = list(re.finditer(r"\d+", text))
+    for i in range(len(groups)):
+        for j in range(len(groups), i, -1):
+            sizes = [len(g.group()) for g in groups[i:j]]
+            digits = "".join(g.group() for g in groups[i:j])
+            grouped = len(sizes) == 1 or sizes in ([4, 6, 5], [4, 6, 4]) or (set(sizes[:-1]) == {4} and sizes[-1] <= 4)
+            if not (13 <= len(digits) <= 19 and digits[0] in "23456" and grouped):
+                continue
+            total = sum(d if k % 2 == 0 else sum(divmod(2 * d, 10)) for k, d in enumerate(map(int, reversed(digits))))
+            if total % 10 == 0:
+                rest = text[groups[j - 1].end():]
+                return text[:groups[i].start()] + "[MASKED:card]" + _CARD.sub(_mask_card, rest)
+    return text
+
+
+# digits after a decimal point are a fraction, not a card number
+_CARD = re.compile(r"(?<![\w])(?<!\d\.)\d(?:[ -]?\d){12,}(?!\w)")
+
 _RULES: list[tuple[str, re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
     ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), "[MASKED:private_key]"),
     ("auth_header", re.compile(r"(?i)\b((?:proxy-)?authorization\\?[\"']?\s*[:=]\s*\\?[\"']?)(basic|digest|token|apikey|negotiate)\s+[^\s\"'\\,;]{6,}"),
@@ -58,7 +80,7 @@ _RULES: list[tuple[str, re.Pattern[str], str | Callable[[re.Match[str]], str]]] 
     ("phone", re.compile(r"(?<![\w.+-])[6-9]\d{4}[ -]\d{5}\b(?![-:.\d])"), "[MASKED:phone]"),
     # a bare 10-digit number is only a phone number when the text says so; otherwise it may be an id
     ("phone", re.compile(r"(?i)\b(phone|mobile|call|whatsapp|tel|contact)(\W{1,3}(?:\w+\W{1,3}){0,2}?)\d{10}\b"), r"\1\2[MASKED:phone]"),
-    ("card", re.compile(r"\b(?:\d[ -]?){13,19}\b(?=\D|$)"), "[MASKED:card]"),
+    ("card", _CARD, _mask_card),
 ]
 
 # Service-account and group identities are operationally essential evidence

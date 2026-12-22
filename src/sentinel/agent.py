@@ -60,7 +60,8 @@ RECORD_HYPOTHESES: dict[str, Any] = {
         "required": ["phase", "hypotheses"],
         "properties": {
             "phase": {"type": "string", "enum": ["detect", "investigate", "diagnose"]},
-            "is_real_incident": {"type": "string", "enum": ["yes", "no", "unsure"]},
+            "is_real_incident": {"type": "string", "enum": ["yes", "no", "unsure"],
+                                 "description": "no if it ended by itself and left nothing damaged, or was expected; unsure until checked"},
             "hypotheses": {"type": "array", "items": {
                 "type": "object", "additionalProperties": False, "required": ["id", "statement", "status", "failure_domain"],
                 "properties": {"id": {"type": "string"}, "statement": {"type": "string"},
@@ -400,7 +401,8 @@ class Investigation:
         """No diagnosis was finished in time: say so, with no root cause claimed."""
         cit = [{"evidence_id": "E1", "quote": "ALERT:"}]
         note = "The time limit was reached before a diagnosis could be completed."
-        diag = {"detection": {"verdict": "inconclusive", "rationale": note, "citations": cit},
+        diag = {"detection": {"outcome": {"state": "unknown", "recovered_by": "unknown", "lasting_harm": "unknown", "explanation": note, "citations": cit},
+                              "verdict": "inconclusive", "rationale": note, "citations": cit},
                 "symptom": {"summary": "See the triggering alert.", "citations": cit},
                 "related_alerts": [{"alert_id": a, "relation": "unclear", "reason": note} for a in sorted(self.alert_ids)],
                 "first_affected_component": "unknown", "failure_domain": FALLBACK, "severity": "SEV2",

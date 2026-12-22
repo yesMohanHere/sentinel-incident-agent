@@ -14,7 +14,8 @@ from sentinel.tools import HANDLERS
 
 QUOTE = [{"evidence_id": "E1", "quote": "error rate above 5%"}]
 GOOD = {
-    "detection": {"verdict": "real_incident", "rationale": "r", "citations": QUOTE}, "symptom": {"summary": "s", "citations": QUOTE},
+    "detection": {"outcome": {"state": "ongoing", "recovered_by": "not_recovered", "lasting_harm": "present", "explanation": "e", "citations": QUOTE},
+                  "verdict": "real_incident", "rationale": "r", "citations": QUOTE}, "symptom": {"summary": "s", "citations": QUOTE},
     "related_alerts": [{"alert_id": "A2", "relation": "same_incident", "reason": "r"}, {"alert_id": "A3", "relation": "separate", "reason": "r"}],
     "first_affected_component": "db", "failure_domain": "auth_permissions_connectivity", "severity": "SEV2", "severity_rationale": "r",
     "severity_citations": QUOTE, "affected_components": ["orders-api"], "impact": "i", "impact_citations": QUOTE,
@@ -179,3 +180,37 @@ def test_inferred_failure_goes_back_to_investigation(bundle, tmp_path):
     assert res["loops"][0]["confidence_before"] == 0.74 and any(t["type"] == "confidence_capped" for t in trace)
     assert res["confidence"]["score"] == 0.9  # the second look found the failure itself
     assert "Failure observed directly" in (tmp_path / "out" / "diagnosis.md").read_text()
+
+
+def outcome(state, by, harm, verdict, severity="SEV4"):
+    d = copy.deepcopy(GOOD)
+    d["detection"].update(verdict=verdict)
+    d["detection"]["outcome"].update(state=state, recovered_by=by, lasting_harm=harm)
+    d["severity"] = severity
+    return d
+
+
+def test_blip_that_healed_itself_is_sent_back_when_called_an_incident(bundle, tmp_path):
+    res, _, llm = run(bundle, tmp_path, HYPS, CHECKS, "done", outcome("recovered", "automatic", "none", "real_incident"),
+                   outcome("recovered", "automatic", "none", "false_alarm"))
+    assert res["detection"]["verdict"] == "false_alarm" and res["is_incident"] is False
+    assert res["validation"]["passed"] and res["validation"]["attempts"] == 2
+    assert "left no lasting harm" in llm.seen[-1][-1]["content"]
+
+
+@pytest.mark.parametrize("state,by,harm", [
+    ("recovered", "automatic", "present"),   # healed, but data was lost or wrong
+    ("recovered", "automatic", "unknown"),   # nobody checked
+    ("recovered", "intervention", "none"),   # someone had to fix it
+    ("ongoing", "not_recovered", "present"),
+])
+def test_a_real_incident_cannot_be_dismissed_as_a_false_alarm(bundle, tmp_path, state, by, harm):
+    right = outcome(state, by, harm if harm != "unknown" else "present", "real_incident", "SEV2")
+    res, _, llm = run(bundle, tmp_path, HYPS, CHECKS, "done", outcome(state, by, harm, "false_alarm"), right)
+    assert res["detection"]["verdict"] == "real_incident" and res["validation"]["attempts"] == 2
+
+
+def test_recovered_incident_with_lasting_harm_is_accepted_and_shown(bundle, tmp_path):
+    res, _, _ = run(bundle, tmp_path, HYPS, CHECKS, "done", outcome("recovered", "automatic", "present", "real_incident", "SEV2"))
+    assert res["validation"]["attempts"] == 1
+    assert "lasting harm: present" in (tmp_path / "out" / "diagnosis.md").read_text()

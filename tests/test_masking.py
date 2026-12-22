@@ -50,3 +50,18 @@ def test_aliased_personal_data_is_masked(tmp_path):
     (tmp_path / "warehouse" / "crm.users.csv").write_text("full_name,status\nAsha Rao,active\n")
     out = HANDLERS["query_warehouse"](WorldDirSource(tmp_path), {"sql": "SELECT full_name AS n, status, 7 AS k FROM crm.users"})
     assert "Asha" not in out and "active" in out and "7" in out
+
+
+# public test numbers from the card networks
+@pytest.mark.parametrize("card", ["4111111111111111", "4111 1111 1111 1111", "5555-5555-5555-4444", "378282246310005", "3782 822463 10005",
+                                  "2223003122003222"])
+@pytest.mark.parametrize("around", ["{}", "card {} exp 12/28", "paid with {} 12 30", "2026 {}", '{{"pan": "{}"}}', "No.{}", "{} | {}"])
+def test_card_numbers_are_masked(card, around):
+    out, counts = mask(around.format(card, card))
+    assert card not in out and counts["card"] >= 1
+
+
+@pytest.mark.parametrize("text", ["avg 0.8929411111111111", "-488.4111111111111111", "27.512345678901234 | 0.4111111111111111", "epoch_ms 1765712460000",
+                                  "epoch_us 1765712460000000", "id 4111111111111112", "2026-12-13 09:57:49 | 2026-12-13 10:54:43", "bytes 3096 3463 65 3387"])
+def test_long_numbers_that_are_not_cards_are_kept(text):
+    assert mask(text) == (text, {})

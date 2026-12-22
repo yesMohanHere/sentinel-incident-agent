@@ -59,7 +59,8 @@ def _diag(quote="Permission bigquery.tables.updateData denied", eid="E1"):
     c = [{"evidence_id": eid, "quote": quote}]
     return {"symptom": {"summary": "s", "citations": c}, "related_alerts": [], "first_affected_component": "iam/sa-composer",
             "severity_rationale": "r", "severity_citations": c, "impact_citations": c,
-            "detection": {"verdict": "real_incident", "rationale": "r", "citations": c}, "failure_domain": "auth_permissions_connectivity",
+            "detection": {"outcome": {"state": "ongoing", "recovered_by": "not_recovered", "lasting_harm": "present", "explanation": "e", "citations": c},
+                          "verdict": "real_incident", "rationale": "r", "citations": c}, "failure_domain": "auth_permissions_connectivity",
             "severity": "SEV2", "affected_components": ["composer/shipment_marts"], "impact": "i",
             "root_cause": {"summary": "s", "component": "iam/sa-composer", "failure_basis": "observed", "failure_evidence": c,
                            "citations": c},
@@ -100,7 +101,7 @@ def test_validator_trims_elided_quotes_and_drops_unverifiable_siblings():
     for k in ("detection", "root_cause"):
         d[k]["citations"] = [{"evidence_id": "E2", "quote": "Permission bigquery.tables.updateData denied"}]
     good = [{"evidence_id": "E2", "quote": "Permission bigquery.tables.updateData denied"}]
-    d["symptom"]["citations"] = d["impact_citations"] = d["severity_citations"] = good
+    d["symptom"]["citations"] = d["detection"]["outcome"]["citations"] = d["impact_citations"] = d["severity_citations"] = good
     for h in d["hypotheses_considered"]:
         h["citations"] = good
     d["timeline"][0]["evidence_id"] = "E2"

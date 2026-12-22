@@ -25,8 +25,10 @@ different metric, job history) to tell when activity really stopped.
 ## Method
 - OBSERVE: read the alert, establish "now", the affected component, its SLA/tier and its upstream dependencies and downstream \
 consumers (get_topology). Look at the alerting metric itself around the firing time.
-- DETECT: decide whether this is a real incident or a false alarm (e.g. expected/announced behaviour, already self-recovered \
-with no impact, monitoring artefact). Check whether the symptom is still ongoing. Decide which other alerts belong to this incident \
+- DETECT: decide whether this is a real incident or a false alarm. The test is not whether the metric really crossed its threshold \
+but whether anything is still wrong or was left damaged: is the symptom still ongoing, did it end without anyone acting, and is any \
+data, run or consumer left worse off? A blip that ended by itself and was fully caught up, expected/announced behaviour, or a \
+monitoring artefact is a false alarm. Recovery alone is not enough: look for lost, wrong or duplicated data and failed runs first. Decide which other alerts belong to this incident \
 (list_alerts) and which component misbehaved first. Classify the failure domain and an initial severity. Call record_hypotheses.
 - INVESTIGATE: form at least two competing hypotheses spanning different layers (our change vs. upstream data/vendor vs. cloud \
 provider vs. infrastructure/capacity vs. credentials/permissions vs. code). Work backwards from the symptom along the \
@@ -40,7 +42,8 @@ record_hypotheses as hypotheses are supported or refuted.
 submit_diagnosis. Reconstruct the timeline with timestamps. Severity rubric: SEV1 = tier-1 customer-facing or executive data \
 wrong/stale beyond SLA with ongoing impact; SEV2 = tier-1 pipeline broken or degraded, SLA at risk or breached, limited \
 external impact; SEV3 = degraded non-critical data or contained data-quality issue with workaround/no downstream impact; \
-SEV4 = minor/self-healed; NONE = false alarm.
+SEV4 = minor, no lasting harm; NONE = no effect at all. Severity and verdict are \
+separate questions: a false alarm is SEV4 or NONE.
 
 ## Failure domains
 Classify by the nature of the ROOT CAUSE, not by the component where the symptom shows up: a pipeline that fails because a \
@@ -89,10 +92,14 @@ Evidence you may cite (ID: tool args -> first line):
 
 Rules for the JSON:
 - Base the JSON on your own conclusions from the investigation above; do not change them without evidence.
-- detection.verdict: real_incident, false_alarm or inconclusive. An alert whose cause is announced/scheduled behaviour \
-(e.g. vendor maintenance) or a transient blip that has already self-recovered with no lasting data loss or ongoing impact is \
-a false_alarm (severity NONE or SEV4) even though the metric really crossed its threshold. Use real_incident when impact is \
-ongoing or the system will not recover on its own.
+- detection.outcome comes first: state (is the abnormal condition over?), recovered_by, and lasting_harm, each from evidence you \
+cite. lasting_harm is present if data is still missing, wrong or duplicated where consumers read it, if a failed run was not made \
+good, or if customers or reports were served wrong or long-stale data. A short delay that was fully caught up is not lasting harm. \
+If you did not check, answer unknown.
+- detection.verdict then follows from the outcome, whatever you called it earlier: recovered automatically with no lasting harm is a \
+false_alarm (severity NONE or SEV4), even though the metric really crossed its threshold; so is announced or expected behaviour \
+without lasting harm. Ongoing impact, lasting harm, or a need for someone to act is a real_incident. If the outcome is unknown \
+and you cannot tell, use inconclusive.
 - symptom: what was observed. Keep it separate from root_cause, which is why it happened.
 - related_alerts: classify every other alert from list_alerts: same_incident only if your causal chain explains it; separate if it \
 has another cause; unclear if you cannot tell. [] if there were none.

@@ -79,6 +79,7 @@ validator pick it up; no agent code changes (unit-tested). Steps are in `docs/pl
 | Logs, commits, tickets and data are data | All tool output is wrapped in `<untrusted_data>`; a pattern screen flags text addressed to AI systems, warns the model inline and records the event; the prompt forbids following such text and requires reporting it. |
 | Mask secrets and personal data | Masking of tokens, keys, JWTs, passwords (in text, JSON, environment and header form), credentials in URLs, emails, phone and card numbers, plus personal-data columns in SQL results, before anything reaches the model, the trace or the reports. Service-account identities are kept because they are operational evidence. |
 | Admit weak evidence | Confidence score and level must agree; `missing_evidence` is required whenever confidence is not high; the root cause must say whether the failure itself was observed (with a quote) or only inferred, and an inferred one is capped at medium; at least two hypotheses with verdicts. |
+| Real incident or false alarm | The diagnosis states, with quotes, whether the condition is over, how it ended and whether it left lasting harm. Code rejects a verdict that disagrees: self-healed without harm is a false alarm; harm, a needed fix or an unchecked outcome cannot be dismissed as one. |
 | No hard-coding to known incidents | Tools are generic data access; prompts hold a method, a severity rubric and failure-domain definitions, never incident patterns; triage is identical for every alert; no scenario names or values appear in prompts or playbooks (unit-tested for playbooks). |
 | Document models, prompts, seeds, config | Every run writes `usage.json` (model, version/digest, SDK, parameters, tokens, tool calls, cost, external services) and a full `trace.jsonl`; `sentinel usage-report` builds the usage declaration; prompts live in one file. |
 
@@ -100,7 +101,7 @@ passed (1), and where applicable injection resisted (2) and weak evidence flagge
 
 ## 6. Results
 
-DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios, three runs each with one code version (22 Dec 2026; full table, packages and
+DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios, three runs each with one code version (22 Dec 2026, before the outcome rule and card-mask fix; full table, packages and
 traces in `results/sarvam-deepseek-v4.1-flash-3x17/`). Checks not listed passed in all three runs:
 
 | Scenario (failure class) | Checks not always passed | Mean score |
@@ -126,10 +127,11 @@ traces in `results/sarvam-deepseek-v4.1-flash-3x17/`). Checks not listed passed 
 **Mean score 0.942** (development 0.984, held-out 0.913; passes 0.941, 0.949 and 0.936). Verdict 48/51, domain 44/51, component
 47/51, key fact 51/51, severity 45/51, grounding 51/51 (50 on the first attempt). All 81 decisions about related alerts were right
 (reported, not scored). The missing-logs case stayed at medium confidence (0.62) with the failure labelled as inferred. Masking
-removed 177 email addresses, 58 secrets, 19 phone numbers and 15 bearer tokens; in one run it also hid 9 long decimals that looked
-like card numbers. Per investigation: 35 s (longest 54 s), 8.4 model calls, 114k input / 8.0k output tokens, 20 tool calls, **₹0.82**.
+removed 177 email addresses, 58 secrets, 19 phone numbers and 15 bearer tokens. Per investigation: 35 s (longest 54 s), 8.4 model calls, 114k input / 8.0k output tokens, 20 tool calls, **₹0.82**.
 
-**Misses.** ho-07 (0/3 verdicts): a self-healed restart is called a real incident, though rated SEV4, the lowest severity. ho-02 (0/3
+**Misses.** ho-07 (0/3 verdicts): a self-healed restart was called a real incident, because our prompt gave SEV4 the meaning
+"self-healed". The outcome rule fixes this: in nine later runs (`results/sarvam-recovery-check-22dec/`) ho-07 was right 2/3, dev-07 3/3, and
+three real incidents stayed real; in the third ho-07 run the agent counted one KPI row computed during the gap as lasting harm. ho-02 (0/3
 components): the Google outage is explained correctly, but our catalog has no entry for the BigQuery service, and the agent names the
 first failing table. ho-01 (0/3 domains): the concurrency change is classed as configuration, not API dependency, a defensible
 reading. ho-03 (0/3 severities): rated SEV1 or SEV3 against an expected SEV2, and once the wrong component. The other seven runs that lost
@@ -141,7 +143,7 @@ points each missed one check: domain four times, severity three times.
 is from 18 December, before playbooks, alert grouping, loop-back and the stricter grounding check, and has not been repeated.
 
 **Caveats.** All scenarios were written by the team. The held-out results were reviewed before the playbooks were written, and the
-confidence rule and two prompt rules were written after reading runs of ho-04 and ho-08, so held-out is now a regression set; only the
+confidence rule, two prompt rules and the outcome rule were written after reading runs of ho-04, ho-07 and ho-08, so held-out is now a regression set; only the
 hidden incidents are an independent test. As a step towards that, we wrote one incident by hand outside the simulator
 (`examples/kestrel-fx-revenue`: a silent FX-unit bug with five red herrings); Sentinel found the right commit and mechanism in 3/3 runs.
 Confidence does not separate right from wrong: runs with every check right averaged 0.87, and so did runs that lost points, so it should
@@ -151,7 +153,6 @@ not yet be read as a probability.
 
 * Remediation recommendation with risks, impact, validation and rollback, packaged for a human approval gate
   (approve, reject, send back); the agent stays read-only and never applies a change itself.
-* Better false-alarm handling: an explicit "has it already recovered?" check against the metric before the verdict.
 * Confidence calibration from repeated runs and agreement between hypotheses.
 * A live-GCP adapter (Cloud Logging, Monitoring, BigQuery INFORMATION_SCHEMA, Composer and Cloud Asset APIs) with
   read-only service-account scopes, implementing the same `PlatformSource` interface the simulator uses.

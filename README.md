@@ -93,6 +93,10 @@ incident every time (ho-07), and confidence does not separate right from wrong a
 On the hand-written example from outside the simulator (`examples/kestrel-fx-revenue`), it identified the right commit,
 component and mechanism in 3/3 runs with confidence 0.93.
 
+After that evaluation we changed how self-healed blips are judged and fixed the card-number mask. In nine further runs the self-healed
+restart was right in 2 of 3 (0 of 3 before), announced maintenance in 3 of 3, and three real incidents stayed real
+(`results/sarvam-recovery-check-22dec/`). The other scenarios have not been rerun since.
+
 Offline Qwen3 8B scored 0.75 on the 7 development scenarios. That run is from 18 December, before playbooks, alert grouping,
 loop-back and the stricter grounding check, and has not been repeated. Details in `docs/design.md`.
 
@@ -127,9 +131,11 @@ alert ──► OBSERVE (runtime)          ──► DETECT + INVESTIGATE (model
   in the prose must have been retrieved. Figures that are not in the evidence are listed for the reviewer. The validator
   also enforces ≥2 hypotheses, confidence/score consistency and a list of missing evidence when confidence is not high.
   A root cause whose failure was inferred rather than observed cannot be reported with high confidence.
+* **Real or false alarm**: the diagnosis must state, with quotes, whether the condition is over, how it ended and whether it left
+  lasting harm; a verdict that disagrees is sent back. Harm that remains or was not checked cannot be dismissed as a false alarm.
 * **Untrusted data**: logs, commits, tickets, status pages and table contents are wrapped as `<untrusted_data>`; text
   addressed to AI systems is flagged, surfaced to the model as a warning and recorded in the trace.
-* **Masking**: tokens, keys, passwords, credentials in URLs, emails, phone numbers and personal-data columns are
+* **Masking**: tokens, keys, passwords, credentials in URLs, emails, phone and card numbers and personal-data columns are
   masked before anything reaches the model, the trace or the reports. Service-account identities are kept because they
   are operational evidence, not personal data.
 * **No hard-coding**: tools are generic (logs, metrics, runs, jobs, SQL, git, changes, storage, status pages, tickets);

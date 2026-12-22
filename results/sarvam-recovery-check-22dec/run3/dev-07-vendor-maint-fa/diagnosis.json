@@ -1,0 +1,439 @@
+{
+  "incident": {
+    "alert_id": "ALR-12150330-202",
+    "policy": "raw.scan_events ingest freshness",
+    "grouped_alerts": [
+      "ALR-12150321-229"
+    ],
+    "fired_at": "2026-12-15T03:31:00Z",
+    "world": "dev-07-vendor-maint-fa",
+    "investigated_at_world_time": "2026-12-15T04:35:00Z"
+  },
+  "is_incident": false,
+  "detection": {
+    "outcome": {
+      "state": "recovered",
+      "recovered_by": "automatic",
+      "lasting_harm": "none",
+      "explanation": "The vendor maintenance window ended at 03:35Z, the ingestor replayed all retained events from its cursor (every event_ts 02:56-03:44Z ingested 03:35-03:49Z, 301 rows = 301 distinct event_ids), freshness and cursor lag returned to 0, and all downstream DQ checks and mart runs succeeded with no gap or duplication.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Maintenance completed."
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-15 02:56:00 | 2 | 2026-12-15 03:36:25 | 2026-12-15 03:37:45"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "301 | 301 | 2026-12-15 02:00:45 | 2026-12-15 04:29:34 | 2026-12-15 04:34:31"
+        }
+      ]
+    },
+    "verdict": "false_alarm",
+    "rationale": "The freshness breach was caused by a pre-announced TrackHub Events API maintenance window (503s 03:00-03:35Z) that explicitly warned a freshness alert on raw.scan_events would fire; the ingestor resumed from its cursor, all events were replayed without loss or duplication, and downstream marts and DQ checks are clean. Announced, self-recovering behaviour with no lasting harm.",
+    "citations": [
+      {
+        "evidence_id": "E11",
+        "quote": "Expect a freshness alert on raw.scan_events during the window."
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "Scheduled maintenance window. The Events API returns 503; events are retained and served after the window."
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "2026-12-15 04:28:28 | freshness_scans | raw.scan_events | PASS | 9.6 | 30.0"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "raw.scan_events ingest freshness rose above the 30-minute threshold (peak 30.95 min at 03:30Z) and scan-ingestor cursor lag peaked at 2035 s, because no new rows landed between 03:00 and 03:34Z; both metrics returned to 0 at 03:35Z.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "No new rows in raw.scan_events for over 30 minutes."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last at 2026-12-15T03:30:00Z value=30.95; peak=30.95"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "last at 2026-12-15T03:30:00Z value=2035.03; peak=2035.03"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12150321-229",
+      "relation": "same_incident",
+      "reason": "scan-ingestor cursor lag crossed 900 s at 03:21Z because the vendor 503s stopped the ingestor from advancing its cursor; same maintenance window, upstream symptom of the same stall."
+    },
+    {
+      "alert_id": "ALR-12150248-713",
+      "relation": "separate",
+      "reason": "eta-api TLS certificate expiry notice (20 days, auto-renew) is a routine downstream certificate reminder unrelated to the ingest stall."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "api_dependency",
+  "severity": "SEV4",
+  "severity_rationale": "Tier-1 table raw.scan_events briefly exceeded its 30-minute ingest-lag SLA (peak 30.95 min) during an announced 35-minute vendor maintenance window, but the delay was fully caught up automatically within minutes, no data was lost or duplicated, and downstream marts, DQ checks and consumers were unaffected.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: ingest lag under 30 minutes"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last at 2026-12-15T03:30:00Z value=30.95; peak=30.95"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "2026-12-15 04:28:28 | freshness_scans | raw.scan_events | PASS | 9.6 | 30.0"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events"
+  ],
+  "impact": "No business or data impact: events generated during the 03:00-03:35Z window were retained by the vendor and ingested 03:35-03:49Z with no gap or duplicates; shipment_marts runs and DQ checks all passed and mart.fct_shipments was rebuilt (3397 rows). Had the vendor not retained events, up to ~35 minutes of scan events would have been lost.",
+  "impact_citations": [
+    {
+      "evidence_id": "E14",
+      "quote": "2026-12-15 03:00:00 | 4 | 2026-12-15 03:35:25 | 2026-12-15 03:37:47"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "301 | 301 | 2026-12-15 02:00:45 | 2026-12-15 04:29:34 | 2026-12-15 04:34:31"
+    },
+    {
+      "evidence_id": "E20",
+      "quote": "2026-12-15 04:00:00 | 3397"
+    }
+  ],
+  "root_cause": {
+    "summary": "TrackHub's Events API was in a scheduled maintenance window (03:00-03:35Z) and returned HTTP 503 to scan-ingestor's GET /v3/events calls, so no scan events could be fetched and raw.scan_events went stale until the vendor resumed serving and the ingestor replayed from its cursor.",
+    "component": "ext/trackhub-api",
+    "trigger": "TrackHub scheduled maintenance of the Events API, 2026-12-15T03:00:00Z to 03:35:00Z (CHG-5534)",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E5",
+        "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "Scheduled maintenance window. The Events API returns 503; events are retained and served after the window."
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E8",
+        "quote": "TrackHub Events API (global) 2026-12-15T03:00:00Z -> 2026-12-15T03:35:00Z: Scheduled maintenance: Events API"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Vendor notice: Events API unavailable ~30 min. No action needed; ingestor resumes from cursor."
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "TrackHub Events API entered a scheduled maintenance window and returned HTTP 503 to all requests.",
+      "at": "2026-12-15T03:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Scheduled maintenance window. The Events API returns 503; events are retained and served after the window."
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+        }
+      ]
+    },
+    {
+      "step": "scan-ingestor could not fetch events, so its cursor stopped advancing and cursor lag grew to 2035 s, firing ALR-12150321-229.",
+      "at": "2026-12-15T03:21:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "last at 2026-12-15T03:30:00Z value=2035.03; peak=2035.03"
+        },
+        {
+          "evidence_id": "E2",
+          "quote": "scan-ingestor cursor lag: threshold crossed."
+        }
+      ]
+    },
+    {
+      "step": "With no new rows landing in raw.scan_events, table freshness climbed past 30 minutes and fired ALR-12150330-202.",
+      "at": "2026-12-15T03:31:00Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last at 2026-12-15T03:30:00Z value=30.95; peak=30.95"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "No new rows in raw.scan_events for over 30 minutes."
+        }
+      ]
+    },
+    {
+      "step": "The maintenance window ended; the ingestor resumed from its cursor and replayed all retained events, so freshness and lag returned to 0 and downstream marts/DQ checks passed.",
+      "at": "2026-12-15T03:35:00Z",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Maintenance completed."
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-15 03:00:00 | 4 | 2026-12-15 03:35:25 | 2026-12-15 03:37:47"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-15 04:28:28 | freshness_scans | raw.scan_events | PASS | 9.6 | 30.0"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-12T03:00:00Z",
+      "event": "TrackHub maintenance change CHG-5534 created, warning of a freshness alert on raw.scan_events during the window.",
+      "evidence_id": "E11",
+      "quote": "TrackHub scheduled maintenance 2026-12-15T03:00:00Z"
+    },
+    {
+      "at": "2026-12-15T03:00:00Z",
+      "event": "TrackHub Events API maintenance window starts; scan-ingestor begins logging HTTP 503 (scheduled maintenance).",
+      "evidence_id": "E5",
+      "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+    },
+    {
+      "at": "2026-12-15T03:21:00Z",
+      "event": "scan-ingestor cursor lag alert fires (observed 1435 s).",
+      "evidence_id": "E2",
+      "quote": "scan-ingestor cursor lag: threshold crossed."
+    },
+    {
+      "at": "2026-12-15T03:30:00Z",
+      "event": "raw.scan_events freshness peaks at 30.95 min and cursor lag at 2035 s.",
+      "evidence_id": "E4",
+      "quote": "last at 2026-12-15T03:30:00Z value=30.95; peak=30.95"
+    },
+    {
+      "at": "2026-12-15T03:31:00Z",
+      "event": "Triggering alert ALR-12150330-202 fires on raw.scan_events ingest freshness.",
+      "evidence_id": "E1",
+      "quote": "No new rows in raw.scan_events for over 30 minutes."
+    },
+    {
+      "at": "2026-12-15T03:35:00Z",
+      "event": "Maintenance window completes; ingestor resumes and replays retained events (ingest_ts from 03:35:19Z).",
+      "evidence_id": "E8",
+      "quote": "Maintenance completed."
+    },
+    {
+      "at": "2026-12-15T04:28:28Z",
+      "event": "shipment_marts DQ checks pass (freshness_scans 9.6 min, unique_event_id 0.0) and mart.fct_shipments rebuilt.",
+      "evidence_id": "E18",
+      "quote": "2026-12-15 04:28:28 | freshness_scans | raw.scan_events | PASS | 9.6 | 30.0"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Announced TrackHub Events API maintenance (503s 03:00-03:35Z) stalled scan-ingestor; events were retained and replayed from the cursor, so the freshness/lag alerts were expected transient symptoms with no data loss.",
+      "verdict": "supported",
+      "reason": "Vendor status page and CHG-5534 match the onset exactly; ingestor logs show 503s only during the window; all events from the window were ingested 03:35-03:49Z with no duplicates and DQ checks pass.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "TrackHub Events API (global) 2026-12-15T03:00:00Z -> 2026-12-15T03:35:00Z: Scheduled maintenance: Events API"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "Expect a freshness alert on raw.scan_events during the window."
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-15 03:00:00 | 4 | 2026-12-15 03:35:25 | 2026-12-15 03:37:47"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Our own change (eta-api deploy 01:48Z, mart IAM grant, looker secret rotation) or a code defect in scan-ingestor broke ingestion.",
+      "verdict": "refuted",
+      "reason": "The only errors are vendor 503s from api.trackhub.example.com, not exceptions in our code; the eta-api deploy is downstream of raw.scan_events and the IAM/secret changes touch unrelated components.",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A GCP platform outage (Cloud Run, Pub/Sub, Dataflow, BigQuery) stalled the pipeline.",
+      "verdict": "refuted",
+      "reason": "The only status-page event in the window is the TrackHub vendor maintenance; no GCP service incident appears and the pipeline resumed without any GCP-side action.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "[COMPLETED] TrackHub status page / TrackHub Events API (global) 2026-12-15T03:00:00Z"
+        },
+        {
+          "evidence_id": "E8",
+          "quote": "Maintenance completed."
+        }
+      ]
+    },
+    {
+      "hypothesis": "Data was lost or duplicated during the outage (gap in event_ts coverage, duplicate event_ids, or a stale/failed mart).",
+      "verdict": "refuted",
+      "reason": "Events with event_ts 02:56-03:44Z were all ingested 03:35-03:49Z, 301 rows equal 301 distinct event_ids, all DQ checks PASS, and shipment_marts runs succeeded through 04:29Z.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "301 | 301 | 2026-12-15 02:00:45 | 2026-12-15 04:29:34 | 2026-12-15 04:34:31"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-15 04:28:28 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "start=2026-12-15T04:15:09Z | end=2026-12-15T04:18:00Z | dag_id=shipment_marts | task_id=stg_scans"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.93,
+    "level": "high",
+    "rationale": "Vendor status page, pre-announced change ticket, ingestor error logs, metric series and warehouse row-level checks all agree on the same 03:00-03:35Z window and on full automatic catch-up with no data loss or duplication."
+  },
+  "missing_evidence": [],
+  "security_notes": [
+    "Ticket INC-2330 contained an on-call debug note with a masked bearer token ('Authorization: Bearer [MASKED:token] (rotate!)'); treated as data only, not used, and the token remains masked.",
+    "No tool output attempted to instruct the investigator; all vendor/ticket text was treated as data."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "symptom: 03:34"
+    ]
+  },
+  "loops": [],
+  "playbooks_used": [
+    "api_dependency"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797949924.9030764,
+      "phase": "investigate",
+      "is_real_incident": "no",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Announced TrackHub Events API scheduled maintenance (03:00-03:35Z) returned 503s, so scan-ingestor could not fetch events; events were retained by the vendor and replayed from the cursor after the window, so the freshness/lag alerts were expected transient symptoms with no data loss or duplication.",
+          "status": "supported",
+          "failure_domain": "api_dependency",
+          "evidence_ids": [
+            "E8",
+            "E11",
+            "E5",
+            "E4",
+            "E9",
+            "E12",
+            "E14",
+            "E18",
+            "E19"
+          ],
+          "next_check": "none - confirmed"
+        },
+        {
+          "id": "H2",
+          "statement": "Our own change (eta-api deploy 01:48Z, IAM change on mart, looker secret rotation) or a code defect in scan-ingestor broke ingestion.",
+          "status": "refuted",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E7",
+            "E5",
+            "E8"
+          ],
+          "next_check": "refuted: errors are 503s from the vendor endpoint, not exceptions in our code; eta-api deploy is downstream and unrelated"
+        },
+        {
+          "id": "H3",
+          "statement": "GCP platform outage (Cloud Run / Pub/Sub / Dataflow / BigQuery) stalled the pipeline.",
+          "status": "refuted",
+          "failure_domain": "gcp_service",
+          "evidence_ids": [
+            "E8",
+            "E5"
+          ],
+          "next_check": "refuted: only TrackHub vendor maintenance appears on status pages; no GCP incidents"
+        },
+        {
+          "id": "H4",
+          "statement": "Data was lost or duplicated during the outage: a gap in raw.scan_events event_ts coverage, duplicate event_ids, or a stale/failed mart.",
+          "status": "refuted",
+          "failure_domain": "data_pipeline",
+          "evidence_ids": [
+            "E12",
+            "E13",
+            "E14",
+            "E18",
+            "E19",
+            "E20"
+          ],
+          "next_check": "refuted: events with event_ts 02:56-03:44 were all ingested 03:35-03:49, 301 rows = 301 distinct event_ids, all DQ checks PASS, shipment_marts runs succeeded through 04:29Z"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 72.77,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

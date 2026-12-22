@@ -58,6 +58,10 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
     L.append("## Detection")
     L.append(f"{det.get('rationale', '')} {_cites(det.get('citations'))}")
     L.append("")
+    if out := det.get("outcome"):
+        L.append(f"**Outcome:** {str(out.get('state')).replace('_', ' ')}; recovery: {str(out.get('recovered_by')).replace('_', ' ')}; "
+                 f"lasting harm: {out.get('lasting_harm')}. {out.get('explanation', '')} {_cites(out.get('citations'))}")
+        L.append("")
     L.append("## Impact")
     L.append(f"{r.get('impact', '')} {_cites(r.get('impact_citations'))}")
     if r.get("affected_components"):
@@ -118,6 +122,7 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
             cited.setdefault(c.get("evidence_id", "?"), []).append(c.get("quote", ""))
 
     collect(det.get("citations"))
+    collect((det.get("outcome") or {}).get("citations"))
     collect((r.get("symptom") or {}).get("citations"))
     collect(rc.get("citations"))
     collect(r.get("impact_citations"))

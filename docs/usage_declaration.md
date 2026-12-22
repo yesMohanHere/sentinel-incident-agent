@@ -1,6 +1,6 @@
 # Usage declaration
 
-Generated from 61 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x17, results/ollama-qwen3-8b-dev, results/example-kestrel-fx-revenue`.
+Generated from 70 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x17, results/sarvam-recovery-check-22dec, results/ollama-qwen3-8b-dev, results/example-kestrel-fx-revenue`.
 
 ## Models
 
@@ -14,17 +14,17 @@ Generated from 61 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 
 ## Totals by model
 
-**sarvam / deepseekv4.1-flash-1214**: 54 investigation(s)
+**sarvam / deepseekv4.1-flash-1214**: 63 investigation(s)
 
 | metric | total | per investigation |
 |---|---|---|
-| llm_calls | 445 | 8.24 |
-| input_tokens | 6099397 | 112951.8 |
-| output_tokens | 436302 | 8079.67 |
-| tool_calls | 1078 | 19.96 |
-| triage_tool_calls | 426 | 7.89 |
-| wall_seconds | 1894.1 | 35.08 |
-| cost_inr | 44.49 | 0.82 |
+| llm_calls | 524 | 8.32 |
+| input_tokens | 7294037 | 115778.37 |
+| output_tokens | 510402 | 8101.62 |
+| tool_calls | 1258 | 19.97 |
+| triage_tool_calls | 496 | 7.87 |
+| wall_seconds | 2177.4 | 34.56 |
+| cost_inr | 52.74 | 0.84 |
 
 **ollama / qwen3:8b**: 7 investigation(s)
 
@@ -41,23 +41,23 @@ Generated from 61 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 
 | tool | calls |
 |---|---|
-| query_warehouse | 205 |
-| search_logs | 110 |
-| get_metric | 105 |
-| list_pipeline_runs | 99 |
-| get_topology | 74 |
-| list_changes | 67 |
-| get_service_health | 64 |
-| get_alert | 61 |
-| search_tickets | 57 |
-| list_alerts | 54 |
-| repo_log | 47 |
-| repo_read_file | 43 |
-| repo_show | 41 |
-| describe_table | 34 |
-| list_metrics | 32 |
-| repo_grep | 30 |
-| list_warehouse_jobs | 21 |
+| query_warehouse | 251 |
+| search_logs | 130 |
+| get_metric | 120 |
+| list_pipeline_runs | 120 |
+| get_topology | 84 |
+| list_changes | 77 |
+| get_service_health | 73 |
+| get_alert | 70 |
+| search_tickets | 66 |
+| list_alerts | 63 |
+| repo_log | 49 |
+| repo_read_file | 47 |
+| repo_show | 42 |
+| describe_table | 39 |
+| list_metrics | 37 |
+| repo_grep | 33 |
+| list_warehouse_jobs | 23 |
 | list_storage_objects | 11 |
 
 ## Per investigation
@@ -125,3 +125,12 @@ Generated from 61 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 | pass3/ho-08-secret-log-gap | deepseekv4.1-flash-1214 | 7 | 122730 | 10691 | 27 | 1.2784 | 43.2 |
 | pass3/ho-09-sql-lookback-injection | deepseekv4.1-flash-1214 | 10 | 111298 | 6691 | 20 | 0.6784 | 31.8 |
 | pass3/ho-10-iam-log-injection | deepseekv4.1-flash-1214 | 7 | 90428 | 7248 | 17 | 0.7301 | 31.6 |
+| run1/dev-06-duplicates | deepseekv4.1-flash-1214 | 9 | 137807 | 8247 | 20 | 0.9503 | 30.4 |
+| run1/dev-07-vendor-maint-fa | deepseekv4.1-flash-1214 | 8 | 133628 | 8548 | 19 | 0.9682 | 32.4 |
+| run1/ho-02-bq-outage | deepseekv4.1-flash-1214 | 10 | 150135 | 8949 | 20 | 0.9609 | 34.0 |
+| run1/ho-05-cdc | deepseekv4.1-flash-1214 | 10 | 134800 | 7147 | 20 | 0.7772 | 27.2 |
+| run1/ho-07-dataflow-blip-fa | deepseekv4.1-flash-1214 | 9 | 143627 | 10157 | 21 | 1.0629 | 38.4 |
+| run2/dev-07-vendor-maint-fa | deepseekv4.1-flash-1214 | 8 | 118065 | 8932 | 17 | 0.854 | 33.9 |
+| run2/ho-07-dataflow-blip-fa | deepseekv4.1-flash-1214 | 6 | 79133 | 6212 | 22 | 0.8775 | 22.8 |
+| run3/dev-07-vendor-maint-fa | deepseekv4.1-flash-1214 | 9 | 146835 | 7230 | 20 | 0.8147 | 29.7 |
+| run3/ho-07-dataflow-blip-fa | deepseekv4.1-flash-1214 | 10 | 150610 | 8678 | 21 | 0.9827 | 34.5 |

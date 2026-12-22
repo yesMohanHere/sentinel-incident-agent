@@ -7,6 +7,7 @@ The agent submits its diagnosis through a tool whose input follows
     timeline event and every settled hypothesis cite evidence;
   * every timestamp and commit hash written anywhere in the prose occurs in the evidence;
   * every other alert in the bundle was assigned to this incident or ruled out;
+  * the verdict agrees with the outcome (over or ongoing, how it ended, lasting harm);
   * at least two hypotheses were weighed;
   * the root cause says whether the failure itself was observed or only inferred
     (`cap_inferred_confidence()` then keeps an inferred one below "high");
@@ -41,6 +42,20 @@ CITATIONS = {
     },
 }
 
+OUTCOME: dict[str, Any] = {
+    "type": "object", "additionalProperties": False, "required": ["state", "recovered_by", "lasting_harm", "explanation", "citations"],
+    "description": "what became of the abnormal condition; the verdict must agree with it",
+    "properties": {
+        "state": {"type": "string", "enum": ["ongoing", "recovered", "unknown"], "description": "is the abnormal condition over at the investigation clock?"},
+        "recovered_by": {"type": "string", "enum": ["automatic", "intervention", "not_recovered", "unknown"]},
+        "lasting_harm": {"type": "string", "enum": ["none", "present", "unknown"],
+                         "description": "present: data still missing, wrong or duplicated where consumers read it, a failed run not made good, or "
+                         "consumers served wrong or long-stale data. none: checked, and any delay was fully caught up"},
+        "explanation": {"type": "string", "description": "one sentence: how you know"},
+        "citations": CITATIONS,
+    },
+}
+
 SUBMIT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -49,8 +64,9 @@ SUBMIT_SCHEMA: dict[str, Any] = {
                  "hypotheses_considered", "confidence", "missing_evidence", "security_notes"],
     "properties": {
         "detection": {
-            "type": "object", "additionalProperties": False, "required": ["verdict", "rationale", "citations"],
+            "type": "object", "additionalProperties": False, "required": ["outcome", "verdict", "rationale", "citations"],
             "properties": {
+                "outcome": OUTCOME,
                 "verdict": {"type": "string", "enum": ["real_incident", "false_alarm", "inconclusive"]},
                 "rationale": {"type": "string"},
                 "citations": CITATIONS,
@@ -191,7 +207,8 @@ _NUMBER = re.compile(r"(?<![\w.:/-])(\d[\d,]*(?:\.\d+)?)(?![\w:/-]*[A-Za-z_/:]\w
 def _prose(d: dict[str, Any]) -> list[tuple[str, str]]:
     """Every free-text claim in the diagnosis, with its location."""
     rc = d.get("root_cause") or {}
-    out = [("detection.rationale", (d.get("detection") or {}).get("rationale")), ("symptom", (d.get("symptom") or {}).get("summary")),
+    out = [("detection.rationale", (d.get("detection") or {}).get("rationale")), ("detection.outcome", ((d.get("detection") or {}).get("outcome") or {}).get("explanation")),
+           ("symptom", (d.get("symptom") or {}).get("summary")),
            ("impact", d.get("impact")), ("severity_rationale", d.get("severity_rationale")), ("root_cause.summary", rc.get("summary")),
            ("root_cause.trigger", rc.get("trigger")), ("confidence.rationale", (d.get("confidence") or {}).get("rationale"))]
     out += [(f"causal_chain[{i}]", f"{s.get('step') or ''} {s.get('at') or ''}") for i, s in enumerate(d.get("causal_chain") or [])]
@@ -288,6 +305,29 @@ def _fix_component(name: str, catalog_ids: set[str]) -> str:
     return hits[0] if len(hits) == 1 else name
 
 
+def _check_outcome(det: dict[str, Any], store: EvidenceStore, errors: list[str], repairs: list[str]) -> None:
+    """The verdict must agree with what became of the condition. Both directions matter: a blip that healed is not an
+    incident, and an incident with damage left behind, or still running, is not dismissed because a metric looks normal."""
+    out, verdict = det.get("outcome") or {}, det.get("verdict")
+    if verdict not in ("real_incident", "false_alarm"):
+        return
+    if not out:
+        errors.append("detection.outcome: say whether the condition is over, how it ended and whether it left lasting harm")
+        return
+    _check_citations(out.get("citations"), "detection.outcome", store, errors, repairs=repairs)
+    state, by, harm = out.get("state"), out.get("recovered_by"), out.get("lasting_harm")
+    if (state == "recovered") != (by in ("automatic", "intervention")) and "unknown" not in (state, by):
+        errors.append(f"detection.outcome: state {state!r} contradicts recovered_by {by!r}")
+    if verdict == "real_incident" and (state, by, harm) == ("recovered", "automatic", "none"):
+        errors.append("detection: the outcome says it recovered by itself and left no lasting harm, which is a false_alarm (severity SEV4 or "
+                      "NONE), not a real_incident. Change the verdict, or, if the evidence shows damage or a need to act, correct the outcome")
+    if verdict == "false_alarm" and harm != "none":
+        errors.append(f"detection: a false_alarm needs lasting_harm 'none' backed by evidence, but it is {harm!r}. If harm is present use "
+                      "real_incident; if it was not checked use inconclusive")
+    if verdict == "false_alarm" and by == "intervention":
+        errors.append("detection: something had to be done to recover, so this is a real_incident, not a false_alarm")
+
+
 HIGH = 0.75
 
 
@@ -311,6 +351,7 @@ def validate(d: dict[str, Any], store: EvidenceStore, catalog_ids: set[str], rep
     repairs = repairs if repairs is not None else []
     det = d.get("detection") or {}
     _check_citations(det.get("citations"), "detection", store, errors, repairs=repairs)
+    _check_outcome(det, store, errors, repairs)
     _check_citations((d.get("symptom") or {}).get("citations"), "symptom", store, errors, repairs=repairs)
     for field in ("severity", "impact"):
         _check_citations(d.get(f"{field}_citations"), field, store, errors, repairs=repairs)
