@@ -8,6 +8,8 @@ incident, what went wrong, where, why and how sure it is. It hands an on-call en
 claim is backed by a verified quote from evidence it actually retrieved**. It is an advisor, never an operator: every
 tool is read-only by construction.
 
+**Presentation:** [PDF](docs/presentation/sentinel_level1.pdf) · [PowerPoint](docs/presentation/sentinel_level1.pptx) · **Design document:** [PDF](docs/design.pdf) · [Markdown](docs/design.md)
+
 ## Quick start
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed) and git. One command:
@@ -24,7 +26,7 @@ skips the model; `./setup.sh --incident <bundle>` investigates another bundle.
 
 | Option | How | Speed and cost |
 |---|---|---|
-| DeepSeek V4.1 Flash via Sarvam AI (default, used for our results) | `export SARVAM_API_KEY=...` | ~33 s, ~₹0.7 per incident |
+| DeepSeek V4.1 Flash via Sarvam AI (default, used for our results) | `export SARVAM_API_KEY=...` | ~35 s, ~₹0.8 per incident |
 | DeepSeek API directly | `export DEEPSEEK_API_KEY=...` | similar |
 | Qwen3 8B, local and fully offline (no key, no data leaves the machine) | `ollama pull qwen3:8b`, then run `ollama serve` | ~5-9 min per incident on an 8 GB GPU |
 

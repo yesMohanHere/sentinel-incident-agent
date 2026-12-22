@@ -130,7 +130,7 @@ traces in `results/sarvam-deepseek-v4.1-flash-3x17/`). Checks not listed passed 
 removed 177 email addresses, 58 secrets, 19 phone numbers and 15 bearer tokens. Per investigation: 35 s (longest 54 s), 8.4 model calls, 114k input / 8.0k output tokens, 20 tool calls, **₹0.82**.
 
 **Misses.** ho-07 (0/3 verdicts): a self-healed restart was called a real incident, because our prompt gave SEV4 the meaning
-"self-healed". The outcome rule fixes this: in nine later runs (`results/sarvam-recovery-check-22dec/`) ho-07 was right 2/3, dev-07 3/3, and
+"self-healed". The outcome rule improves this: in nine later runs (`results/sarvam-recovery-check-22dec/`) ho-07 was right 2/3, dev-07 3/3, and
 three real incidents stayed real; in the third ho-07 run the agent counted one KPI row computed during the gap as lasting harm. ho-02 (0/3
 components): the Google outage is explained correctly, but our catalog has no entry for the BigQuery service, and the agent names the
 first failing table. ho-01 (0/3 domains): the concurrency change is classed as configuration, not API dependency, a defensible
