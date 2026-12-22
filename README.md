@@ -104,7 +104,7 @@ loop-back and the stricter grounding check, and has not been repeated. Details i
 
 The full run packages (diagnosis JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
 `results/sarvam-deepseek-v4.1-flash-3x17/` (`eval.md`, then `pass1` to `pass3`), `results/example-kestrel-fx-revenue/`
-(`run1` to `run3`) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
+(`run1` to `run3`), `results/demo-kestrel-22dec/` (the demo run, current version) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
 
 ## How it works
 
