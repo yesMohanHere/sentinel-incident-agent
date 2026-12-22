@@ -1,0 +1,21 @@
+id: data_quality_source
+title: Data-quality or unexpected source-data condition
+definition: 'A source sent wrong values in the expected structure: duplicates, nulls, late, missing or out-of-range records.'
+signals:
+- data-quality checks fail while jobs succeed
+- volume or distribution shifts at the source
+questions:
+- Are the bad values already present in the raw, first-landed data?
+- Which source, partition or time range do they come from?
+- Did the source announce a backfill, replay or incident?
+checks:
+- 'query_warehouse on the raw table: counts, distinct keys, nulls and ranges by source and hour'
+- query_warehouse to compare the affected period with earlier ones
+- search_tickets for notices from the source
+- repo_log on the ingestion code to exclude a change of ours
+confirms:
+- the anomaly is in the raw data and limited to one source or period
+- ingestion and transformation code did not change
+rules_out:
+- raw data is clean and the anomaly appears after our code ran
+- 'the structure changed: schema_contract'

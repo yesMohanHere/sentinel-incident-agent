@@ -10,6 +10,12 @@ Phases
                 read-only tool calls to confirm/refute them, within a budget.
   3. DIAGNOSE - the model writes the diagnosis as schema-constrained JSON;
                 code validates grounding and sends errors back for repair.
+  4. LOOP BACK - a diagnosis that is inconclusive, not highly confident or not
+                grounded returns to INVESTIGATE with its open points. Every loop
+                is recorded with its reason and what it changed.
+
+A wall-clock limit covers the whole incident; when it is reached the package says
+so instead of guessing.
 
 Everything (model turns incl. visible reasoning, tool calls, evidence IDs,
 security flags, validation results, token usage) is written to trace.jsonl.
@@ -17,6 +23,7 @@ security flags, validation results, token usage) is written to trace.jsonl.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import time
@@ -26,16 +33,24 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .diagnosis import SUBMIT_SCHEMA, validate
+from .diagnosis import build_schema, cap_inferred_confidence, unverified_figures, validate
 from .evidence import EvidenceStore
 from .injection import screen
 from .llm import Turn
 from .masking import mask
-from .prompts import DIAGNOSE, FIX_ERRORS, GUIDED_ADDENDUM, KICKOFF_GUIDED, SYSTEM_PROMPT
+from .playbooks import FALLBACK, domain_guide, load_playbooks
+from .prompts import DIAGNOSE, FIX_ERRORS, GUIDED_ADDENDUM, KICKOFF_GUIDED, LOOP_BACK, STOP_FOR_TIME, SYSTEM_PROMPT
 from .sources import ReadOnlyViolation, WorldDirSource, ts
 from .tools import HANDLERS, TOOLS, api_tool_defs
 
-RECORD_HYPOTHESES = {
+
+def record_hypotheses_tool(domains: list[str]) -> dict[str, Any]:
+    tool = copy.deepcopy(RECORD_HYPOTHESES)
+    tool["input_schema"]["properties"]["hypotheses"]["items"]["properties"]["failure_domain"]["enum"] = domains
+    return tool
+
+
+RECORD_HYPOTHESES: dict[str, Any] = {
     "name": "record_hypotheses",
     "description": "Record your current hypotheses and their status (for the reasoning trace). Call it after triage and "
                    "whenever a hypothesis is supported or refuted.",
@@ -47,8 +62,9 @@ RECORD_HYPOTHESES = {
             "phase": {"type": "string", "enum": ["detect", "investigate", "diagnose"]},
             "is_real_incident": {"type": "string", "enum": ["yes", "no", "unsure"]},
             "hypotheses": {"type": "array", "items": {
-                "type": "object", "additionalProperties": False, "required": ["id", "statement", "status"],
+                "type": "object", "additionalProperties": False, "required": ["id", "statement", "status", "failure_domain"],
                 "properties": {"id": {"type": "string"}, "statement": {"type": "string"},
+                               "failure_domain": {"type": "string", "description": "class of the suspected cause; selects its playbook"},
                                "status": {"type": "string", "enum": ["open", "supported", "refuted", "inconclusive"]},
                                "evidence_ids": {"type": "array", "items": {"type": "string"}},
                                "next_check": {"type": "string"}}}},
@@ -68,6 +84,15 @@ class RunConfig:
     keep_full_results: int = 4
     diagnose_attempts: int = 3
     diagnose_think: bool = False     # reasoning already happened during investigation; JSON phase is transcription
+    max_loops: int = 1               # times a weak diagnosis may return to investigation
+    loop_tool_calls: int = 5
+    max_wall_seconds: int = 900      # limit for the whole incident
+    investigate_share: float = 0.65  # investigation may use this share of it; the rest is kept for the diagnosis
+    playbooks_dir: str | None = None
+
+
+class DeadlineExceeded(RuntimeError):
+    pass
 
 
 class Trace:
@@ -75,7 +100,7 @@ class Trace:
         self.path = path
         self.f = open(path, "w")
 
-    def write(self, kind: str, **data: Any) -> None:
+    def write(self, kind: str, /, **data: Any) -> None:
         self.f.write(json.dumps({"t": round(time.time(), 3), "type": kind, **data}, default=str) + "\n")
         self.f.flush()
 
@@ -103,6 +128,11 @@ class Investigation:
         self.hypotheses_log: list[dict[str, Any]] = []
         self._seen_calls: dict[str, str] = {}
         self.catalog_ids = {c["id"] for c in self.src.catalog["components"]}
+        self.alert_ids = {str(a["alert_id"]) for a in self.src.other_alerts}
+        self.playbooks = load_playbooks(self.cfg.playbooks_dir)
+        self.playbooks_used: list[str] = []
+        self.loops: list[dict[str, Any]] = []
+        self.t0 = time.time()
         self._cpt = 3.0  # characters per token, recalibrated after each model call
 
     # ================================================================ tools
@@ -174,13 +204,23 @@ class Investigation:
             self.trace.write("warning", kind="context_pressure", estimated_prompt_tokens=est, num_ctx=self.llm.num_ctx)
 
     def _chat(self, phase: str, tools: list[dict[str, Any]] | None = None, reserve_tokens: int = 3000, **kw: Any) -> Turn:
+        share = self.cfg.investigate_share if phase == "investigate" else 1.0
+        deadline = self.t0 + self.cfg.max_wall_seconds * share
         extra = len(json.dumps(tools)) if tools else 0
         if kw.get("json_schema"):
             extra += len(json.dumps(kw["json_schema"])) // 3  # grammar is not in the prompt, but leave headroom
         self._compact(extra, reserve_tokens)
+        if time.time() >= deadline:
+            raise DeadlineExceeded(f"time limit reached in phase {phase}")
+        self.llm.deadline = deadline
         wire = [{k: v for k, v in m.items() if not k.startswith("_")} for m in self.messages]
         sent_chars = self._msg_chars() + extra
-        turn = self.llm.chat(wire, tools=tools, **kw)
+        try:
+            turn = self.llm.chat(wire, tools=tools, **kw)
+        except Exception as e:
+            if time.time() >= deadline - 1:  # the request was cut off by our own limit
+                raise DeadlineExceeded(f"time limit reached in phase {phase}") from e
+            raise
         if turn.input_tokens > 500:
             self._cpt = max(2.0, min(5.0, sent_chars / turn.input_tokens))
         if turn.input_tokens + turn.output_tokens >= self.llm.num_ctx - 64:
@@ -203,7 +243,7 @@ class Investigation:
     def triage(self) -> None:
         a = self.src.alert
         fired = ts(a["fired_at"]) if a.get("fired_at") else self.src.now
-        plan: list[tuple[str, dict[str, Any]]] = [("get_alert", {})]
+        plan: list[tuple[str, dict[str, Any]]] = [("get_alert", {}), ("list_alerts", {})]
         if a.get("resource") in self.catalog_ids:
             plan.append(("get_topology", {"component": a["resource"], "depth": 3}))
         if (a.get("metric"), a.get("resource")) in self.src.metrics:
@@ -221,7 +261,8 @@ class Investigation:
             plan.append(("repo_show", {"commit": c["details"]["commit"]}))
         calls, results = [], []
         for i, (name, args) in enumerate(plan):
-            cap = self.cfg.triage_diff_chars if name == "repo_show" else self.cfg.triage_result_chars
+            # every alert must be classified, so the alert list is never cut
+            cap = {"repo_show": self.cfg.triage_diff_chars, "list_alerts": 20_000}.get(name, self.cfg.triage_result_chars)
             text, eid = self.call_tool(name, args, cap=cap)
             cid = f"triage_{i}"
             calls.append({"id": cid, "name": name, "arguments": args})
@@ -231,16 +272,39 @@ class Investigation:
         self.messages.append({"role": "assistant", "content": "Running first-responder triage checks.", "tool_calls": calls})
         self.messages.extend(results)
 
-    def investigate(self) -> None:
-        tools = api_tool_defs() + [RECORD_HYPOTHESES]
+    def _playbooks_for(self, hypotheses: list[dict[str, Any]]) -> str:
+        """Playbooks of the classes named by live hypotheses, each handed over once. Unknown classes get the generic one."""
+        new = []
+        for h in hypotheses:
+            if h.get("status") == "refuted":
+                continue
+            pid = h.get("failure_domain")
+            pid = pid if pid in self.playbooks else FALLBACK
+            if pid not in self.playbooks_used:
+                self.playbooks_used.append(pid)
+                new.append(pid)
+        if not new:
+            return ""
+        self.trace.write("playbook", ids=new, sources=[self.playbooks[p].source for p in new])
+        return "\n\n" + "\n\n".join(self.playbooks[p].render() for p in new)
+
+    def investigate(self, budget: int) -> None:
+        try:
+            self._investigate(budget)
+        except DeadlineExceeded as e:
+            self.trace.write("warning", kind="time_limit", detail=str(e), elapsed_s=round(time.time() - self.t0, 1))
+            self.messages.append({"role": "user", "content": STOP_FOR_TIME})
+
+    def _investigate(self, budget: int) -> None:
+        tools = api_tool_defs() + [record_hypotheses_tool(list(self.playbooks))]
         used = 0
         nudged = False
         turns = 0
         idle_turns = 0  # consecutive turns that only recorded hypotheses
-        while used < self.cfg.max_tool_calls and turns < self.cfg.max_tool_calls + 4:
+        while used < budget and turns < budget + 4:
             turns += 1
-            left = self.cfg.max_tool_calls - used
-            if left <= 3 and not nudged:
+            left = budget - used
+            if left <= 3 and not nudged and budget > 5:
                 self.messages.append({"role": "user", "content": f"Budget: {left} tool calls left. Test only your leading "
                                       "hypothesis, then stop calling tools."})
                 nudged = True
@@ -252,7 +316,7 @@ class Investigation:
             self.messages.append({"role": "assistant", "content": content, "reasoning": turn.thinking,
                                   "tool_calls": [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in turn.tool_calls]})
             if not turn.tool_calls:
-                if used < self.cfg.min_tool_calls and not getattr(self, "_min_nudged", False):
+                if used < self.cfg.min_tool_calls and not self.loops and not getattr(self, "_min_nudged", False):
                     self._min_nudged = True
                     self.messages.append({"role": "user", "content": (
                         f"Before concluding, verify the mechanism with at least {self.cfg.min_tool_calls} targeted checks beyond "
@@ -270,10 +334,11 @@ class Investigation:
                     self.trace.write("hypotheses", **c.arguments)
                     nxt = [h.get("next_check") for h in c.arguments.get("hypotheses", []) if h.get("status") == "open" and h.get("next_check")]
                     reply = ("Recorded. Now test them with investigation tools" + (f", e.g.: {'; '.join(nxt[:2])}" if nxt else "")
-                             + ". Do not call record_hypotheses again until new evidence changes a status.")
+                             + ". Do not call record_hypotheses again until new evidence changes a status."
+                             + self._playbooks_for(c.arguments.get("hypotheses", [])))
                     self.messages.append({"role": "tool", "name": c.name, "tool_call_id": c.id, "content": reply})
                     continue
-                if used >= self.cfg.max_tool_calls:
+                if used >= budget:
                     self.messages.append({"role": "tool", "name": c.name, "tool_call_id": c.id,
                                           "content": "Not executed: tool budget exhausted."})
                     continue
@@ -295,7 +360,8 @@ class Investigation:
         repairs: list[str] = []
         attempt = 0
         for attempt in range(1, self.cfg.diagnose_attempts + 1):
-            turn = self._chat("diagnose", json_schema=SUBMIT_SCHEMA, think=self.cfg.diagnose_think, reserve_tokens=3500, max_tokens=3200)
+            turn = self._chat("diagnose", json_schema=build_schema(list(self.playbooks)),
+                              think=self.cfg.diagnose_think, reserve_tokens=5000, max_tokens=4800)
             try:
                 diag = json.loads(turn.text)
             except json.JSONDecodeError as e:
@@ -307,37 +373,124 @@ class Investigation:
                 self.messages.append({"role": "user", "content": FIX_ERRORS.format(errors="\n".join(errors))})
                 continue
             repairs = []
-            errors = validate(diag, self.store, self.catalog_ids, repairs)
+            errors = validate(diag, self.store, self.catalog_ids, repairs, self.alert_ids, list(self.playbooks))
             self.trace.write("validation", attempt=attempt, errors=errors, repairs=repairs)
             if not errors:
+                if cap_inferred_confidence(diag):
+                    self.trace.write("confidence_capped", detail=diag["confidence"]["adjustment"])
                 break
             self.messages.append({"role": "assistant", "content": json.dumps(diag)})
             self.messages.append({"role": "user", "content": FIX_ERRORS.format(errors="\n".join(f"- {e}" for e in errors))})
         return diag, errors, repairs, attempt
 
+    # ================================================================ loops
+    @staticmethod
+    def _weakness(diag: dict[str, Any], errors: list[str]) -> str:
+        """Why this diagnosis should go back to investigation, or '' if it is good enough."""
+        if errors:
+            return f"{len(errors)} claim(s) are not supported by retrieved evidence"
+        if (diag.get("detection") or {}).get("verdict") == "inconclusive":
+            return "it is not clear whether this is a real incident"
+        conf = diag.get("confidence") or {}
+        if conf.get("level") != "high":
+            return f"confidence is only {conf.get('level')} ({conf.get('score')})"
+        return ""
+
+    def _time_limit_package(self) -> tuple[dict[str, Any], list[str], list[str], int]:
+        """No diagnosis was finished in time: say so, with no root cause claimed."""
+        cit = [{"evidence_id": "E1", "quote": "ALERT:"}]
+        note = "The time limit was reached before a diagnosis could be completed."
+        diag = {"detection": {"verdict": "inconclusive", "rationale": note, "citations": cit},
+                "symptom": {"summary": "See the triggering alert.", "citations": cit},
+                "related_alerts": [{"alert_id": a, "relation": "unclear", "reason": note} for a in sorted(self.alert_ids)],
+                "first_affected_component": "unknown", "failure_domain": FALLBACK, "severity": "SEV2",
+                "severity_rationale": "Not assessed; treat as serious until a person has looked.", "severity_citations": cit,
+                "affected_components": [], "impact": "Not assessed.", "impact_citations": cit,
+                "root_cause": {"summary": "Not determined.", "component": "unknown", "citations": cit}, "causal_chain": [], "timeline": [],
+                "hypotheses_considered": [{"hypothesis": h.get("statement", ""), "verdict": "inconclusive", "reason": note}
+                                          for h in (self.hypotheses_log[-1].get("hypotheses", []) if self.hypotheses_log else [])],
+                "confidence": {"score": 0.0, "level": "low", "rationale": note},
+                "missing_evidence": ["A completed investigation: rerun with a higher time limit or a faster model."], "security_notes": []}
+        return diag, [f"time limit of {self.cfg.max_wall_seconds} s reached"], [], 0
+
+    def investigate_and_diagnose(self) -> tuple[dict[str, Any], list[str], list[str], int]:
+        """Investigate and diagnose, returning to investigation while the diagnosis is weak and budget remains."""
+        self.investigate(self.cfg.max_tool_calls)
+        try:
+            best = self.diagnose()
+        except DeadlineExceeded as e:
+            self.trace.write("warning", kind="time_limit", detail=str(e))
+            return self._time_limit_package()
+        for n in range(1, self.cfg.max_loops + 1):
+            reason = self._weakness(best[0], best[1])
+            if not reason:
+                break
+            loop: dict[str, Any] = {"loop": n, "from": "diagnose", "to": "investigate", "reason": reason,
+                                    "confidence_before": (best[0].get("confidence") or {}).get("score")}
+            self.loops.append(loop)
+            if time.time() - self.t0 > self.cfg.max_wall_seconds * self.cfg.investigate_share * 0.8:
+                loop["outcome"] = "not run: too little time left"
+                self.trace.write("loop", **loop)
+                break
+            self.trace.write("loop", **loop)
+            gaps = [*best[1], *(best[0].get("missing_evidence") or [])][:8] or ["test the leading hypothesis against its strongest rival"]
+            self.messages.append({"role": "assistant", "content": json.dumps(best[0])})
+            self.messages.append({"role": "user", "content": LOOP_BACK.format(
+                n=n, reason=reason, gaps="\n".join(f"- {g}" for g in gaps), budget=self.cfg.loop_tool_calls)})
+            before = set(self.store.items)
+            self.investigate(self.cfg.loop_tool_calls)
+            loop["new_evidence"] = [e for e in self.store.items if e not in before]
+            try:
+                again = self.diagnose()
+            except DeadlineExceeded as e:
+                loop["outcome"] = f"earlier diagnosis kept: {e}"
+                self.trace.write("loop_result", **loop)
+                break
+            loop["confidence_after"] = (again[0].get("confidence") or {}).get("score")
+            if again[1] and not best[1]:
+                loop["outcome"] = "earlier diagnosis kept: the new one failed the grounding check"
+            else:
+                old, new = best[0].get("confidence") or {}, again[0].get("confidence") or {}
+                still_open = len(again[0].get("missing_evidence") or []) >= len(best[0].get("missing_evidence") or [])
+                nothing_new = not loop["new_evidence"]
+                loop["outcome"] = ("diagnosis rechecked; no new evidence could be retrieved" if nothing_new else
+                                   "diagnosis revised with the new evidence")
+                if not best[1] and (still_open or nothing_new) and (new.get("score") or 0) > (old.get("score") or 0):
+                    again[0]["confidence"] = {**new, "score": old["score"], "level": old["level"]}
+                    loop["confidence_after"] = old["score"]
+                    loop["outcome"] += "; confidence not raised, because " + (
+                        "nothing new was found" if nothing_new else "as much evidence is still missing as before")
+                best = again
+            self.trace.write("loop_result", **loop)
+        return best
+
     # ================================================================= run
     def run(self) -> dict[str, Any]:
-        t0 = time.time()
-        system = SYSTEM_PROMPT.format(max_tool_calls=self.cfg.max_tool_calls) + "\n\n" + GUIDED_ADDENDUM
+        self.t0 = time.time()
+        system = SYSTEM_PROMPT.format(max_tool_calls=self.cfg.max_tool_calls, domain_guide=domain_guide(self.playbooks)) + "\n\n" + GUIDED_ADDENDUM
         self.messages = [{"role": "system", "content": system},
                          {"role": "user", "content": KICKOFF_GUIDED.format(now=_iso(self.src.now))}]
         model_info = self.llm.describe()
         self.trace.write("start", world=os.path.relpath(self.src.root), sentinel_version=__version__, model=model_info, config=asdict(self.cfg))
         self.triage()
-        self.investigate()
-        diag, errors, repairs, attempts = self.diagnose()
+        diag, errors, repairs, attempts = self.investigate_and_diagnose()
         verdict = (diag.get("detection") or {}).get("verdict")
         result = {
-            "incident": {"alert_id": self.src.alert.get("alert_id"), "policy": self.src.alert.get("policy"),
+            "incident": {"alert_id": self.src.alert.get("alert_id"), "policy": mask(str(self.src.alert.get("policy") or ""))[0],
+                         "grouped_alerts": [a.get("alert_id") for a in diag.get("related_alerts") or [] if a.get("relation") == "same_incident"],
                          "fired_at": self.src.alert.get("fired_at"), "world": self.src.root.name, "investigated_at_world_time": _iso(self.src.now)},
             "is_incident": verdict == "real_incident" if verdict != "inconclusive" else None,
             **diag,
-            "validation": {"passed": not errors, "attempts": attempts, "errors": errors, "repairs": repairs},
+            "validation": {"passed": not errors, "attempts": attempts, "errors": errors, "repairs": repairs,
+                           "unverified_figures": unverified_figures(diag, self.store)},
+            "loops": self.loops,
+            "playbooks_used": self.playbooks_used,
             "security_events": self.security_events,
             "hypotheses_trace": self.hypotheses_log,
             "agent": {"name": "sentinel", "version": __version__, "mode": "guided", "model": model_info},
         }
-        self.usage["wall_seconds"] = round(time.time() - t0, 1)
+        self.usage["wall_seconds"] = round(time.time() - self.t0, 1)
+        self.usage["loops"] = len(self.loops)
         self.usage["llm_seconds"] = round(self.usage["llm_seconds"], 1)
         self.usage["evidence_items"] = len(self.store.items)
         self.usage["external_services"] = (["none (local Ollama model; read-only local world files)"]

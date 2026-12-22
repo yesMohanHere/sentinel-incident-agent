@@ -20,6 +20,7 @@ from .repo_files import INITIAL_FILES
 from .world import UTC, Commit, Table, World, iso, minutes
 
 STEP = timedelta(minutes=5)
+JOB_TIMEOUT = timedelta(minutes=30)
 PROJECT = "nw-data-prod"
 
 FACILITIES = {  # code -> UTC offset hours
@@ -104,6 +105,7 @@ class Simulation:
         self.kpi_rows: list[tuple] = []
         self.manifest_rows: list[tuple] = []
         self.fct_snapshot_time: datetime | None = None
+        self.fct_builds: list[tuple[datetime, datetime | None, float]] = []  # (finished, scans as of, lookback hours)
         self.fct_lookback_at_snapshot = 96.0
         self.stg_snapshot_time: datetime | None = None
         self.fct_counts: list[int] = []
@@ -249,7 +251,9 @@ class Simulation:
         cdc_queue: list[Order] = []
         last_cdc_landed = self.t_start
         workers = 3
-        t = self.t_start
+        # tick on whole 5-minute marks: schedules are matched by minute, so an offset clock would never run the hourly DAG
+        t = self.t_start.replace(second=0, microsecond=0)
+        t += timedelta(minutes=-t.minute % 5)
         while t < self.t_end:
             fx = self.fx
             # ---------------------------------------------------- orders CDC
@@ -373,11 +377,13 @@ class Simulation:
                 self._log(t, "INFO", "composer/shipment_marts", "Scheduler heartbeat OK; 0 zombie tasks; pool default_pool 3/32 slots used")
 
             # ---------------------------------------------------- eta-api
-            fresh_fct = max(0.0, (t - self.fct_snapshot_time).total_seconds() / 60) if self.fct_snapshot_time else 0
+            # a run is simulated in one go when it is scheduled, so only count what had finished by t
+            built = max((b[0] for b in self.fct_builds if b[0] <= t), default=None)
+            fresh_fct = (t - built).total_seconds() / 60 if built else 0
             self.w.series("run.googleapis.com/request_latencies_p95", "cloudrun/eta-api").append(
                 (t, self.rng.uniform(180, 320) * (1.0 + (0.4 if self.fx.bq_transient_error_rate(t) > 0 else 0))))
             self.w.series("custom.googleapis.com/table/freshness_minutes", "bq/mart.fct_shipments").append((t, fresh_fct))
-            last_kpi = self.kpi_rows[-1][5] if self.kpi_rows else None
+            last_kpi = max((r[5] for r in self.kpi_rows if r[5] <= t.replace(tzinfo=None)), default=None)
             self.w.series("custom.googleapis.com/table/freshness_minutes", "bq/mart.delivery_kpis").append(
                 (t, max(0.0, (t.replace(tzinfo=None, microsecond=0) - last_kpi).total_seconds() / 60) if last_kpi else 0.0))
             newest_scan = max((r[5] for r in self.scan_rows[-500:]), default=None)
@@ -391,8 +397,30 @@ class Simulation:
         self._ambient_noise()
         for hook in self.post_hooks:
             hook(self)
+        self._cut_at_observation_time()
         self._finalize_tables()
         return self.w
+
+    def _cut_at_observation_time(self) -> None:
+        """Remove everything the simulation computed ahead of the moment at which the platform is observed."""
+        w, now = self.w, iso(self.t_end)
+        w.logs = [l for l in w.logs if l["ts"] <= now]
+        w.runs = [r for r in w.runs if r["start"] <= now]
+        running = {r.get("bq_job_id") for r in w.runs if r["end"] > now}
+        for r in w.runs:
+            if r["end"] > now:
+                r.update(state="running", end=None, duration_s=None)
+                r.pop("error", None)
+        w.jobs = [j for j in w.jobs if j["created"] <= now]
+        for j in w.jobs:
+            if j["job_id"] in running:
+                j.update(state="RUNNING", duration_s=None, total_slot_ms=None, total_bytes_processed=None)
+                j.pop("error_result", None)
+        for key, pts in w.metrics.items():
+            w.metrics[key] = [p for p in pts if p[0] <= self.t_end]
+        cut = self.t_end.replace(tzinfo=None)
+        self.kpi_rows = [r for r in self.kpi_rows if r[5] <= cut]
+        self.dq_rows = [r for r in self.dq_rows if r[0] <= cut]
 
     # ------------------------------------------------------------ pre window
     def _pre_window_state(self) -> None:
@@ -444,10 +472,12 @@ class Simulation:
                     transient = ("Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
                                  if self.rng.random() < 0.5 else
                                  "Error 500: An internal error occurred and the request could not be completed. reason: internalError")
-                if not err and not transient and factor > 6 and self.rng.random() < 0.6:
+                timed_out = not err and not transient and dur > JOB_TIMEOUT
+                if timed_out:
+                    dur = JOB_TIMEOUT
                     err = ("Job execution was cancelled: Job timed out after 30 minutes. reason: timeout")
-                job_id = self._bq_job(cur, dur, task, err or transient, slots)
-                end = cur + (dur if not (err or transient) else min(dur, timedelta(minutes=self.rng.uniform(0.2, 1.5))))
+                job_id = self._bq_job(cur, dur, task, err or transient, slots, timed_out=timed_out)
+                end = cur + (dur if timed_out or not (err or transient) else min(dur, timedelta(minutes=self.rng.uniform(0.2, 1.5))))
                 state = "success" if not (err or transient) else ("up_for_retry" if attempt < 3 else "failed")
                 rec = {"dag_id": dag, "task_id": task, "run_id": run_id, "try_number": attempt, "state": state,
                        "start": iso(cur), "end": iso(end), "duration_s": int((end - cur).total_seconds()),
@@ -466,7 +496,7 @@ class Simulation:
                     break
                 cur += timedelta(minutes=2)
         self.w.series("composer.googleapis.com/workflow/run_duration", "composer/shipment_marts").append(
-            (t, (cur - t).total_seconds()))
+            (cur + (t - cur) % STEP, (cur - t).total_seconds()))  # known only once the run has finished
 
     def _on_task_success(self, task: str, end: datetime, run_id: str) -> None:
         if task == "stg_scans":
@@ -474,6 +504,7 @@ class Simulation:
         elif task == "fct_shipments":
             self.fct_snapshot_time = end
             self.fct_lookback_at_snapshot = self.fx.fct_lookback_hours(end)
+            self.fct_builds.append((end, self.stg_snapshot_time, self.fct_lookback_at_snapshot))
             self.fct_counts.append(self._fct_rowcount(end))
         elif task == "agg_delivery_kpis":
             shipments, delivered, on_time, transit = self._kpi_at(end)
@@ -623,16 +654,18 @@ class Simulation:
 
     # --------------------------------------------------------------- BQ jobs
     def _bq_job(self, created: datetime, dur: timedelta, label: str, err: str | None, slots: int, kind: str = "QUERY",
-                destination: str | None = None, source: str | None = None, principal: str = "sa-composer@nw-data-prod.iam.gserviceaccount.com") -> str:
+                destination: str | None = None, source: str | None = None, principal: str = "sa-composer@nw-data-prod.iam.gserviceaccount.com",
+                timed_out: bool = False) -> str:
         self._job_seq += 1
+        ran = timed_out or not err  # a job that hits the timeout has used slots until then
         job_id = f"bqjob_{created.strftime('%Y%m%d%H%M')}_{self._job_seq:05d}"
         dest = destination or {"stg_scans": "staging.stg_scans", "fct_shipments": "mart.fct_shipments",
                                "agg_delivery_kpis": "mart.delivery_kpis", "dq_checks": "ops.dq_results",
                                "publish_kpis": "mart.delivery_kpis_latest"}.get(label)
         rec = {"job_id": job_id, "created": iso(created), "job_type": kind, "principal": principal, "label": label,
                "destination": dest, "state": "DONE", "location": "us-central1", "reservation": "prod-batch",
-               "duration_s": int(dur.total_seconds()) if not err else None,
-               "total_slot_ms": int(dur.total_seconds() * 1000 * min(slots, 400) * self.rng.uniform(0.2, 0.5)) if not err else 0,
+               "duration_s": int(dur.total_seconds()) if ran else None,
+               "total_slot_ms": int(dur.total_seconds() * 1000 * min(slots, 400) * self.rng.uniform(0.2, 0.5)) if ran else 0,
                "total_bytes_processed": int(self.rng.uniform(0.5, 4) * 1e9) if kind == "QUERY" and not err else 0}
         if source:
             rec["source_uris"] = [source]
@@ -745,8 +778,9 @@ class Simulation:
             [("manifest_date", "DATE"), ("tracking_id", "VARCHAR"), ("hs_code", "VARCHAR"), ("declared_value_usd", "DOUBLE"),
              ("origin_country", "VARCHAR"), ("dest_country", "VARCHAR"), ("_load_ts", "TIMESTAMP")], self.manifest_rows)
         # fct_shipments as of last successful run
-        snap = self.fct_snapshot_time or self.t_start
-        stg_cut = (self.stg_snapshot_time or snap).replace(tzinfo=None, microsecond=0)
+        snap, stg, lookback = max((b for b in self.fct_builds if b[0] <= self.t_end), key=lambda b: b[0],
+                                  default=(self.t_start, None, self.fct_lookback_at_snapshot))
+        stg_cut = (stg or snap).replace(tzinfo=None, microsecond=0)
         by_track: dict[str, list] = {}
         for r in self.scan_rows:
             if r[5] <= stg_cut:
@@ -754,7 +788,7 @@ class Simulation:
         mids = {r[1]: r[2] for r in self.manifest_rows if r[6] <= snap.replace(tzinfo=None, microsecond=0)}
         fct = []
         for o in self._visible_orders(snap):
-            if o.created < snap - timedelta(hours=self.fct_lookback_at_snapshot):
+            if o.created < snap - timedelta(hours=lookback):
                 continue
             rows = sorted(by_track.get(o.tracking_id, []), key=lambda r: r[3])
             d = [r[3] for r in rows if r[2] == "DELIVERED"]

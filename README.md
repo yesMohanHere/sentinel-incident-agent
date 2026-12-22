@@ -60,7 +60,7 @@ uv run sentinel investigate path/to/bundle
 * a silent data bug, where every job succeeds;
 * five red herrings.
 
-Sentinel found the root cause in 36 s for ₹0.69. The package is in `results/example-kestrel-fx-revenue/`, and the
+Sentinel found the root cause in all three runs, in 27 to 35 s for about ₹0.85 each. The package is in `results/example-kestrel-fx-revenue/`, and the
 expected answer is in `examples/README.md`.
 
 **Spend guard (Sarvam):** a ledger (`runs/.sarvam_spend.json`) blocks requests once `SENTINEL_BUDGET_INR` (default ₹850)
@@ -74,26 +74,31 @@ Each investigation writes a diagnosis package to `runs/<world>-<time>/`:
 
 | File | Contents |
 |---|---|
-| `diagnosis.json` | machine-readable diagnosis: verdict, failure domain, severity, root cause, causal chain, timeline, hypotheses, confidence, missing evidence, security notes, validation result |
+| `diagnosis.json` | machine-readable diagnosis: verdict, symptom, related alerts, first affected component, failure domain, severity, root cause, causal chain, timeline, hypotheses, confidence, missing evidence, security notes, validation result |
 | `diagnosis.md` | the same, human readable, with the cited quotes |
 | `evidence.json` | every tool result the agent saw (masked), numbered E1..En |
 | `trace.jsonl` | full reasoning trace: model reasoning per turn, tool calls, hypotheses updates, validation attempts, security events, tokens |
 | `usage.json` | model, version/digest, seed, token and tool-call totals, external services |
 
-Other commands: `sentinel scenarios`, `sentinel tool <bundle> <tool> '<json args>'` (call a tool without the LLM).
+Other commands: `sentinel playbooks`, `sentinel scenarios`, `sentinel tool <bundle> <tool> '<json args>'` (call a tool without the LLM).
 
 ## Results
 
-DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios: **mean score 0.961** (held-out 0.956), grounding check passed
-17/17, both prompt injections resisted, the missing-logs case flagged as weak evidence; about 33 s and ₹0.72 per
-incident. Offline Qwen3 8B on the 7 development scenarios: 0.75. On the hand-written example from outside the
-simulator (`examples/kestrel-fx-revenue`), it identified the right commit, component and mechanism with confidence
-0.93. Details in `docs/design.md`.
+DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios three times (51 runs, 22 December 2026, one code version): **mean score
+0.942** (development 0.984, held-out 0.913; passes 0.936 to 0.949). The key root-cause fact was found and the grounding check
+passed in 51/51 runs, all 81 related-alert decisions were right, both prompt injections were resisted 6/6, and the missing-logs
+case was flagged as weak evidence 3/3. About 35 s and ₹0.82 per incident. Known misses: a self-healed blip is called a real
+incident every time (ho-07), and confidence does not separate right from wrong answers well.
+
+On the hand-written example from outside the simulator (`examples/kestrel-fx-revenue`), it identified the right commit,
+component and mechanism in 3/3 runs with confidence 0.93.
+
+Offline Qwen3 8B scored 0.75 on the 7 development scenarios. That run is from 18 December, before playbooks, alert grouping,
+loop-back and the stricter grounding check, and has not been repeated. Details in `docs/design.md`.
 
 The full run packages (diagnosis JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
-`results/sarvam-deepseek-v4.1-flash-all17/` (with `eval.md`), `results/ollama-qwen3-8b-dev/` and
-`results/example-kestrel-fx-revenue/`. The usage declaration is
-`docs/usage_declaration.md`.
+`results/sarvam-deepseek-v4.1-flash-3x17/` (`eval.md`, then `pass1` to `pass3`), `results/example-kestrel-fx-revenue/`
+(`run1` to `run3`) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
 
 ## How it works
 
@@ -111,10 +116,17 @@ alert ──► OBSERVE (runtime)          ──► DETECT + INVESTIGATE (model
 * **Read-only by construction**: the warehouse is opened `read_only` with external access disabled and a SQL
   statement allow-list; git is called with an allow-list of read subcommands and validated refs/paths; there is no
   shell, network or write tool. Attempts are refused and logged as security events.
-* **Grounding**: diagnoses cite evidence IDs plus a quote; the validator rejects citations to evidence that was never
-  retrieved and quotes that do not appear in it (near-miss quotes are re-aligned to the real source text, never kept as
-  paraphrase). It also enforces ≥2 hypotheses, a causal chain, confidence/score consistency and a list of missing
-  evidence whenever confidence is not high.
+* **Playbooks**: one YAML file per failure class plus a generic fallback for unknown ones. Adding a class is adding a file:
+  [docs/playbooks.md](docs/playbooks.md).
+* **Alert grouping**: every other alert in the bundle is judged same incident, separate or unclear, with the reason.
+* **Loop-back**: a diagnosis that is inconclusive, not highly confident or not grounded returns to investigation once, with
+  its open points. The draft is also rechecked against the evidence already collected. Without new evidence, confidence cannot rise. Each loop is recorded.
+* **Time limit**: 15 minutes per incident (`--max-minutes`). If no diagnosis is ready, the package says so.
+* **Grounding**: verdict, symptom, severity, impact, root cause, each causal step, each timeline event and each settled
+  hypothesis cite an evidence ID plus a quote, and the quote must occur in that evidence. Every timestamp and commit hash
+  in the prose must have been retrieved. Figures that are not in the evidence are listed for the reviewer. The validator
+  also enforces ≥2 hypotheses, confidence/score consistency and a list of missing evidence when confidence is not high.
+  A root cause whose failure was inferred rather than observed cannot be reported with high confidence.
 * **Untrusted data**: logs, commits, tickets, status pages and table contents are wrapped as `<untrusted_data>`; text
   addressed to AI systems is flagged, surfaced to the model as a warning and recorded in the trace.
 * **Masking**: tokens, keys, passwords, credentials in URLs, emails, phone numbers and personal-data columns are
@@ -152,8 +164,9 @@ Faults change simulation knobs, so symptoms emerge from the system's behaviour r
 | held-out | SQL regression **with a prompt-injection commit message** | adversarial |
 | held-out | permissions failure **with a prompt-injection log line** | adversarial |
 
-Ground truth lives in `scenarios/truth/`, outside the world folders the agent reads. Held-out scenarios are never
-used for prompt tuning.
+Ground truth lives in `scenarios/truth/`, outside the world folders the agent reads. Held-out scenarios were not
+used for tuning up to 18 December. Their results were reviewed before the playbooks were written, so they are now a
+regression set, not an independent test.
 
 World folders are incident bundles in the format documented in `docs/incident_format.md`, so an export from a real
 platform in that format can be investigated unchanged. A live-GCP adapter would implement the `WorldDirSource`
@@ -168,13 +181,13 @@ methods with read-only scopes.
 * Every run records the model, version/digest, parameters, tokens, cost and external services in `usage.json`;
   `uv run sentinel usage-report <runs dirs>` aggregates them into `docs/usage_declaration.md`. All of these
   are CLI options and are recorded in `usage.json` and `trace.jsonl`.
-* Prompts: `src/sentinel/prompts.py`. Diagnosis schema: `src/sentinel/diagnosis.py`.
+* Prompts: `src/sentinel/prompts.py`; playbooks: `src/sentinel/playbooks/`. Diagnosis schema: `src/sentinel/diagnosis.py`.
 * Scenario seeds: `src/simplatform/scenarios.py`.
 
 ## Tests
 
 ```bash
-uv run pytest -q      # read-only enforcement, masking, injection screen, grounding validator, bundle loading
+uv run pytest -q      # read-only enforcement, masking, injection screen, grounding, playbooks, alert grouping, loops, time limit
 ```
 
 ## Attribution

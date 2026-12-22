@@ -9,6 +9,7 @@ written inside the world directory.
 from __future__ import annotations
 
 import random
+import zlib
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
@@ -45,7 +46,7 @@ def metric_alert(policy: str, metric: str, resource: str, threshold: float, afte
     def make(w: World) -> dict:
         ts, v = _first_crossing(w, metric, resource, threshold, after, sustain)
         return {
-            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{abs(hash(policy)) % 997:03d}",
+            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{zlib.crc32((policy).encode()) % 997:03d}",
             "source": "Cloud Monitoring",
             "policy": policy,
             "fired_at": iso(ts + timedelta(minutes=1)),
@@ -68,7 +69,7 @@ def task_failure_alert(dag: str, task: str, after: datetime, label: str) -> Call
         r = runs[0]
         ts = parse_ts(r["end"]) + timedelta(minutes=1)
         return {
-            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{abs(hash(dag + task)) % 997:03d}",
+            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{zlib.crc32((dag + task).encode()) % 997:03d}",
             "source": "Cloud Composer (Airflow on_failure_callback)",
             "policy": f"Composer task failure: {dag}.{task}",
             "fired_at": iso(ts),
@@ -89,7 +90,7 @@ def dq_alert(check: str, after: datetime, label: str) -> Callable[[World], dict]
             raise RuntimeError(f"DQ check {check} never failed")
         ts = parse_ts(logs[0]["ts"]) + timedelta(minutes=1)
         return {
-            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{abs(hash(check)) % 997:03d}",
+            "alert_id": f"ALR-{ts.strftime('%m%d%H%M')}-{zlib.crc32((check).encode()) % 997:03d}",
             "source": "Data quality framework (ops.dq_results)",
             "policy": f"DQ gate failed: {check}",
             "fired_at": iso(ts),

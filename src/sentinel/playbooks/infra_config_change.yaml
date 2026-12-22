@@ -1,0 +1,21 @@
+id: infra_config_change
+title: Infrastructure or configuration change
+definition: A change to capacity, scaling, lifecycle, quota, scheduling or another setting caused the failure.
+signals:
+- saturation, queueing or slow jobs with normal input volume
+- resources behave differently after an apply, while code and data are unchanged
+questions:
+- Which setting changed, from what to what, and when was it applied?
+- Does the new value explain the symptom quantitatively?
+- Is demand normal, so that only supply changed?
+checks:
+- list_changes for applies, config pushes and deploys before the onset
+- repo_show on the change for old and new values
+- get_metric for demand and capacity before and after
+- get_topology for the resources that depend on the changed setting
+confirms:
+- the limit now reached equals the new value
+- the metric moves at the time the setting was applied
+rules_out:
+- demand rose while the setting stayed the same
+- the change was merged but not applied before the onset

@@ -33,7 +33,7 @@ crashed, and every job reports success.
   - OpenFX v2 quotes rates as units of currency per 1 USD, which is the inverse of v1 (vendor notice VN-5).
   - The commit only changed the URL and kept the parsing. The code comment still says the API returns
     USD per unit.
-  - So the 00:31Z run on 12-16 wrote inverted rates for rate date 2026-12-15 (INR 0.0118 became 84.39).
+  - So the 00:49Z run on 12-16 wrote inverted rates for rate date 2026-12-15 (INR 0.0118 became 84.39).
   - `revenue_daily` multiplied INR amounts by 84.39 instead of 0.0118.
 * **Red herrings:**
   - Cloud Run job-start latency in asia-south1 overlapped the sync run, but it completed normally.

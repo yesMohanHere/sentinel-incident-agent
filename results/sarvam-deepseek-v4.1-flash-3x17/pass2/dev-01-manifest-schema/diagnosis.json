@@ -1,0 +1,418 @@
+{
+  "incident": {
+    "alert_id": "ALR-12150212-034",
+    "policy": "Composer task failure: partner_manifest_load.load_manifest",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-15T02:12:43Z",
+    "world": "dev-01-manifest-schema",
+    "investigated_at_world_time": "2026-12-15T02:40:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The 02:00Z daily manifest load failed all three retries with a deterministic BigQuery schema/header mismatch, and the 2026-12-15 manifest is still not loaded (raw.customs_manifest stops at 2026-12-14). Nothing self-heals: the producer's new header will keep failing every day until our contract/schema is updated.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "Task partner_manifest_load.load_manifest (try 3/3) failed: 400 Error while reading data"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "raw.customs_manifest | 2026-12-14 | 5133 | 2026-12-14 02:02:57"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Cloud Composer task partner_manifest_load.load_manifest (run scheduled__2026-12-15T02:00:00Z) failed after 3 retries with a BigQuery 400: the CSV header field 'hs_tariff_code' does not match the provided schema field 'hs_code' for raw.customs_manifest.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "Task load_manifest in DAG partner_manifest_load failed (run_id scheduled__2026-12-15T02:00:00Z)."
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12150136-713",
+      "relation": "separate",
+      "reason": "TLS certificate expiry notice for cloudrun/eta-api (20 days to expiry, auto-renewing) fired 36 min earlier; unrelated to the customs manifest schema mismatch and no eta-api change is in the causal chain."
+    }
+  ],
+  "first_affected_component": "gcs/nw-partner-drops",
+  "failure_domain": "schema_contract",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-2 ingestion is broken and the tier-1 mart.fct_shipments is silently missing customs enrichment for 2026-12-15 (0 of 37 rows have hs_code), so tier-1 data is incomplete and the daily SLA is breached; no customer-facing outage or wrong values beyond the missing enrichment, hence SEV2 rather than SEV1.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "- composer/shipment_marts (tier 1, composer_dag)"
+    },
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | 37 | 0"
+    },
+    {
+      "evidence_id": "E15",
+      "quote": "raw.customs_manifest | 2026-12-14 | 5133 | 2026-12-14 02:02:57"
+    }
+  ],
+  "affected_components": [
+    "gcs/nw-partner-drops",
+    "composer/partner_manifest_load",
+    "bq/raw.customs_manifest",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis"
+  ],
+  "impact": "The 2026-12-15 customs manifest (~47 KB, ~740 rows/day typical) is not loaded: raw.customs_manifest still ends at manifest_date 2026-12-14. shipment_marts keeps succeeding hourly, but mart.fct_shipments rows for 2026-12-15 have 0 of 37 populated hs_code values, so the tier-1 shipment mart and delivery KPIs are missing customs enrichment for the new day. If unaddressed, every subsequent daily manifest will fail the same way and the gap will grow.",
+  "impact_citations": [
+    {
+      "evidence_id": "E15",
+      "quote": "raw.customs_manifest | 2026-12-14 | 5133 | 2026-12-14 02:02:57"
+    },
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | 37 | 0"
+    },
+    {
+      "evidence_id": "E8",
+      "quote": "gs://nw-partner-drops/customs/manifest_20261215.csv created=2026-12-15T01:25:17Z size=47672B"
+    }
+  ],
+  "root_cause": {
+    "summary": "The upstream producer GlobalCustoms renamed the manifest column 'hs_code' to 'hs_tariff_code' in the 2026-12-15 daily file (format v2.1, WCO alignment). Our data contract (v2.0) and the fixed BigQuery load schema still expect 'hs_code' with autodetect disabled, so the load fails with a header/schema mismatch. The producer announced the change in MAIL-8812 on 2026-12-08 (7 days' notice vs. our 14-day policy) and the ticket was never actioned.",
+    "component": "gcs/nw-partner-drops",
+    "trigger": "GlobalCustoms manifest file format v2.1 effective 2026-12-15: column 'hs_code' renamed to 'hs_tariff_code' (announced in MAIL-8812, first seen in manifest_20261215.csv)",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E8",
+        "quote": "manifest_date,tracking_id,hs_tariff_code,declared_value_usd,origin_country,dest_country"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E11",
+        "quote": "from 2026-12-15 the column 'hs_code' in daily manifest files will be renamed to 'hs_tariff_code'"
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "- {name: hs_code, type: STRING, required: true, description: \"Harmonized System tariff code\"}"
+      },
+      {
+        "evidence_id": "E20",
+        "quote": "autodetect=False,"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "GlobalCustoms announces manifest format v2.1: 'hs_code' renamed to 'hs_tariff_code' effective 2026-12-15 (ticket left in status 'new').",
+      "at": "2026-12-08T22:20:00Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "[GlobalCustoms] Manifest file format v2.1 - effective 2026-12-15"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "from 2026-12-15 the column 'hs_code' in daily manifest files will be renamed to 'hs_tariff_code'"
+        }
+      ]
+    },
+    {
+      "step": "The 2026-12-15 manifest is dropped with the new header; all earlier files still carry 'hs_code'.",
+      "at": "2026-12-15T01:25:17Z",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "manifest_date,tracking_id,hs_tariff_code,declared_value_usd,origin_country,dest_country"
+        },
+        {
+          "evidence_id": "E8",
+          "quote": "manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-14"
+        }
+      ]
+    },
+    {
+      "step": "The 02:00Z DAG loads the file with autodetect=False against the v2.0 contract schema, which still declares 'hs_code'.",
+      "at": "2026-12-15T02:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E20",
+          "quote": "schema_object=\"contracts/customs_manifest.schema.json\""
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "- {name: hs_code, type: STRING, required: true, description: \"Harmonized System tariff code\"}"
+        }
+      ]
+    },
+    {
+      "step": "BigQuery rejects the load with a 400 header/schema mismatch on all three attempts; the task fails and the alert fires.",
+      "at": "2026-12-15T02:11:43Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "Task partner_manifest_load.load_manifest (try 3/3) failed: 400 Error while reading data"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "Provided Schema does not match Table nw-data-prod:raw.customs_manifest."
+        }
+      ]
+    },
+    {
+      "step": "raw.customs_manifest stays at manifest_date 2026-12-14, so mart.fct_shipments rows for 2026-12-15 have no hs_code enrichment.",
+      "at": "2026-12-15T02:25:33Z",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "raw.customs_manifest | 2026-12-14 | 5133 | 2026-12-14 02:02:57"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-15 | 37 | 0"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-08T22:20:00Z",
+      "event": "GlobalCustoms emails notice MAIL-8812: hs_code renamed to hs_tariff_code from 2026-12-15; ticket remains status 'new'.",
+      "evidence_id": "E11",
+      "quote": "[GlobalCustoms] Manifest file format v2.1 - effective 2026-12-15"
+    },
+    {
+      "at": "2026-12-14T01:33:12Z",
+      "event": "Last manifest with the old 'hs_code' header is dropped.",
+      "evidence_id": "E8",
+      "quote": "gs://nw-partner-drops/customs/manifest_20261214.csv created=2026-12-14T01:33:12Z"
+    },
+    {
+      "at": "2026-12-15T01:25:17Z",
+      "event": "First manifest with the new 'hs_tariff_code' header is dropped.",
+      "evidence_id": "E8",
+      "quote": "gs://nw-partner-drops/customs/manifest_20261215.csv created=2026-12-15T01:25:17Z size=47672B"
+    },
+    {
+      "at": "2026-12-15T02:01:11Z",
+      "event": "First load attempt fails with the header/schema mismatch.",
+      "evidence_id": "E4",
+      "quote": "Task partner_manifest_load.load_manifest (try 1/3) failed: 400 Error while reading data"
+    },
+    {
+      "at": "2026-12-15T02:11:43Z",
+      "event": "Third and final attempt fails; task instance ends in state failed.",
+      "evidence_id": "E5",
+      "quote": "try_number=3 | state=failed | duration_s=17"
+    },
+    {
+      "at": "2026-12-15T02:12:43Z",
+      "event": "Composer on_failure_callback alert ALR-12150212-034 fires.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-15T02:12:43Z\""
+    },
+    {
+      "at": "2026-12-15T02:25:33Z",
+      "event": "shipment_marts run completes successfully but mart.fct_shipments for 2026-12-15 has 0 of 37 rows with hs_code.",
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | 37 | 0"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Upstream producer renamed the CSV header hs_code -> hs_tariff_code (format v2.1), breaking our v2.0 contract and fixed load schema.",
+      "verdict": "supported",
+      "reason": "The 2026-12-15 file is the first with the new header, the producer notice MAIL-8812 announced exactly this rename, our contract still declares hs_code, and all three retries failed with the identical header/schema mismatch.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "manifest_date,tracking_id,hs_tariff_code,declared_value_usd,origin_country,dest_country"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "from 2026-12-15 the column 'hs_code' in daily manifest files will be renamed to 'hs_tariff_code'"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Our own change (DAG, contract or table schema) renamed or retyped the expected column.",
+      "verdict": "refuted",
+      "reason": "No commits to contracts/customs_manifest.yaml in 14 days, no schema change history on raw.customs_manifest, and the recent changes (looker secret rotation, mart dataViewer grant, eta-api deploy) do not touch the manifest load.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "(no commits match)"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "schema change history:\n  (none recorded)"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Transient BigQuery/platform error that would self-heal on retry.",
+      "verdict": "refuted",
+      "reason": "No status-page incidents in the window, and the error is a deterministic 400 header/schema mismatch reproduced identically on all three attempts.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "No status-page incidents overlapping [2026-12-14T02:12:43Z, 2026-12-15T02:40:00Z]"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "Task partner_manifest_load.load_manifest (try 2/3) failed: 400 Error while reading data"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The structural difference is visible in the data (manifest_20261215.csv header), matches the BigQuery error verbatim, the producer notice explains it, and our contract/schema are demonstrably unchanged. The only gap is that the schema object referenced by the DAG (contracts/customs_manifest.schema.json) is not in the repo, so its exact contents were not read; the error message itself confirms it expects hs_code."
+  },
+  "missing_evidence": [
+    "The load schema file contracts/customs_manifest.schema.json referenced by the DAG is not present in the repo (path does not exist in HEAD), so its exact column list could not be inspected; the BigQuery error confirms it expects hs_code.",
+    "No record of anyone triaging MAIL-8812 (ticket still status 'new'), so the internal handling gap is inferred from ticket state only."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "impact: 47"
+    ]
+  },
+  "loops": [],
+  "playbooks_used": [
+    "schema_contract",
+    "application_code_defect",
+    "gcp_service"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797931249.5673218,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The upstream partner changed the CSV header of the customs manifest drop (hs_code -> hs_tariff_code), so the load fails against our declared schema/contract (schema_contract failure).",
+          "status": "open",
+          "failure_domain": "schema_contract",
+          "next_check": "Inspect the newest object in gcs/nw-partner-drops and the contract file contracts/customs_manifest.yaml; check partner notices in tickets."
+        },
+        {
+          "id": "H2",
+          "statement": "Our own change (DAG/contract/schema deploy) renamed or retyped the expected column, so the load no longer matches the file the partner has always sent (application_code_defect / schema_contract on our side).",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "repo_log/repo_show for dags/partner_manifest_load.py and contracts/customs_manifest.yaml in the last 36h; describe_table raw.customs_manifest schema history."
+        },
+        {
+          "id": "H3",
+          "statement": "Transient BigQuery/platform error caused the load failure (gcp_service); the alert is a one-off that would self-heal on retry.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check that all 3 retries failed with the identical deterministic schema error and that no status-page incident exists (already none)."
+        }
+      ]
+    },
+    {
+      "t": 1797931282.3990295,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E8",
+            "E10",
+            "E11",
+            "E14",
+            "E16",
+            "E19",
+            "E20",
+            "E4",
+            "E5"
+          ],
+          "failure_domain": "schema_contract",
+          "id": "H1",
+          "next_check": "None needed: producer notice MAIL-8812 (created 2026-12-08, status 'new', never actioned) announces hs_code -> hs_tariff_code from 2026-12-15; manifest_20261215.csv is the first file with the new header; our contract v2.0, table schema and load schema still expect hs_code; all 3 retries failed with the identical deterministic header-mismatch error.",
+          "statement": "Upstream producer GlobalCustoms renamed the CSV header hs_code -> hs_tariff_code in the 2026-12-15 manifest (format v2.1), breaking our v2.0 contract and the BigQuery load schema; the daily load fails and 2026-12-15 customs data is missing from raw and from the tier-1 mart.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E6",
+            "E9",
+            "E10",
+            "E14"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H2",
+          "next_check": "Refuted: no commits to contracts/customs_manifest.yaml in 14 days, no schema change history on raw.customs_manifest, and no deploy touching the DAG; the only recent changes (looker secret rotation, mart dataViewer IAM grant, eta-api deploy) are unrelated to the manifest load.",
+          "statement": "Our own change (DAG/contract/table schema) renamed or retyped the expected column, so the loader no longer matches the file the partner has always sent.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E4",
+            "E5",
+            "E7"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H3",
+          "next_check": "Refuted: no status-page incidents in the window; the error is a deterministic 400 header/schema mismatch reproduced identically on all 3 attempts, not a transient 5xx.",
+          "statement": "Transient BigQuery/platform error caused the failure and would self-heal on retry.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 39.88,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

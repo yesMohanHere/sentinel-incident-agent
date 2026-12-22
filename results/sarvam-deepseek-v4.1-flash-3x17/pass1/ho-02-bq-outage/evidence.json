@@ -1,0 +1,254 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-15T09:45:00Z\nTelemetry available from 2026-12-12T09:45:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12150939-821\",\n  \"source\": \"Cloud Composer (Airflow on_failure_callback)\",\n  \"policy\": \"Composer task failure: shipment_marts.dq_checks\",\n  \"fired_at\": \"2026-12-15T09:39:18Z\",\n  \"resource\": \"composer/shipment_marts\",\n  \"metric\": \"composer.googleapis.com/workflow/task/run_count{state=failed}\",\n  \"condition\": \"task instance reached state 'failed' after all retries\",\n  \"observed_value\": 1,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Task dq_checks in DAG shipment_marts failed (run_id scheduled__2026-12-15T09:15:00Z).\"\n}",
+    "retrieved_at": 1797931199.5587354,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12150939-821. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12150855-713] 2026-12-15T08:55:18Z cloudrun/eta-api: TLS certificate expiry notice\n    44 min before the triggering alert; downstream of the triggering resource (2 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1797931199.55903,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "composer/shipment_marts",
+      "depth": 3
+    },
+    "content": "composer/shipment_marts\n  type: composer_dag\n  tier: 1\n  owner: data-eng\n  description: Hourly at :15. stg_scans >> fct_shipments >> agg_delivery_kpis >> dq_checks >> publish_kpis\n  code/config: dags/shipment_marts.py, sql/\nUPSTREAM (dependencies):\n- bq/raw.scan_events (tier 1, bigquery_table)\n- bq/raw.orders (tier 1, bigquery_table)\n- bq/raw.customs_manifest (tier 2, bigquery_table)\n- bq-reservation/prod-batch (tier 1, bigquery_reservation)\n- iam/sa-composer (tier 1, service_account)\n  - dataflow/scan-stream (tier 1, dataflow_job)\n  - datastream/orders-cdc (tier 1, datastream)\n  - composer/partner_manifest_load (tier 2, composer_dag)\n    - pubsub/scan-events (tier 1, pubsub_topic)\n    - cloudsql/orders-db (tier 1, cloud_sql)\n    - gcs/nw-partner-drops (tier 2, gcs_bucket)\nDOWNSTREAM (dependents / blast radius):\n- bq/mart.fct_shipments (tier 1, bigquery_table)\n- bq/mart.delivery_kpis (tier 1, bigquery_table)\n- bq/ops.dq_results (tier 2, bigquery_table)\n  - cloudrun/eta-api (tier 1, cloud_run_service)\n  - looker/ontime-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1797931199.5595086,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-15T05:39:18Z",
+      "limit": 25
+    },
+    "content": "8 log entries in [2026-12-15T05:39:18Z, 2026-12-15T09:45:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts ERROR: Task shipment_marts.dq_checks (try <n>/<n>) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  (first 2026-12-15T09:32:27Z, last 2026-12-15T09:35:05Z)\n  x1    cloudrun/scan-ingestor WARNING: Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)  (first 2026-12-15T07:48:41Z, last 2026-12-15T07:48:41Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.stg_scans (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T08:17:02Z, last 2026-12-15T08:17:02Z)\n  x1    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-15T09:15:00Z, last 2026-12-15T09:15:00Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.agg_delivery_kpis (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T09:24:25Z, last 2026-12-15T09:24:25Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.agg_delivery_kpis (try <n>/<n>) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  (first 2026-12-15T09:27:23Z, last 2026-12-15T09:27:23Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.dq_checks (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T09:38:18Z, last 2026-12-15T09:38:18Z)\nENTRIES (newest 8):\n2026-12-15T07:48:41Z WARNING cloudrun/scan-ingestor: Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)\n2026-12-15T08:17:02Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T08:15:00Z\", \"task_id\": \"stg_scans\"}\n2026-12-15T09:15:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-15T09:24:25Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-15T09:27:23Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 2/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-15T09:32:27Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 1/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-15T09:35:05Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 2/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-15T09:38:18Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1797931199.57036,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T21:39:18Z",
+      "limit": 12
+    },
+    "content": "1 task instances in [2026-12-14T21:39:18Z, 2026-12-15T09:45:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.dq_checks failed: 1\nLATEST 1:\nstart=2026-12-15T09:37:11Z | end=2026-12-15T09:38:18Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T09:15:00Z | try_number=3 | state=failed | duration_s=67 | bq_job_id=bqjob_202612150937_00367 | error=google.api_core.exceptions: Error 503: The service is currently unavailable. reason: backendError, location: us-central1",
+    "retrieved_at": 1797931199.5773988,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T21:39:18Z"
+    },
+    "content": "4 change/audit events in [2026-12-13T21:39:18Z, 2026-12-15T09:45:00Z]:\n2026-12-14T11:57:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T22:45:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-15T05:11:19Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-15T07:10:00Z [composer_dags_sync] composer/shipment_marts by cloudbuild@nw-data-prod: Synced dags/ and sql/ to Composer environment bucket (build 4480)",
+    "retrieved_at": 1797931199.5779657,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-14T09:39:18Z"
+    },
+    "content": "[ONGOING] Google Cloud / BigQuery (us-central1) 2026-12-15T07:51:00Z -> ongoing: Elevated error rates for BigQuery jobs in us-central1\n    updates: We are investigating elevated backendError and internalError rates for query jobs in us-central1. | Mitigation in progress; customers may retry failed jobs.",
+    "retrieved_at": 1797931199.5793545,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_metric",
+    "args": {
+      "metric": "composer.googleapis.com/workflow/task/run_count",
+      "resource": "composer/shipment_marts",
+      "start": "2026-12-15T00:00:00Z",
+      "end": "2026-12-15T09:45:00Z"
+    },
+    "content": "No series for metric='composer.googleapis.com/workflow/task/run_count' resource='composer/shipment_marts'. Candidates:\ncomposer.googleapis.com/workflow/run_duration | composer/shipment_marts",
+    "retrieved_at": 1797931203.1096473,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "only_errors": true,
+      "start": "2026-12-15T06:00:00Z",
+      "limit": 25
+    },
+    "content": "6 BigQuery jobs in [2026-12-15T06:00:00Z, 2026-12-15T09:45:00Z]; durations: n/a\nERROR PATTERNS:\n  x3 Error 503: The service is currently unavailable. reason: backendError, location: us-central1\n  x3 Error 500: An internal error occurred and the request could not be completed. reason: internalError\nLATEST 6:\ncreated=2026-12-15T08:15:33Z | job_id=bqjob_202612150815_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T09:23:51Z | job_id=bqjob_202612150923_00362 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T09:26:28Z | job_id=bqjob_202612150926_00363 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:31:36Z | job_id=bqjob_202612150931_00365 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:34:47Z | job_id=bqjob_202612150934_00366 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:37:11Z | job_id=bqjob_202612150937_00367 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1",
+    "retrieved_at": 1797931203.1191723,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "start": "2026-12-15T06:00:00Z",
+      "limit": 30
+    },
+    "content": "25 BigQuery jobs in [2026-12-15T06:00:00Z, 2026-12-15T09:45:00Z]; durations: median=126s max=334s\nERROR PATTERNS:\n  x3 Error 503: The service is currently unavailable. reason: backendError, location: us-central1\n  x3 Error 500: An internal error occurred and the request could not be completed. reason: internalError\nLATEST 25:\ncreated=2026-12-15T06:15:24Z | job_id=bqjob_202612150615_00344 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=258 | total_slot_ms=45888031\ncreated=2026-12-15T06:19:55Z | job_id=bqjob_202612150619_00345 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=275 | total_slot_ms=50396348\ncreated=2026-12-15T06:24:44Z | job_id=bqjob_202612150624_00346 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=145 | total_slot_ms=24438710\ncreated=2026-12-15T06:27:26Z | job_id=bqjob_202612150627_00347 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=99 | total_slot_ms=9430793\ncreated=2026-12-15T06:29:21Z | job_id=bqjob_202612150629_00348 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=40 | total_slot_ms=4982766\ncreated=2026-12-15T07:15:30Z | job_id=bqjob_202612150715_00349 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=257 | total_slot_ms=40020194\ncreated=2026-12-15T07:19:55Z | job_id=bqjob_202612150719_00350 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=316 | total_slot_ms=40692927\ncreated=2026-12-15T07:25:30Z | job_id=bqjob_202612150725_00351 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=113 | total_slot_ms=17789824\ncreated=2026-12-15T07:27:31Z | job_id=bqjob_202612150727_00352 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=76 | total_slot_ms=13921335\ncreated=2026-12-15T07:29:06Z | job_id=bqjob_202612150729_00353 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=40 | total_slot_ms=4542311\ncreated=2026-12-15T08:15:33Z | job_id=bqjob_202612150815_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T08:19:19Z | job_id=bqjob_202612150819_00355 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=209 | total_slot_ms=16999906\ncreated=2026-12-15T08:22:57Z | job_id=bqjob_202612150822_00356 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=334 | total_slot_ms=50619493\ncreated=2026-12-15T08:28:42Z | job_id=bqjob_202612150828_00357 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=126 | total_slot_ms=12233135\ncreated=2026-12-15T08:31:08Z | job_id=bqjob_202612150831_00358 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=90 | total_slot_ms=8435166\ncreated=2026-12-15T08:32:45Z | job_id=bqjob_202612150832_00359 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=38 | total_slot_ms=4613936\ncreated=2026-12-15T08:45:00Z | job_id=bqjob_202612150845_00386 | job_type=QUERY | principal=bi-looker@nw-data-prod.iam.gserviceaccount.com | label=adhoc | reservation=prod-batch | duration_s=24 | total_slot_ms=2131921\ncreated=2026-12-15T09:15:27Z | job_id=bqjob_202612150915_00360 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=191 | total_slot_ms=37227432\ncreated=2026-12-15T09:18:48Z | job_id=bqjob_202612150918_00361 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=284 | total_slot_ms=31156100\ncreated=2026-12-15T09:23:51Z | job_id=bqjob_202612150923_00362 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T09:26:28Z | job_id=bqjob_202612150926_00363 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:29:41Z | job_id=bqjob_202612150929_00364 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=101 | total_slot_ms=9713286\ncreated=2026-12-15T09:31:36Z | job_id=bqjob_202612150931_00365 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:34:47Z | job_id=bqjob_202612150934_00366 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:37:11Z | job_id=bqjob_202612150937_00367 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1",
+    "retrieved_at": 1797931205.170704,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "repo_log",
+    "args": {
+      "path": "dags/shipment_marts.py",
+      "since": "2026-12-10T00:00:00Z"
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1797931205.216811,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'delivery_kpis' AS t, MAX(kpi_hour) AS latest FROM mart.delivery_kpis UNION ALL SELECT 'dq_results', MAX(checked_at)::VARCHAR FROM ops.dq_results"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"checked_at\" not found in FROM clause!\nCandidate bindings: \"check_name\", \"observed\", \"threshold\", \"table_name\"\n\nLINE 1: ... FROM mart.delivery_kpis UNION ALL SELECT 'dq_results', MAX(checked_at)::VARCHAR FROM ops.dq_results\n                                                                       ^^^^^^^^^^",
+    "retrieved_at": 1797931205.2177472,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "start": "2026-12-15T08:00:00Z",
+      "limit": 20
+    },
+    "content": "15 BigQuery jobs in [2026-12-15T08:00:00Z, 2026-12-15T09:45:00Z]; durations: median=126s max=334s\nERROR PATTERNS:\n  x3 Error 503: The service is currently unavailable. reason: backendError, location: us-central1\n  x3 Error 500: An internal error occurred and the request could not be completed. reason: internalError\nLATEST 15:\ncreated=2026-12-15T08:15:33Z | job_id=bqjob_202612150815_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T08:19:19Z | job_id=bqjob_202612150819_00355 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=209 | total_slot_ms=16999906\ncreated=2026-12-15T08:22:57Z | job_id=bqjob_202612150822_00356 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=334 | total_slot_ms=50619493\ncreated=2026-12-15T08:28:42Z | job_id=bqjob_202612150828_00357 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=126 | total_slot_ms=12233135\ncreated=2026-12-15T08:31:08Z | job_id=bqjob_202612150831_00358 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=90 | total_slot_ms=8435166\ncreated=2026-12-15T08:32:45Z | job_id=bqjob_202612150832_00359 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=38 | total_slot_ms=4613936\ncreated=2026-12-15T08:45:00Z | job_id=bqjob_202612150845_00386 | job_type=QUERY | principal=bi-looker@nw-data-prod.iam.gserviceaccount.com | label=adhoc | reservation=prod-batch | duration_s=24 | total_slot_ms=2131921\ncreated=2026-12-15T09:15:27Z | job_id=bqjob_202612150915_00360 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=191 | total_slot_ms=37227432\ncreated=2026-12-15T09:18:48Z | job_id=bqjob_202612150918_00361 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=284 | total_slot_ms=31156100\ncreated=2026-12-15T09:23:51Z | job_id=bqjob_202612150923_00362 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1\ncreated=2026-12-15T09:26:28Z | job_id=bqjob_202612150926_00363 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:29:41Z | job_id=bqjob_202612150929_00364 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=101 | total_slot_ms=9713286\ncreated=2026-12-15T09:31:36Z | job_id=bqjob_202612150931_00365 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:34:47Z | job_id=bqjob_202612150934_00366 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 500: An internal error occurred and the request could not be completed. reason: internalError\ncreated=2026-12-15T09:37:11Z | job_id=bqjob_202612150937_00367 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1",
+    "retrieved_at": 1797931206.5907218,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "search_logs",
+    "args": {
+      "contains": "backendError|internalError|unavailable",
+      "start": "2026-12-15T06:00:00Z",
+      "limit": 20
+    },
+    "content": "6 log entries in [2026-12-15T06:00:00Z, 2026-12-15T09:45:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts ERROR: Task shipment_marts.dq_checks (try <n>/<n>) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  (first 2026-12-15T09:32:27Z, last 2026-12-15T09:35:05Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.stg_scans (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T08:17:02Z, last 2026-12-15T08:17:02Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.agg_delivery_kpis (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T09:24:25Z, last 2026-12-15T09:24:25Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.agg_delivery_kpis (try <n>/<n>) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  (first 2026-12-15T09:27:23Z, last 2026-12-15T09:27:23Z)\n  x1    composer/shipment_marts ERROR: Task shipment_marts.dq_checks (try <n>/<n>) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  (first 2026-12-15T09:38:18Z, last 2026-12-15T09:38:18Z)\nENTRIES (newest 6):\n2026-12-15T08:17:02Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T08:15:00Z\", \"task_id\": \"stg_scans\"}\n2026-12-15T09:24:25Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-15T09:27:23Z ERROR   composer/shipment_marts: Task shipment_marts.agg_delivery_kpis (try 2/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"agg_delivery_kpis\"}\n2026-12-15T09:32:27Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 1/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-15T09:35:05Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 2/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-15T09:38:18Z ERROR   composer/shipment_marts: Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1  {\"run_id\": \"scheduled__2026-12-15T09:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1797931206.5941973,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "describe_table",
+    "args": {
+      "table": "ops.dq_results"
+    },
+    "content": "ops.dq_results: 355 rows\ncolumns:\n  run_ts TIMESTAMP\n  check_name VARCHAR\n  table_name VARCHAR\n  status VARCHAR\n  observed DOUBLE\n  threshold DOUBLE\n  dag_run_id VARCHAR\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1797931206.5991538,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT dag_run_id, COUNT(*) AS checks, MIN(run_ts) AS first_ts, MAX(run_ts) AS last_ts, SUM(CASE WHEN status <> 'PASS' THEN 1 ELSE 0 END) AS non_pass FROM ops.dq_results GROUP BY dag_run_id ORDER BY last_ts DESC LIMIT 8"
+    },
+    "content": "8 row(s)\ndag_run_id | checks | first_ts | last_ts | non_pass\nscheduled__2026-12-15T08:15:00Z | 5 | 2026-12-15 08:32:38 | 2026-12-15 08:32:38 | 0\nscheduled__2026-12-15T07:15:00Z | 5 | 2026-12-15 07:28:47 | 2026-12-15 07:28:47 | 0\nscheduled__2026-12-15T06:15:00Z | 5 | 2026-12-15 06:29:05 | 2026-12-15 06:29:05 | 0\nscheduled__2026-12-15T05:15:00Z | 5 | 2026-12-15 05:29:05 | 2026-12-15 05:29:05 | 0\nscheduled__2026-12-15T04:15:00Z | 5 | 2026-12-15 04:28:21 | 2026-12-15 04:28:21 | 0\nscheduled__2026-12-15T03:15:00Z | 5 | 2026-12-15 03:26:20 | 2026-12-15 03:26:20 | 0\nscheduled__2026-12-15T02:15:00Z | 5 | 2026-12-15 02:27:46 | 2026-12-15 02:27:46 | 0\nscheduled__2026-12-15T01:15:00Z | 5 | 2026-12-15 01:29:13 | 2026-12-15 01:29:13 | 0",
+    "retrieved_at": 1797931210.281209,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "describe_table",
+    "args": {
+      "table": "mart.delivery_kpis_latest"
+    },
+    "content": "Table mart.delivery_kpis_latest not found. Tables: ['mart.delivery_kpis', 'mart.fct_shipments', 'ops.dq_results', 'raw.customs_manifest', 'raw.orders', 'raw.scan_events', 'raw.scan_events_dlq']",
+    "retrieved_at": 1797931210.2859404,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "repo_log",
+    "args": {
+      "since": "2026-12-13T00:00:00Z",
+      "limit": 15
+    },
+    "content": "commit 918d58f203ace58607afc4977940ab3b4b3c32e3\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-12-15T07:05:00+00:00\n\n    style(sql): format agg_delivery_kpis\n\n\n sql/agg_delivery_kpis.sql | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\ncommit 0726ddecc8864f77ffbbd5a7f2c98e0163ff025a\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-13T16:21:00+00:00\n\n    terraform: extend logs archive retention to 400d\n\n\n terraform/storage.tf | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "retrieved_at": 1797931210.3464682,
+    "masked": {
+      "email": 2
+    },
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "search_tickets",
+    "args": {
+      "query": "BigQuery us-central1 backendError elevated error rates",
+      "limit": 8
+    },
+    "content": "2 ticket(s) matched:\n[RB-101] (runbook, active, created 2026-10-13T09:45:00Z) Runbook: shipment_marts DAG failures\n    components: ['composer/shipment_marts']\n    1) Check task logs in Composer. 2) Check BigQuery job error_result. 3) Check recent merges to sql/ and terraform/iam.tf. 4) Check reservation prod-batch utilisation. Escalation: #data-oncall.\n[INC-2317] (incident, closed, created 2026-11-30T09:45:00Z) BigQuery 'quotaExceeded' on analyst ad-hoc queries\n    components: ['bq-reservation/prod-batch']\n    Analyst ran unbounded cross join. Mitigated by per-user custom quota. Not related to batch reservation.",
+    "retrieved_at": 1797931210.3486695,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "repo_show",
+    "args": {
+      "commit": "918d58f203ace58607afc4977940ab3b4b3c32e3"
+    },
+    "content": "commit 918d58f203ace58607afc4977940ab3b4b3c32e3\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-12-15T07:05:00+00:00\n\n    style(sql): format agg_delivery_kpis\n\n\ndiff --git a/sql/agg_delivery_kpis.sql b/sql/agg_delivery_kpis.sql\nindex 637c684..8d4c87b 100644\n--- a/sql/agg_delivery_kpis.sql\n+++ b/sql/agg_delivery_kpis.sql\n@@ -1,4 +1,4 @@\n--- Hourly delivery KPIs consumed by the On-Time Delivery dashboard\n+--  Hourly delivery KPIs consumed by the On-Time Delivery dashboard\n INSERT INTO mart.delivery_kpis\n SELECT\n   TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR) AS kpi_hour,\n",
+    "retrieved_at": 1797931214.096619,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "upstream_failed",
+      "start": "2026-12-15T09:00:00Z",
+      "limit": 10
+    },
+    "content": "1 task instances in [2026-12-15T09:00:00Z, 2026-12-15T09:45:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.publish_kpis upstream_failed: 1\nLATEST 1:\nstart=2026-12-15T09:38:36Z | end=2026-12-15T09:38:36Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0",
+    "retrieved_at": 1797931214.0981948,
+    "masked": {},
+    "flags": []
+  }
+]

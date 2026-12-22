@@ -1,0 +1,22 @@
+id: api_dependency
+title: External API failure, rate limit or dependency issue
+definition: An external API or service we depend on failed, slowed down, changed behaviour or limited us.
+signals:
+- 429, 5xx or timeouts from a vendor
+- retries and growing backlog at the ingestion edge
+questions:
+- Is the vendor failing for everyone, or limiting only us?
+- Did our call rate, version or endpoint change?
+- What do the contract, quota or vendor notices say?
+checks:
+- search_logs for upstream response codes and the first failure
+- get_metric for request rate and responses by code
+- get_service_health for the vendor
+- search_tickets for vendor notices, limits and maintenance windows
+- list_changes on the calling component
+confirms:
+- the vendor error or limit matches the onset
+- the same call succeeded before the onset and nothing on our side explains the change
+rules_out:
+- the vendor answers normally and our side fails afterwards
+- the refusal is caused by a credential change

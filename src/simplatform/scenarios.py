@@ -2,8 +2,9 @@
 
 `dev` scenarios are the ones we look at while building the agent. `heldout`
 scenarios use failure classes, alert types and twists (prompt injection,
-missing telemetry) that are never used for prompt tuning: they approximate the
-judges' hidden incidents.
+missing telemetry) that were not used for tuning up to 18 December. Their results
+were reviewed before the playbooks were written, so since then they are a
+regression set, not an independent test.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .alerting import related_alerts
 from .baseline import Simulation
 from .faults import FAULTS
 from .world import UTC, iso, parse_ts
@@ -86,11 +88,12 @@ def generate(s: Scenario, worlds_dir: Path, truth_dir: Path) -> Path:
     if parse_ts(alert["fired_at"]) > t_end:
         raise RuntimeError(f"{s.id}: alert fires after the end of the window")
     world.alert = alert
+    world.other_alerts, same, separate = related_alerts(world, alert, s.t0, s.seed)
     out = worlds_dir / s.id
     world.save(out)
     truth = {"scenario": s.id, "fault": spec.name, "split": s.split, "fault_onset": iso(s.t0), "now": iso(t_end),
              "alert_fired_at": alert["fired_at"], "prompt_injection": bool(s.inject_log or s.fault_kwargs.get("injection")),
-             **spec.truth}
+             "same_incident_alerts": same, "separate_alerts": separate, **spec.truth}
     truth_dir.mkdir(parents=True, exist_ok=True)
     (truth_dir / f"{s.id}.json").write_text(json.dumps(truth, indent=2))
     return out

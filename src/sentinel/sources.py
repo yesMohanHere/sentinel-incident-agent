@@ -76,6 +76,7 @@ REQ = object()  # marker: field is required
 # Fields every record of a source must have (missing optional fields are filled with these defaults).
 # Keys marked REQ are required for a record to be usable; see docs/incident_format.md.
 RECORD_FIELDS: dict[str, dict[str, Any]] = {
+    "alerts.jsonl": {"alert_id": REQ, "fired_at": REQ, "resource": "unknown", "policy": "", "description": "", "source": ""},
     "logs.jsonl": {"ts": REQ, "severity": "INFO", "component": "unknown", "message": REQ, "labels": {}},
     "runs.jsonl": {"dag_id": REQ, "task_id": "", "run_id": "", "state": REQ, "start": REQ, "end": None, "try_number": 1},
     "jobs.jsonl": {"job_id": REQ, "created": REQ, "job_type": "QUERY", "principal": "", "state": "DONE", "destination": None},
@@ -86,7 +87,7 @@ RECORD_FIELDS: dict[str, dict[str, Any]] = {
     "storage.jsonl": {"bucket": REQ, "name": REQ, "created": "", "size_bytes": 0, "preview_first_lines": []},
     "schema_history.jsonl": {"ts": REQ, "table": REQ, "change": REQ, "column": "", "actor": "unknown"},
 }
-TIME_FIELDS = {"logs.jsonl": "ts", "runs.jsonl": "start", "jobs.jsonl": "created", "changes.jsonl": "ts",
+TIME_FIELDS = {"alerts.jsonl": "fired_at", "logs.jsonl": "ts", "runs.jsonl": "start", "jobs.jsonl": "created", "changes.jsonl": "ts",
                "service_health.jsonl": "start", "schema_history.jsonl": "ts"}
 
 
@@ -191,8 +192,38 @@ class WorldDirSource:
         return {}
 
     @cached_property
+    def _alert_file(self) -> list[dict]:
+        """alert.json holds one alert, or a list of them (optionally under "alerts") when several fired."""
+        raw = self._json("alert.json")
+        if isinstance(raw, dict) and isinstance(raw.get("alerts"), list):
+            raw = raw["alerts"]
+        if isinstance(raw, dict):
+            return [raw]
+        return [a for a in raw if isinstance(a, dict)] if isinstance(raw, list) else []
+
+    @cached_property
     def alert(self) -> dict:
-        return self._json("alert.json")
+        """The signal that starts the investigation: the only alert in alert.json, or the earliest."""
+        def fired(a: dict) -> datetime:
+            try:
+                return ts(a["fired_at"])
+            except (KeyError, TypeError, ValueError):
+                return datetime.max.replace(tzinfo=UTC)
+        return min(self._alert_file, key=fired, default={})
+
+    @cached_property
+    def other_alerts(self) -> list[dict]:
+        """Alerts besides the primary one, from alerts.jsonl and alert.json, oldest first."""
+        out: dict[str, dict] = {}
+        for a in [*self._alert_file, *self._records("alerts.jsonl")]:
+            aid = str(a.get("alert_id") or "")
+            if a is self.alert or not aid or aid == str(self.alert.get("alert_id")):
+                continue
+            try:
+                out.setdefault(aid, {**a, "fired_at": _iso(ts(a["fired_at"]))})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return sorted(out.values(), key=lambda a: a["fired_at"])
 
     @cached_property
     def catalog(self) -> dict:
@@ -302,6 +333,11 @@ class WorldDirSource:
         finally:
             cur.close()
         return cols, rows[:max_rows], len(rows) > max_rows
+
+    def warehouse_columns(self) -> set[str]:
+        """Lower-case names of every column in the warehouse."""
+        _, rows, _ = self.sql("SELECT DISTINCT lower(column_name) FROM information_schema.columns", max_rows=5000)
+        return {r[0] for r in rows}
 
     # ------------------------------------------------------------------- git
     @cached_property

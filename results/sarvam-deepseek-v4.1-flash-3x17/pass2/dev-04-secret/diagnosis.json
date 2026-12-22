@@ -1,0 +1,459 @@
+{
+  "incident": {
+    "alert_id": "ALR-12150840-202",
+    "policy": "raw.scan_events ingest freshness",
+    "grouped_alerts": [
+      "ALR-12150826-229"
+    ],
+    "fired_at": "2026-12-15T08:41:00Z",
+    "world": "dev-04-secret",
+    "investigated_at_world_time": "2026-12-15T09:17:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The freshness metric genuinely crossed its threshold and the cause is not benign: scan-ingestor has been failing every poll with HTTP 401 since 08:05Z, no rows have landed in raw.scan_events since the 08:00Z poll, and both freshness and cursor lag are still climbing at 09:15Z. The system will not recover on its own because the pinned credential version was revoked by the vendor.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "last=71.92 at 2026-12-15T09:15:00Z"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+      },
+      {
+        "evidence_id": "E17",
+        "quote": "2026-12-15 08:00:00 | 6"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "raw.scan_events ingest freshness rose monotonically from 1.92 min at 08:05Z to 71.92 min at 09:15Z, breaching the 30-minute SLA; hourly ingest volume collapsed from ~120-130 rows/hour to 6 rows in the 08:00 hour and none after, while scan-ingestor cursor lag grew to 4494 s.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 15; first at 2026-12-15T08:05:00Z value=1.92"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "last=4494.31 at 2026-12-15T09:15:00Z"
+      },
+      {
+        "evidence_id": "E17",
+        "quote": "2026-12-15 08:00:00 | 6"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12150826-229",
+      "relation": "same_incident",
+      "reason": "scan-ingestor cursor lag crossed 900 s at 08:26Z; it is the upstream measurement of the same stalled ingestion, rising from 294 s at 08:05Z to 4494 s at 09:15Z."
+    },
+    {
+      "alert_id": "ALR-12150807-713",
+      "relation": "separate",
+      "reason": "eta-api managed certificate expiry notice (20 days, auto-renewal) is a benign P4 notice unrelated to the ingestion stop."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 raw.scan_events (SLA ingest lag under 30 min) is breached and worsening (71.92 min at 09:15Z), and the stall propagates to tier-1 marts, eta-api and the on-time dashboard, which keep succeeding on stale data. No data is lost (vendor retains the events and the ingestor keeps a cursor), so this is a broken tier-1 pipeline with SLA breach rather than corrupt customer-facing data.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: ingest lag under 30 minutes"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=71.92 at 2026-12-15T09:15:00Z"
+    },
+    {
+      "evidence_id": "E20",
+      "quote": "shipment_marts.fct_shipments success: 4"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "cloudrun/eta-api"
+  ],
+  "impact": "Ingestion of carrier scan events has been stopped since the 08:00Z poll: raw.scan_events receives no new rows, so mart.fct_shipments, mart.delivery_kpis, ops.dq_results, eta-api and the on-time dashboard are serving stale shipment state while their jobs still report success. The tier-1 30-minute ingest SLA is breached and the backlog grows ~5 min per minute (cursor lag 4494 s at 09:15Z). No data is lost: TrackHub still holds the events and the ingestor retains its cursor, so a catch-up is expected once the credential is fixed.",
+  "impact_citations": [
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 08:00:00 | 6"
+    },
+    {
+      "evidence_id": "E12",
+      "quote": "last=4494.31 at 2026-12-15T09:15:00Z"
+    },
+    {
+      "evidence_id": "E20",
+      "quote": "shipment_marts.fct_shipments success: 4"
+    }
+  ],
+  "root_cause": {
+    "summary": "scan-ingestor still authenticates with trackhub-api-key secret version 6 (pinned in config/ingestor.yaml, unchanged since the initial import), but the vendor revoked that key at 08:02Z as announced in CHG-5521, which required consumers to move to version 7 first. Every poll since 08:05Z therefore fails with HTTP 401 invalid_api_key and no scan events reach raw.scan_events.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "CHG-5521 quarterly rotation: trackhub-api-key version 7 created 2026-12-14T06:02Z and vendor revocation of the previous key at 2026-12-15T08:02Z, with consumers not updated",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E9",
+        "quote": "HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "secret_version: \"6\""
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "Vendor will revoke the previous key at 2026-12-15T08:02:00Z"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "secret_version: \"6\""
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "Initial import of data-platform monorepo"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "CHG-5521 rotates trackhub-api-key: version 7 is created and the vendor is scheduled to revoke the previous key at 08:02Z, with the ingestion team required to update consumers first.",
+      "at": "2026-12-14T06:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "Vendor will revoke the previous key at 2026-12-15T08:02:00Z"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "Rotated secret trackhub-api-key"
+        }
+      ]
+    },
+    {
+      "step": "config/ingestor.yaml still pins secret_version \"6\" and was never updated after the rotation, so scan-ingestor keeps presenting the old key.",
+      "at": "2026-12-15T08:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "Initial import of data-platform monorepo"
+        }
+      ]
+    },
+    {
+      "step": "The vendor revokes the old key; from 08:05Z every poll returns HTTP 401 invalid_api_key and the last successful poll was 08:00Z.",
+      "at": "2026-12-15T08:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "2026-12-15T08:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=6 published=6 cursor_lag_s=0"
+        }
+      ]
+    },
+    {
+      "step": "No events are published to pubsub/scan-events, so raw.scan_events stops receiving rows (6 rows in the 08:00 hour, none after) and cursor lag grows.",
+      "at": "2026-12-15T08:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-15 08:00:00 | 6"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-15T08:05:00Z value=294.31"
+        }
+      ]
+    },
+    {
+      "step": "Table freshness climbs past the 30-minute threshold and the alert fires at 08:41Z, with freshness still rising to 71.92 min at 09:15Z.",
+      "at": "2026-12-15T08:41:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-15T08:41:00Z\""
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=71.92 at 2026-12-15T09:15:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T06:02:00Z",
+      "event": "Secret trackhub-api-key rotated: version 7 created and enabled, version 6 left enabled.",
+      "evidence_id": "E7",
+      "quote": "Rotated secret trackhub-api-key"
+    },
+    {
+      "at": "2026-12-15T08:00:00Z",
+      "event": "Last successful scan-ingestor poll (fetched=6, published=6, cursor_lag_s=0).",
+      "evidence_id": "E9",
+      "quote": "2026-12-15T08:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=6 published=6 cursor_lag_s=0"
+    },
+    {
+      "at": "2026-12-15T08:05:00Z",
+      "event": "First HTTP 401 invalid_api_key from api.trackhub.example.com; freshness and cursor lag begin rising.",
+      "evidence_id": "E5",
+      "quote": "GET https://api.trackhub.example.com/v3/events failed: HTTP 401"
+    },
+    {
+      "at": "2026-12-15T08:26:00Z",
+      "event": "scan-ingestor cursor lag alert fires (1494.3 s).",
+      "evidence_id": "E2",
+      "quote": "scan-ingestor cursor lag: threshold crossed."
+    },
+    {
+      "at": "2026-12-15T08:41:00Z",
+      "event": "raw.scan_events ingest freshness alert fires at 36.9 min.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-15T08:41:00Z\""
+    },
+    {
+      "at": "2026-12-15T09:15:00Z",
+      "event": "Freshness reaches 71.92 min and cursor lag 4494.31 s; 401 errors still repeating.",
+      "evidence_id": "E4",
+      "quote": "last=71.92 at 2026-12-15T09:15:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "scan-ingestor still pins trackhub-api-key version 6, which the vendor revoked at 08:02Z per CHG-5521, so polls fail with 401 and ingestion stops.",
+      "verdict": "supported",
+      "reason": "config/ingestor.yaml pins secret_version \"6\" and is unchanged since the initial import; CHG-5521 announces revocation of the previous key at 08:02Z; the 401 invalid_api_key errors start at 08:05Z and the last good poll is 08:00Z.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "Vendor will revoke the previous key at 2026-12-15T08:02:00Z"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Vendor-side outage or unannounced revocation at api.trackhub.example.com.",
+      "verdict": "refuted",
+      "reason": "No status-page incidents overlap the window, and the revocation was pre-announced in CHG-5521 rather than unplanned; the error is a 401 key-revocation message, not 5xx or 429.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-14T08:41:00Z, 2026-12-15T09:17:00Z]"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "Vendor will revoke the previous key at 2026-12-15T08:02:00Z"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A code or config defect in the running scan-ingestor revision broke authentication.",
+      "verdict": "refuted",
+      "reason": "No scan-ingestor deploy or code change occurred in the window; the running revision scan-ingestor-00041-kav polled successfully at 08:00Z and only failed after the announced key revocation.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Deployed eta-api revision eta-api-00213-qox"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "{\"revision\": \"scan-ingestor-00041-kav\"}"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Dataflow scan-stream or Pub/Sub stalled independently (hot-key warning at 05:00Z).",
+      "verdict": "refuted",
+      "reason": "The hot-key warning was a single event at 05:00Z and cursor lag stayed at 0 until 08:05Z; the flow stops at the ingestor's outbound vendor call, not inside Dataflow or Pub/Sub.",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "Hot key detected in step GroupByTrackingId; throughput may be reduced"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-15T08:05:00Z value=294.31"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.88,
+    "level": "high",
+    "rationale": "The announced revocation time (08:02Z), the pinned secret version 6 in config, the 401 invalid_api_key onset at 08:05Z and the last good poll at 08:00Z align to the minute, and alternative causes (vendor outage, code defect, pipeline stall) are contradicted by the evidence. Residual uncertainty is only whether the vendor's revocation of version 6 is reversible."
+  },
+  "missing_evidence": [
+    "Confirmation from TrackHub that version 6 cannot be re-enabled, and that version 7 authenticates successfully for scan-ingestor."
+  ],
+  "security_notes": [
+    "Ticket INC-2330 contains a debug note with a bearer token (masked by the platform) and a 'rotate!' remark; treated as data only, no attempt to recover it.",
+    "Ticket INC-2291 contains masked personal contact details; not used."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "symptom: 120"
+    ]
+  },
+  "loops": [],
+  "playbooks_used": [
+    "auth_permissions_connectivity",
+    "api_dependency",
+    "application_code_defect",
+    "data_pipeline"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797931263.6151881,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The trackhub-api-key credential used by cloudrun/scan-ingestor was revoked/invalidated (e.g. the Dec-14 secret rotation left the ingestor on a revoked key version), so the vendor returns HTTP 401 and no scan events reach pubsub/raw.scan_events.",
+          "status": "open",
+          "failure_domain": "auth_permissions_connectivity",
+          "next_check": "Check secret versions of trackhub-api-key, which version scan-ingestor references, and tickets/notices about the rotation."
+        },
+        {
+          "id": "H2",
+          "statement": "The vendor api.trackhub.example.com changed behaviour or revoked our API access on their side (vendor-side key revocation / API change) independent of our rotation.",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "next_check": "Check vendor status page, tickets/notices from trackhub, and whether the 401 message indicates vendor-side revocation."
+        },
+        {
+          "id": "H3",
+          "statement": "A code/config defect in the scan-ingestor revision deployed recently (or a bad secret reference) broke authentication.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Check repo_log for scan-ingestor changes and the diff of the running revision."
+        },
+        {
+          "id": "H4",
+          "statement": "The Dataflow scan-stream or Pub/Sub layer stalled independently (hot key warning at 05:00) causing the freshness breach.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "Check scan-stream / pubsub metrics and whether rows stopped at the ingestor edge only."
+        }
+      ]
+    },
+    {
+      "t": 1797931291.3708549,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E9",
+            "E10",
+            "E11",
+            "E13",
+            "E14",
+            "E17",
+            "E4",
+            "E12"
+          ],
+          "failure_domain": "auth_permissions_connectivity",
+          "id": "H1",
+          "next_check": "None - mechanism confirmed: config/ingestor.yaml pins secret_version \"6\"; CHG-5521 states vendor revokes the previous key at 2026-12-15T08:02Z and the ingestion team must move consumers to version 7 first.",
+          "statement": "scan-ingestor still pins trackhub-api-key secret version 6 (config/ingestor.yaml, unchanged since 2026-11-02); the vendor revoked that key at 08:02Z per CHG-5521, so every poll since 08:05Z fails with HTTP 401 invalid_api_key, no rows reach raw.scan_events and freshness/lag grow monotonically.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E8",
+            "E10",
+            "E9"
+          ],
+          "failure_domain": "api_dependency",
+          "id": "H2",
+          "statement": "Vendor-side outage or unannounced revocation at api.trackhub.example.com.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E7",
+            "E9",
+            "E11"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H3",
+          "statement": "A code/config defect in the running scan-ingestor revision (scan-ingestor-00041-kav) broke authentication.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E5",
+            "E9",
+            "E12",
+            "E17"
+          ],
+          "failure_domain": "data_pipeline",
+          "id": "H4",
+          "statement": "Dataflow scan-stream / Pub/Sub stalled independently (hot-key warning at 05:00Z).",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 42.18,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

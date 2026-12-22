@@ -1,0 +1,21 @@
+id: sql_transformation
+title: SQL or transformation logic error
+definition: A query or transformation in our own code computes the wrong result or fails.
+signals:
+- wrong counts, ratios or gaps while every job succeeds
+- query errors after a model change
+questions:
+- Is the input to the transformation still correct?
+- Which clause (filter, join, window, unit, grouping) would produce exactly this error in the numbers?
+- When was that SQL last changed and deployed?
+checks:
+- query_warehouse to compare input and output row counts or totals by period, before and after onset
+- repo_log on the transformation file, then repo_show on the candidate commit
+- repo_read_file for the full current query
+- list_pipeline_runs for the first run using the new version
+confirms:
+- the changed clause reproduces the size and direction of the error
+- input is normal and output is wrong from the first run after deployment
+rules_out:
+- input data was already wrong
+- results were wrong before the change was deployed

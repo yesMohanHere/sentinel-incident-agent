@@ -1,0 +1,22 @@
+id: schema_contract
+title: Schema or data-contract change
+definition: 'A producer changed the structure or meaning of what it sends: columns renamed, added, removed or retyped, or
+  a changed file layout or field meaning.'
+signals:
+- parse, column or type errors on load
+- fields suddenly null or shifted after a producer release
+questions:
+- What exactly differs between the last good and the first bad payload?
+- Did the producer announce it, and did anyone act on it?
+- Which consumer assumed the old contract?
+checks:
+- list_storage_objects or query_warehouse to compare the last good input with the first bad one
+- describe_table for the expected schema and its change history
+- search_tickets for notices from the producer
+- repo_grep for the changed field in our loaders
+confirms:
+- the structural difference is visible in the data and matches the error
+- the onset matches the first payload with the new shape
+rules_out:
+- 'structure is unchanged and only values are odd: data_quality_source'
+- our own code or schema definition changed first

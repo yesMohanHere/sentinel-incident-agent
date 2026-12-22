@@ -1,0 +1,451 @@
+{
+  "incident": {
+    "alert_id": "ALR-12141030-125",
+    "policy": "DQ gate failed: row_count_fct",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-14T10:30:10Z",
+    "world": "dev-02-sql-lookback",
+    "investigated_at_world_time": "2026-12-14T12:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The DQ gate row_count_fct is failing on three consecutive scheduled runs (10:29Z, 11:29Z, 12:28Z) with observed row counts of 48/67/79 against a threshold of ~3470, while the pipeline runs themselves succeed. The mart is still being overwritten with a truncated result set, so the condition is ongoing and will not self-heal.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Data quality check 'row_count_fct' failed in shipment_marts.dq_checks."
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "DQ check row_count_fct on mart.fct_shipments FAILED: observed=79.0 threshold=3466"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "mart.fct_shipments contains only ~48-83 rows instead of ~3465, so the row_count_fct data-quality gate fails on every scheduled run since 10:29Z; the Composer task itself succeeds and no pipeline run is in a failed state.",
+    "citations": [
+      {
+        "evidence_id": "E11",
+        "quote": "mart.fct_shipments: 83 rows"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "2026-12-14 09:30:13 | PASS | 3465.0 | 3471.0"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "0 task instances in [2026-12-13T22:30:10Z, 2026-12-14T12:35:00Z]"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12141019-713",
+      "relation": "separate",
+      "reason": "P4 notice that the eta-api managed certificate expires in 20 days with automatic renewal; it is a routine expiry warning with no causal link to the mart row-count drop, which is explained by the SQL lookback change."
+    }
+  ],
+  "first_affected_component": "bq/mart.fct_shipments",
+  "failure_domain": "sql_transformation",
+  "severity": "SEV1",
+  "severity_rationale": "bq/mart.fct_shipments is a tier-1 table feeding the tier-1 customer-facing cloudrun/eta-api, and approx. 97% of shipments have been missing from it for three consecutive runs with the condition still ongoing; the DQ gate is breached and the wrong data is being served downstream.",
+  "severity_citations": [
+    {
+      "evidence_id": "E18",
+      "quote": "- cloudrun/eta-api (tier 1, cloud_run_service)"
+    },
+    {
+      "evidence_id": "E15",
+      "quote": "2026-12-14 12:28:11 | FAIL | 79.0 | 3466.0"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "mart_rows | 83"
+    }
+  ],
+  "affected_components": [
+    "bq/mart.fct_shipments",
+    "composer/shipment_marts",
+    "bq/ops.dq_results",
+    "cloudrun/eta-api"
+  ],
+  "impact": "mart.fct_shipments currently holds 83 rows (all updated 12:24:40Z) versus 3459 raw.orders rows in the last 96 hours, so approx. 97% of shipments are absent from the tier-1 mart and from the tier-1 eta-api that reads it; the DQ gate fails on every run and the truncation persists until the SQL is corrected.",
+  "impact_citations": [
+    {
+      "evidence_id": "E13",
+      "quote": "raw_orders_last_96h | 3459"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "mart_max_updated_at | 2026-12-14 12:24:40"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "- cloudrun/eta-api (tier 1, cloud_run_service)"
+    }
+  ],
+  "root_cause": {
+    "summary": "Commit 3e23fb9445f2 changed the lookback filter in sql/fct_shipments.sql from INTERVAL 96 HOUR to INTERVAL 96 MINUTE, so the mart is rebuilt from only the last 96 minutes of raw.orders (88 rows) instead of 96 hours (3459 rows); the job succeeds and writes a truncated table, which trips row_count_fct.",
+    "component": "bq/mart.fct_shipments",
+    "trigger": "commit 3e23fb9445f2 (perf(fct_shipments): parameterise lookback window to cut bytes scanned), merged 2026-12-14T09:31:00Z and synced to Composer at 2026-12-14T10:05:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E8",
+        "quote": "WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 MINUTE);"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "raw_orders_last_96min | 88"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E8",
+        "quote": "-WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 HOUR);"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "perf(fct_shipments): parameterise lookback window to cut bytes scanned"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "mart_rows | 83"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Commit 3e23fb9445f2 changes the fct_shipments lookback from 96 HOUR to 96 MINUTE (the diff comment still says the window is in hours).",
+      "at": "2026-12-14T09:31:00Z",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 MINUTE);"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "perf(fct_shipments): parameterise lookback window to cut bytes scanned"
+        }
+      ]
+    },
+    {
+      "step": "The DAG and SQL are synced to the Composer environment bucket, so the next scheduled run uses the new query.",
+      "at": "2026-12-14T10:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "Synced dags/ and sql/ to Composer environment bucket (build 4471, commit HEAD of main)"
+        }
+      ]
+    },
+    {
+      "step": "The 10:15Z run rebuilds mart.fct_shipments from only the last 96 minutes of raw.orders (88 rows available), producing 48 rows instead of ~3465.",
+      "at": "2026-12-14T10:29:10Z",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "raw_orders_last_96min | 88"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0"
+        }
+      ]
+    },
+    {
+      "step": "row_count_fct compares the mart count with the 7-day median threshold (~3470) and fails, raising the alert; subsequent runs keep failing as the 96-minute window refills (67, then 79 rows).",
+      "at": "2026-12-14T10:30:10Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "row_count_fct        : mart.fct_shipments row count within 30% of 7-day median"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "DQ check row_count_fct on mart.fct_shipments FAILED: observed=79.0 threshold=3466"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T09:30:00Z",
+      "event": "Commit 3e23fb9445f2 authored, changing the fct_shipments lookback to 96 MINUTE",
+      "evidence_id": "E8",
+      "quote": "Date: 2026-12-14T09:30:00+00:00"
+    },
+    {
+      "at": "2026-12-14T09:31:00Z",
+      "event": "Commit merged to main in repo/data-platform",
+      "evidence_id": "E6",
+      "quote": "2026-12-14T09:31:00Z [commit_merged] repo/data-platform"
+    },
+    {
+      "at": "2026-12-14T09:30:13Z",
+      "event": "Last passing row_count_fct check (3465 rows)",
+      "evidence_id": "E15",
+      "quote": "2026-12-14 09:30:13 | PASS | 3465.0 | 3471.0"
+    },
+    {
+      "at": "2026-12-14T10:05:00Z",
+      "event": "DAGs and SQL synced to the Composer environment bucket",
+      "evidence_id": "E6",
+      "quote": "2026-12-14T10:05:00Z [composer_dags_sync] composer/shipment_marts"
+    },
+    {
+      "at": "2026-12-14T10:29:10Z",
+      "event": "First failing row_count_fct run: observed 48 rows vs threshold 3470",
+      "evidence_id": "E15",
+      "quote": "2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0"
+    },
+    {
+      "at": "2026-12-14T10:30:10Z",
+      "event": "Alert ALR-12141030-125 fires on the DQ gate",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-14T10:30:10Z\""
+    },
+    {
+      "at": "2026-12-14T12:28:11Z",
+      "event": "Third consecutive failing run: observed 79 rows vs threshold 3466",
+      "evidence_id": "E15",
+      "quote": "2026-12-14 12:28:11 | FAIL | 79.0 | 3466.0"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Commit 3e23fb9445f2 changed the fct_shipments lookback from 96 HOUR to 96 MINUTE, truncating the mart while the job succeeds.",
+      "verdict": "supported",
+      "reason": "The diff shows the unit change; the mart holds 83 rows matching the 88 raw.orders rows in the last 96 minutes, while raw.orders has 3459 rows over 96 hours; the DQ check flipped from PASS (3465) at 09:30:13Z to FAIL (48) at 10:29:10Z, the first run after the 10:05Z sync.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 MINUTE);"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "raw_orders_last_96min | 88"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 09:30:13 | PASS | 3465.0 | 3471.0"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Upstream ingestion (dataflow/scan-stream hot key at 08:55Z, datastream orders-cdc) stalled and starved the mart.",
+      "verdict": "refuted",
+      "reason": "raw.orders is continuous through 12:34:37Z with 880 rows in 24h, and scan-stream system_lag shows no anomalous points versus the 24h baseline; the mart drop appears only after the SQL deploy.",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "raw.orders | 880 | 2026-12-13 12:02:49 | 2026-12-14 12:34:37"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "no anomalous points vs baseline (robust z>5)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A source-side volume or quality shift reduced the mart row count.",
+      "verdict": "refuted",
+      "reason": "raw.orders volume is normal (3459 rows over 96 hours, matching the ~3470 DQ threshold) and the shortfall exists only in the mart output after the SQL change.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "raw_orders_last_96h | 3459"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 08:28:16 | PASS | 3449.0 | 3474.0"
+        }
+      ]
+    },
+    {
+      "hypothesis": "False alarm: the DQ threshold is mis-calibrated or the alert is a monitoring artefact.",
+      "verdict": "refuted",
+      "reason": "The threshold is the unchanged 7-day median rule and the observed value collapsed from 3465 to 48 rows in a single run, so the gate is correctly detecting a real data loss.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "row_count_fct        : mart.fct_shipments row count within 30% of 7-day median"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The diff, the mart/raw row counts and the PASS-to-FAIL transition of the DQ check all line up with the 10:05Z SQL sync; upstream ingestion and provider health are excluded by direct measurement."
+  },
+  "missing_evidence": [
+    "Direct measurement of eta-api error rates or response content to quantify customer-facing impact (inferred from topology only).",
+    "Whether stg_scans carries the same HOUR/MINUTE unit error, as the diff comment claims the window is shared with it."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "impact: 97",
+      "severity_rationale: 97"
+    ]
+  },
+  "loops": [],
+  "playbooks_used": [
+    "sql_transformation",
+    "data_pipeline",
+    "data_quality_source",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797931256.5589893,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Commit 3e23fb9445f2 (perf(fct_shipments)) changed the lookback filter from INTERVAL 96 HOUR to INTERVAL 96 MINUTE, so mart.fct_shipments now only holds ~96 minutes of orders; row_count_fct fails while the job succeeds.",
+          "status": "open",
+          "failure_domain": "sql_transformation",
+          "evidence_ids": [
+            "E8",
+            "E4",
+            "E6"
+          ],
+          "next_check": "Query mart.fct_shipments min/max created_ts and row counts; read sql/dq_checks.sql to see what row_count_fct compares against."
+        },
+        {
+          "id": "H2",
+          "statement": "Upstream ingestion stalled or lost data (dataflow/scan-stream hot key at 08:55, datastream orders-cdc), so raw.orders/raw.scan_events volume dropped and the mart legitimately has fewer rows.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "evidence_ids": [
+            "E4"
+          ],
+          "next_check": "Compare raw.orders and raw.scan_events hourly volume against the 24h baseline; check scan-stream/datastream metrics and logs."
+        },
+        {
+          "id": "H3",
+          "statement": "A source-side data quality/volume shift (data_quality_source) or schema change in raw.customs_manifest reduced the mart row count.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "evidence_ids": [
+            "E4"
+          ],
+          "next_check": "Check raw.customs_manifest and raw.orders row counts and null rates around onset."
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm: the DQ threshold is mis-calibrated or the alert is a monitoring artefact (e.g. threshold computed over a window that no longer matches the mart).",
+          "status": "open",
+          "failure_domain": "other",
+          "evidence_ids": [
+            "E1",
+            "E4"
+          ],
+          "next_check": "Read the row_count_fct check definition and compare observed vs threshold semantics."
+        }
+      ]
+    },
+    {
+      "t": 1797931286.5610912,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E8",
+            "E13",
+            "E15",
+            "E6",
+            "E12",
+            "E18"
+          ],
+          "failure_domain": "sql_transformation",
+          "id": "H1",
+          "statement": "Commit 3e23fb9445f2 changed fct_shipments' lookback from INTERVAL 96 HOUR to INTERVAL 96 MINUTE, so mart.fct_shipments now holds only ~96 minutes of orders (83 rows vs 3459 in raw.orders over 96h); row_count_fct fails while the job succeeds.",
+          "status": "supported",
+          "next_check": "None needed for the mechanism. Follow-ups: check whether stg_scans has the same unit error (the diff comment claims the window is 'shared with stg_scans'), and revert/restore the 96 HOUR interval."
+        },
+        {
+          "evidence_ids": [
+            "E12",
+            "E19",
+            "E15"
+          ],
+          "failure_domain": "data_pipeline",
+          "id": "H2",
+          "statement": "Upstream ingestion (dataflow/scan-stream hot key at 08:55, datastream orders-cdc) stalled and starved the mart.",
+          "status": "refuted",
+          "next_check": "None: raw.orders is continuous to 12:34:37Z (880 rows/24h) and scan-stream system_lag shows no anomaly vs baseline."
+        },
+        {
+          "evidence_ids": [
+            "E12",
+            "E15"
+          ],
+          "failure_domain": "data_quality_source",
+          "id": "H3",
+          "statement": "A source-side volume/quality shift reduced the mart row count.",
+          "status": "refuted",
+          "next_check": "None: raw.orders volume is normal (3459 rows over 96h, matching the ~3470 DQ threshold) and the drop appears only in the mart output after the SQL deploy."
+        },
+        {
+          "evidence_ids": [
+            "E15",
+            "E10"
+          ],
+          "failure_domain": "other",
+          "id": "H4",
+          "statement": "False alarm / mis-calibrated DQ threshold.",
+          "status": "refuted",
+          "next_check": "None: the threshold (7-day median -30%) is unchanged and the observed value fell from 3465 to 48 rows in one run."
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 40.43,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

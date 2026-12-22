@@ -1,0 +1,224 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T11:30:00Z\nTelemetry available from 2026-12-10T11:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131031-860\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: unique_event_id\",\n  \"fired_at\": \"2026-12-13T10:31:23Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=unique_event_id}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P3\",\n  \"description\": \"Data quality check 'unique_event_id' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1797931268.2847595,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12131031-860. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12131009-713] 2026-12-13T10:09:23Z cloudrun/eta-api: TLS certificate expiry notice\n    22 min before the triggering alert; no direct dependency; shares upstream composer/shipment_marts, bq/raw.orders, bq/raw.scan_events\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1797931268.2850783,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1797931268.2853918,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T06:31:23Z",
+      "limit": 25
+    },
+    "content": "2 log entries in [2026-12-13T06:31:23Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts WARNING: DQ check unique_event_id on raw.scan_events FAILED: observed=<n> threshold=<n>  (first 2026-12-13T10:30:23Z, last 2026-12-13T11:29:01Z)\nENTRIES (newest 2):\n2026-12-13T10:30:23Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-13T11:29:01Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=115.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T11:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1797931268.2946293,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-12T22:31:23Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931268.3008647,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-11T22:31:23Z"
+    },
+    "content": "3 change/audit events in [2026-12-11T22:31:23Z, 2026-12-13T11:30:00Z]:\n2026-12-12T13:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T00:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T08:17:31Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797931268.3012674,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T10:31:23Z"
+    },
+    "content": "[ONGOING] TrackHub status page / TrackHub Events API (global) 2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing\n    updates: We are reprocessing a subset of events. Clients may receive duplicate events with the same id. Consumers should deduplicate on event id.",
+    "retrieved_at": 1797931268.3025584,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25194 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T11:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797931277.5108492,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "since": "2026-12-11T23:00:00Z",
+      "limit": 20
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1797931277.5371845,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (\n  SELECT event_id, COUNT(*) n, COUNT(DISTINCT event_ts) n_ts, COUNT(DISTINCT facility) n_fac, COUNT(DISTINCT tracking_id) n_trk, COUNT(DISTINCT payload_version) n_pv,\n         MIN(ingest_ts) first_ingest, MAX(ingest_ts) last_ingest, MIN(event_ts) min_event_ts, MAX(event_ts) max_event_ts\n  FROM raw.scan_events GROUP BY event_id HAVING COUNT(*) > 1\n)\nSELECT COUNT(*) dup_event_ids, SUM(n) dup_rows, SUM(n)-COUNT(*) extra_rows,\n       MIN(first_ingest) min_first_ingest, MAX(last_ingest) max_last_ingest,\n       SUM(CASE WHEN n_ts=1 AND n_fac=1 AND n_trk=1 THEN 1 ELSE 0 END) identical_payload_dups,\n       SUM(CASE WHEN n_pv>1 THEN 1 ELSE 0 END) payload_version_mixed\nFROM d"
+    },
+    "content": "1 row(s)\ndup_event_ids | dup_rows | extra_rows | min_first_ingest | max_last_ingest | identical_payload_dups | payload_version_mixed\n115 | 230 | 115 | 2026-12-13 09:40:20 | 2026-12-13 11:19:29 | 115 | 115",
+    "retrieved_at": 1797931280.6821883,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS ingest_hour, COUNT(*) rows, COUNT(DISTINCT event_id) distinct_ids, COUNT(*)-COUNT(DISTINCT event_id) extra_rows\nFROM raw.scan_events\nWHERE ingest_ts >= TIMESTAMP '2026-12-13T00:00:00Z'\nGROUP BY 1 ORDER BY 1"
+    },
+    "content": "12 row(s)\ningest_hour | rows | distinct_ids | extra_rows\n2026-12-13 00:00:00 | 154 | 154 | 0\n2026-12-13 01:00:00 | 141 | 141 | 0\n2026-12-13 02:00:00 | 127 | 127 | 0\n2026-12-13 03:00:00 | 118 | 118 | 0\n2026-12-13 04:00:00 | 110 | 110 | 0\n2026-12-13 05:00:00 | 117 | 117 | 0\n2026-12-13 06:00:00 | 122 | 122 | 0\n2026-12-13 07:00:00 | 108 | 108 | 0\n2026-12-13 08:00:00 | 105 | 105 | 0\n2026-12-13 09:00:00 | 135 | 111 | 24\n2026-12-13 10:00:00 | 183 | 122 | 61\n2026-12-13 11:00:00 | 94 | 64 | 30",
+    "retrieved_at": 1797931280.6853044,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "search_tickets",
+    "args": {
+      "query": "TrackHub duplicate events reprocessing scan events",
+      "limit": 8
+    },
+    "content": "3 ticket(s) matched:\n[INC-2330] (incident, closed, created 2026-12-04T11:30:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)\n[RB-102] (runbook, active, created 2026-10-11T11:30:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.\n[INC-2291] (incident, closed, created 2026-11-14T11:30:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].",
+    "retrieved_at": 1797931284.9912834,
+    "masked": {
+      "bearer": 1,
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT table_schema, table_name, estimated_size FROM duckdb_tables() WHERE table_schema IN ('shipment_marts','ops') ORDER BY 1,2"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"table_schema\" not found in FROM clause!\nCandidate bindings: \"table_name\", \"table_oid\", \"database_name\", \"tags\", \"schema_name\"\n\nLINE 1: ..., table_name, estimated_size FROM duckdb_tables() WHERE table_schema IN ('shipment_marts','ops') ORDER BY 1,2\n                                                                   ^^^^^^^^^^^^",
+    "retrieved_at": 1797931284.992041,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT schema_name, table_name, estimated_size FROM duckdb_tables() WHERE schema_name IN ('shipment_marts','ops') ORDER BY 1,2"
+    },
+    "content": "1 row(s)\nschema_name | table_name | estimated_size\nops | dq_results | 360",
+    "retrieved_at": 1797931286.6516483,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "describe_table",
+    "args": {
+      "table": "ops.dq_results"
+    },
+    "content": "ops.dq_results: 360 rows\ncolumns:\n  run_ts TIMESTAMP\n  check_name VARCHAR\n  table_name VARCHAR\n  status VARCHAR\n  observed DOUBLE\n  threshold DOUBLE\n  dag_run_id VARCHAR\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1797931289.0035412,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT check_name, table_name, status, COUNT(*) n_runs, MIN(run_ts) first_run, MAX(run_ts) last_run, MAX(observed) max_observed\nFROM ops.dq_results\nWHERE run_ts >= TIMESTAMP '2026-12-12T11:30:00Z'\nGROUP BY 1,2,3 ORDER BY check_name, status"
+    },
+    "content": "6 row(s)\ncheck_name | table_name | status | n_runs | first_run | last_run | max_observed\nfreshness_scans | raw.scan_events | PASS | 24 | 2026-12-12 12:28:53 | 2026-12-13 11:29:01 | 10.8\nno_future_event_ts | raw.scan_events | PASS | 24 | 2026-12-12 12:28:53 | 2026-12-13 11:29:01 | 0.0\nnot_null_hs_code | mart.fct_shipments | PASS | 24 | 2026-12-12 12:28:53 | 2026-12-13 11:29:01 | 0.0\nrow_count_fct | mart.fct_shipments | PASS | 24 | 2026-12-12 12:28:53 | 2026-12-13 11:29:01 | 3405.0\nunique_event_id | raw.scan_events | FAIL | 2 | 2026-12-13 10:30:23 | 2026-12-13 11:29:01 | 115.0\nunique_event_id | raw.scan_events | PASS | 22 | 2026-12-12 12:28:53 | 2026-12-13 09:27:46 | 0.0",
+    "retrieved_at": 1797931289.8822718,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT table_schema, table_name, column_name FROM duckdb_columns() WHERE table_schema NOT IN ('information_schema','pg_catalog') ORDER BY 1,2,column_name"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"table_schema\" not found in FROM clause!\nCandidate bindings: \"table_name\", \"table_oid\", \"database_name\", \"tags\", \"schema_name\"\n\nLINE 1: ...chema, table_name, column_name FROM duckdb_columns() WHERE table_schema NOT IN ('information_schema','pg_catalog')...\n                                                                      ^^^^^^^^^^^^",
+    "retrieved_at": 1797931294.02515,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT schema_name, table_name, column_name FROM duckdb_columns() WHERE schema_name NOT IN ('information_schema','pg_catalog') ORDER BY 1,2,column_name"
+    },
+    "content": "50 row(s) (truncated; more rows exist)\nschema_name | table_name | column_name\nmain | duckdb_columns | character_maximum_length\nmain | duckdb_columns | column_default\nmain | duckdb_columns | column_index\nmain | duckdb_columns | column_name\nmain | duckdb_columns | comment\nmain | duckdb_columns | data_type\nmain | duckdb_columns | data_type_id\nmain | duckdb_columns | database_name\nmain | duckdb_columns | database_oid\nmain | duckdb_columns | generation_expression\nmain | duckdb_columns | internal\nmain | duckdb_columns | is_generated\nmain | duckdb_columns | is_nullable\nmain | duckdb_columns | numeric_precision\nmain | duckdb_columns | numeric_precision_radix\nmain | duckdb_columns | numeric_scale\nmain | duckdb_columns | schema_name\nmain | duckdb_columns | schema_oid\nmain | duckdb_columns | table_name\nmain | duckdb_columns | table_oid\nmain | duckdb_columns | tags\nmain | duckdb_constraints | constraint_column_indexes\nmain | duckdb_constraints | constraint_column_names\nmain | duckdb_constraints | constraint_index\nmain | duckdb_constraints | constraint_name\nmain | duckdb_constraints | constraint_text\nmain | duckdb_constraints | constraint_type\nmain | duckdb_constraints | database_name\nmain | duckdb_constraints | database_oid\nmain | duckdb_constraints | expression\nmain | duckdb_constraints | referenced_column_names\nmain | duckdb_constraints | referenced_table\nmain | duckdb_constraints | schema_name\nmain | duckdb_constraints | schema_oid\nmain | duckdb_constraints | table_name\nmain | duckdb_constraints | table_oid\nmain | duckdb_databases | cipher\nmain | duckdb_databases | comment\nmain | duckdb_databases | database_name\nmain | duckdb_databases | database_oid\nmain | duckdb_databases | encrypted\nmain | duckdb_databases | internal\nmain | duckdb_databases | options\nmain | duckdb_databases | path\nmain | duckdb_databases | readonly\nmain | duckdb_databases | tags\nmain | duckdb_databases | type\nmain | duckdb_indexes | comment\nmain | duckdb_indexes | database_name\nmain | duckdb_indexes | database_oid",
+    "retrieved_at": 1797931294.8055987,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "search_logs",
+    "args": {
+      "contains": "duplicate|dedup|reprocess|redeliver|scan-stream|scan-ingestor",
+      "start": "2026-12-13T09:00:00Z",
+      "end": "2026-12-13T11:30:00Z",
+      "order": "oldest",
+      "limit": 15
+    },
+    "content": "19 log entries in [2026-12-13T09:00:00Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x5    cloudrun/scan-ingestor INFO: Poll complete: fetched=<n> published=<n> cursor_lag_s=<n>  (first 2026-12-13T09:00:00Z, last 2026-12-13T11:00:00Z)\n  x4    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 4  (first 2026-12-13T09:45:00Z, last 2026-12-13T11:05:00Z)\n  x3    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 3  (first 2026-12-13T09:50:00Z, last 2026-12-13T11:00:00Z)\n  x3    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 2  (first 2026-12-13T10:00:00Z, last 2026-12-13T11:20:00Z)\n  x2    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 3  (first 2026-12-13T09:40:00Z, last 2026-12-13T10:20:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 5  (first 2026-12-13T10:35:00Z, last 2026-12-13T10:35:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 4  (first 2026-12-13T10:40:00Z, last 2026-12-13T10:40:00Z)\nENTRIES (oldest 15):\n2026-12-13T09:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=7 published=7 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T09:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=10 published=10 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T09:40:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T09:45:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T09:50:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=7 published=7 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T10:00:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-13T10:20:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:25:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T10:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=6 published=6 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T10:30:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-13T10:35:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 5  {\"job\": \"scan-stream\"}\n2026-12-13T10:40:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 4  {\"job\": \"scan-stream\"}\n2026-12-13T10:45:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T10:50:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {\"job\": \"scan-stream\"}",
+    "retrieved_at": 1797931296.7625942,
+    "masked": {},
+    "flags": []
+  }
+]

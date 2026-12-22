@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
-from .masking import mask_value
+from .masking import PII_COLUMNS, mask_value
 from .sources import WorldDirSource, parse_time, ts
 
 MAX_CHARS = 9000
@@ -61,6 +61,58 @@ def _fmt_rows(rows: list[dict], keys: list[str]) -> str:
 def get_alert(src: WorldDirSource, a: dict) -> str:
     return (f"Investigation clock (now): {_iso(src.now)}\nTelemetry available from {_iso(src.window_start)}\n"
             f"Platform: {src.manifest.get('platform')}\nALERT:\n{json.dumps(src.alert, indent=2)}")
+
+
+def _hops(start: str, edges: dict[str, list[str]]) -> dict[str, int]:
+    dist, frontier = {start: 0}, [start]
+    while frontier:
+        node = frontier.pop(0)
+        for n in edges.get(node, []):
+            if n not in dist:
+                dist[n] = dist[node] + 1
+                frontier.append(n)
+    return dist
+
+
+def list_alerts(src: WorldDirSource, a: dict) -> str:
+    """Other alerts with the facts needed to group them: time gap and position in the dependency graph. The agent decides."""
+    others = src.other_alerts
+    if not others:
+        return "No other alerts were provided with this incident (only the triggering alert)."
+    up = {c["id"]: list(c.get("upstream", [])) for c in src.catalog["components"]}
+    down: dict[str, list[str]] = defaultdict(list)
+    for c, ups in up.items():
+        for u in ups:
+            down[u].append(c)
+    main = src.alert.get("resource") or ""
+    above, below = _hops(main, up), _hops(main, down)
+    fired = ts(src.alert["fired_at"]) if src.alert.get("fired_at") else None
+    out = []
+    brief = len(others) > 8  # an alert storm: one line each, so that every alert stays visible
+    for o in others:
+        res = o.get("resource") or ""
+        if res == main:
+            rel = "same resource as the triggering alert"
+        elif res in above:
+            rel = f"upstream of the triggering resource ({above[res]} hop(s))"
+        elif res in below:
+            rel = f"downstream of the triggering resource ({below[res]} hop(s))"
+        elif res not in up or main not in up:
+            rel = "position in the dependency graph unknown (not in the catalog)"
+        else:
+            shared = sorted(set(_hops(res, up)) & set(above), key=lambda c: above[c])
+            rel = f"no direct dependency; shares upstream {', '.join(shared[:3])}" if shared else "no dependency path to the triggering resource"
+        gap = ""
+        if fired:
+            mins = round((ts(o["fired_at"]) - fired).total_seconds() / 60)
+            gap = f"{abs(mins)} min {'after' if mins >= 0 else 'before'} the triggering alert; "
+        if brief:
+            out.append(f"[{o['alert_id']}] {o['fired_at']} {res}: {str(o.get('policy'))[:70]} ({gap}{rel})")
+            continue
+        details = _fmt_rows([o], ["source", "metric", "condition", "observed_value", "status", "monitoring_priority_label"])
+        out.append(f"[{o['alert_id']}] {o['fired_at']} {res}: {o.get('policy')}\n    {gap}{rel}\n    {o.get('description')}\n    {details}")
+    return (f"{len(others)} other alert(s) besides {src.alert.get('alert_id')}. Dependency and timing are hints, not proof that they "
+            "share a cause:\n" + "\n".join(out))
 
 
 def get_topology(src: WorldDirSource, a: dict) -> str:
@@ -169,6 +221,10 @@ def get_metric(src: WorldDirSource, a: dict) -> str:
            + (f" ({_step(pts)} resolution)" if len(pts) > 1 else ""),
            f"baseline (24h before window start): median={_n(med)} MAD={_n(mad)} n={len(base)}",
            f"in window: min={_n(min(vals))} max={_n(max(vals))} mean={_n(statistics.mean(vals))} last={_n(vals[-1])} at {_iso(pts[-1][0])}"]
+    if len(pts) > 1:
+        gap = (end - pts[-1][0]).total_seconds()
+        if gap > 3 * statistics.median((b[0] - a_[0]).total_seconds() for a_, b in zip(pts, pts[1:])):
+            out.append(f"NO DATA after {_iso(pts[-1][0])} ({gap / 60:.0f} min before the end of the window): the values are missing, not zero")
     if anomalies:
         out.append(f"anomalous points (robust z>5): {len(anomalies)}; first at {_iso(anomalies[0][0])} value={_n(anomalies[0][1])}; "
                    f"last at {_iso(anomalies[-1][0])} value={_n(anomalies[-1][1])}; peak={_n(max(anomalies, key=lambda x: abs(x[2]))[1])}")
@@ -209,7 +265,8 @@ def list_warehouse_jobs(src: WorldDirSource, a: dict) -> str:
     dur = [j["duration_s"] for j in rows if j.get("duration_s")]
     stats = f"durations: median={statistics.median(dur):.0f}s max={max(dur)}s" if dur else "durations: n/a"
     pick = rows[-limit:]
-    lines = _fmt_rows(pick, ["created", "job_id", "job_type", "principal", "label", "destination", "reservation", "duration_s",
+    shown = [{**j, "state": None if j.get("state") == "DONE" else j.get("state")} for j in pick]
+    lines = _fmt_rows(shown, ["created", "job_id", "job_type", "state", "principal", "label", "destination", "reservation", "duration_s",
                              "total_slot_ms", "source_uris", "error_result"])
     return f"{len(rows)} BigQuery jobs in [{_iso(start)}, {_iso(end)}]; {stats}\nERROR PATTERNS:\n{summary}\nLATEST {len(pick)}:\n{lines}"
 
@@ -217,8 +274,13 @@ def list_warehouse_jobs(src: WorldDirSource, a: dict) -> str:
 def query_warehouse(src: WorldDirSource, a: dict) -> str:
     cols, rows, more = src.sql(a["sql"], max_rows=min(int(a.get("max_rows") or 50), 100))
     out = [" | ".join(cols)]
+    # `SELECT full_name AS n` must not slip past the column-name check: when the query names a personal-data column, text
+    # in any output column that is not itself a known ordinary column is masked too.
+    aliased = bool(PII_COLUMNS.search(a["sql"]))
+    known = src.warehouse_columns() if aliased else set()
     for r in rows:
-        out.append(" | ".join(str(mask_value(c, v)) for c, v in zip(cols, r)))
+        out.append(" | ".join(str(mask_value(c, v, personal=aliased and isinstance(v, str) and c.lower() not in known))
+                              for c, v in zip(cols, r)))
     return f"{len(rows)} row(s){' (truncated; more rows exist)' if more else ''}\n" + "\n".join(out)
 
 
@@ -284,7 +346,11 @@ def repo_grep(src: WorldDirSource, a: dict) -> str:
     pat = a["pattern"]
     if pat.startswith("-") or len(pat) > 200:
         return "invalid pattern"
-    out = src.git("grep", "-n", "-I", "-i", "-e", pat, src.valid_ref(a.get("ref") or "HEAD"))
+    ref = src.valid_ref(a.get("ref") or "HEAD")
+    try:  # extended syntax, so that a|b means "a or b"; without it git looks for a literal bar and reports a false "no matches"
+        out = src.git("grep", "-n", "-I", "-i", "-E", "-e", pat.replace("\\|", "|"), ref)
+    except ValueError:  # not a valid expression, e.g. "main(": search for the text itself
+        out = src.git("grep", "-n", "-I", "-i", "-F", "-e", pat, ref)
     return out or "(no matches)"
 
 
@@ -345,6 +411,9 @@ T = {"type": "string", "description": "ISO-8601 UTC time or relative form like '
 TOOLS: list[dict[str, Any]] = [
     {"name": "get_alert", "description": "Return the triggering alert and the investigation clock ('now'). Start here.",
      "input_schema": _schema({}), "handler": get_alert},
+    {"name": "list_alerts", "description": "Every other alert supplied with this incident, with its time gap to the triggering alert and "
+     "its position in the dependency graph. Use it to decide which alerts belong to the same incident.",
+     "input_schema": _schema({}), "handler": list_alerts},
     {"name": "get_topology", "description": "Service catalog. Without 'component': list every component with type, tier, owner, SLAs. "
      "With 'component' (a component id from that list): details plus transitive upstream dependencies and downstream blast radius.",
      "input_schema": _schema({"component": {"type": "string"}, "depth": {"type": "integer"}}), "handler": get_topology},
@@ -387,7 +456,7 @@ TOOLS: list[dict[str, Any]] = [
      "handler": repo_show},
     {"name": "repo_read_file", "description": "Read a file from the repository at a ref (default HEAD).",
      "input_schema": _schema({"path": {"type": "string"}, "ref": {"type": "string"}}, ["path"]), "handler": repo_read_file},
-    {"name": "repo_grep", "description": "Case-insensitive search across the repository at a ref (default HEAD).",
+    {"name": "repo_grep", "description": "Case-insensitive regular-expression search across the repository at a ref (default HEAD); a|b matches either.",
      "input_schema": _schema({"pattern": {"type": "string"}, "ref": {"type": "string"}}, ["pattern"]), "handler": repo_grep},
     {"name": "list_storage_objects", "description": "GCS object listing with creation/deletion times, uploader and first lines.",
      "input_schema": _schema({"bucket": {"type": "string"}, "prefix": {"type": "string"}}), "handler": list_storage_objects},

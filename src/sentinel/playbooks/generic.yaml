@@ -1,0 +1,21 @@
+id: other
+title: Generic fallback for a failure that fits no class
+definition: The cause fits none of the classes above, or cannot yet be placed.
+signals:
+- none of the other definitions fits the first abnormal event
+questions:
+- What was the first abnormal event anywhere on the dependency path, and in which component?
+- What differs between the last good and the first bad run, record or minute?
+- Which layers (source, vendor, cloud, configuration, identity, code, data) can already be excluded, and by what evidence?
+checks:
+- get_topology, then check each upstream component from the symptom backwards until one is healthy
+- search_logs across all components from just before the onset, order=oldest
+- list_changes over a longer window than triage used
+- search_tickets for the component and the exact error text
+- get_metric on neighbouring components to see which one moved first
+confirms:
+- a single event precedes every symptom and a mechanism links it to them
+- removing that event would leave nothing unexplained
+rules_out:
+- 'one of the specific classes explains the first abnormal event: open that playbook'
+- 'only timing links the event to the symptom: report low confidence and what is missing'

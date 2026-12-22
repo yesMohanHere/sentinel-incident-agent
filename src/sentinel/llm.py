@@ -16,6 +16,7 @@ Providers translate it to their wire format:
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import time
@@ -50,7 +51,19 @@ class LLMError(RuntimeError):
     pass
 
 
-class OllamaProvider:
+class _Deadline:
+    """Lets the runtime bound every model request by the time left for the incident."""
+
+    deadline: float | None = None  # epoch seconds, set by the runtime
+    timeout_s: int
+
+    def _timeout(self) -> float:
+        if self.deadline is None:
+            return self.timeout_s
+        return max(1.0, min(self.timeout_s, self.deadline - time.time()))
+
+
+class OllamaProvider(_Deadline):
     name = "ollama"
 
     def __init__(self, model: str = "qwen3:8b", host: str = "http://localhost:11434", num_ctx: int = 16384,
@@ -85,7 +98,7 @@ class OllamaProvider:
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         req = urllib.request.Request(self.host + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
+            with urllib.request.urlopen(req, timeout=self._timeout()) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             raise LLMError(f"Ollama {path} HTTP {e.code}: {e.read().decode()[:400]}") from e
@@ -174,12 +187,17 @@ class SpendLedger:
             return 0.0
 
     def add(self, amount: float) -> None:
+        """Locked and atomic, so parallel investigations cannot lose or reset the recorded spend."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps({"amount": round(self.spent() + amount, 6), "currency": self.currency, "cap": self.cap,
-                                         "updated": datetime.now(timezone.utc).isoformat()}))
+        with open(self.path.with_name(self.path.name + ".lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp.write_text(json.dumps({"amount": round(self.spent() + amount, 6), "currency": self.currency, "cap": self.cap,
+                                       "updated": datetime.now(timezone.utc).isoformat()}))
+            os.replace(tmp, self.path)
 
 
-class DeepSeekProvider:
+class DeepSeekProvider(_Deadline):
     """DeepSeek chat-completions API (OpenAI-compatible wire format)."""
 
     name = "deepseek"
@@ -230,7 +248,7 @@ class DeepSeekProvider:
         delay = 2.0
         for attempt in range(4):
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
+                with urllib.request.urlopen(req, timeout=self._timeout()) as r:
                     return json.loads(r.read())
             except urllib.error.HTTPError as e:
                 detail = e.read().decode(errors="replace")[:400]
@@ -310,7 +328,7 @@ SARVAM_PRICES_INR = {
 }
 
 
-class SarvamProvider:
+class SarvamProvider(_Deadline):
     """Sarvam AI chat completions V2 via the official `sarvamai` SDK (OpenAI-like request/response shape)."""
 
     name = "sarvam"
@@ -327,6 +345,7 @@ class SarvamProvider:
             raise LLMError("SARVAM_API_KEY is not set. Export it in your own shell (never paste keys into chat or files), "
                            "or run fully offline with `--provider ollama`.")
         self.client = SarvamAI(api_subscription_key=key, timeout=timeout_s)
+        self.timeout_s = timeout_s
         self.model, self.think, self.effort, self.num_ctx = model, think, effort, num_ctx
         self.prices = SARVAM_PRICES_INR.get(model, SARVAM_PRICES_INR["deepseekv4-pro"])
         self.max_run_inr, self.run_inr = max_run_inr, 0.0
@@ -368,7 +387,9 @@ class SarvamProvider:
         from sarvamai.core.api_error import ApiError
 
         try:
-            return self.client.chat.completions_v2(**kw, request_options={"max_retries": 4})
+            left = self._timeout()  # with little time left, a retry would overrun the incident's limit
+            return self.client.chat.completions_v2(**kw, request_options={
+                "max_retries": 4 if left >= self.timeout_s else 1, "timeout_in_seconds": int(left)})
         except ApiError as e:
             body = str(e.body)[:400]
             if e.status_code == 402:

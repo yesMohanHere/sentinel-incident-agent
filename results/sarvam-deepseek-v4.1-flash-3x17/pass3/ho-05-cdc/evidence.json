@@ -1,0 +1,331 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-15T06:50:00Z\nTelemetry available from 2026-12-12T06:50:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12150545-740\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"orders CDC freshness\",\n  \"fired_at\": \"2026-12-15T05:46:00Z\",\n  \"resource\": \"datastream/orders-cdc\",\n  \"metric\": \"datastream.googleapis.com/stream/freshness_seconds\",\n  \"condition\": \"value > 1800 seconds for 10 minutes\",\n  \"observed_value\": 2202.4,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Datastream orders-cdc has not delivered changes for over 30 minutes.\"\n}",
+    "retrieved_at": 1797931420.9492002,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12150545-740. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12150511-713] 2026-12-15T05:11:00Z cloudrun/eta-api: TLS certificate expiry notice\n    35 min before the triggering alert; downstream of the triggering resource (4 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1797931420.9494996,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "datastream/orders-cdc",
+      "depth": 3
+    },
+    "content": "datastream/orders-cdc\n  type: datastream\n  tier: 1\n  owner: ingestion\n  description: CDC stream orders-db -> BigQuery raw.orders\nUPSTREAM (dependencies):\n- cloudsql/orders-db (tier 1, cloud_sql)\nDOWNSTREAM (dependents / blast radius):\n- bq/raw.orders (tier 1, bigquery_table)\n  - composer/shipment_marts (tier 1, composer_dag)\n    - bq/mart.fct_shipments (tier 1, bigquery_table)\n    - bq/mart.delivery_kpis (tier 1, bigquery_table)\n    - bq/ops.dq_results (tier 2, bigquery_table)",
+    "retrieved_at": 1797931420.9497342,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "datastream.googleapis.com/stream/freshness_seconds",
+      "resource": "datastream/orders-cdc",
+      "start": "2026-12-14T23:46:00Z"
+    },
+    "content": "datastream.googleapis.com/stream/freshness_seconds | datastream/orders-cdc\nwindow [2026-12-14T23:46:00Z, 2026-12-15T06:50:00Z], 84 points (5 min resolution)\nbaseline (24h before window start): median=30.00 MAD=1.50 n=288\nin window: min=30.00 max=5802.37 mean=757.46 last=5802.37 at 2026-12-15T06:45:00Z\nanomalous points (robust z>5): 35; first at 2026-12-14T23:55:00Z value=163.27; last at 2026-12-15T06:45:00Z value=5802.37; peak=5802.37\nseries (downsampled):\n  2026-12-14T23:50:00Z 30.00\n  2026-12-15T00:00:00Z 30.00\n  2026-12-15T00:10:00Z 51.71\n  2026-12-15T00:20:00Z 51.03\n  2026-12-15T00:30:00Z 651.03\n  2026-12-15T00:40:00Z 30.00\n  2026-12-15T00:50:00Z 30.00\n  2026-12-15T01:00:00Z 30.00\n  2026-12-15T01:10:00Z 30.00\n  2026-12-15T01:20:00Z 286.51\n  2026-12-15T01:30:00Z 30.00\n  2026-12-15T01:40:00Z 30.00\n  2026-12-15T01:50:00Z 30.00\n  2026-12-15T02:00:00Z 498.50\n  2026-12-15T02:10:00Z 30.00\n  2026-12-15T02:20:00Z 30.00\n  2026-12-15T02:30:00Z 30.00\n  2026-12-15T02:40:00Z 30.00\n  2026-12-15T02:50:00Z 85.98\n  2026-12-15T03:00:00Z 137.44\n  2026-12-15T03:10:00Z 30.00\n  2026-12-15T03:20:00Z 30.00\n  2026-12-15T03:30:00Z 30.00\n  2026-12-15T03:40:00Z 30.00\n  2026-12-15T03:50:00Z 30.00\n  2026-12-15T04:00:00Z 30.00\n  2026-12-15T04:10:00Z 30.00\n  2026-12-15T04:20:00Z 30.00\n  2026-12-15T04:30:00Z 43.42\n  2026-12-15T04:40:00Z 30.00\n  2026-12-15T04:50:00Z 73.08\n  2026-12-15T05:00:00Z 30.00\n  2026-12-15T05:10:00Z 102.37\n  2026-12-15T05:20:00Z 702.37\n  2026-12-15T05:30:00Z 1302.37\n  2026-12-15T05:40:00Z 1902.37\n  2026-12-15T05:50:00Z 2502.37\n  2026-12-15T06:00:00Z 3102.37\n  2026-12-15T06:10:00Z 3702.37\n  2026-12-15T06:20:00Z 4302.37\n  2026-12-15T06:30:00Z 4902.37\n  2026-12-15T06:40:00Z 5502.37\n  2026-12-15T06:45:00Z 5802.37",
+    "retrieved_at": 1797931420.9512167,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-15T01:46:00Z",
+      "limit": 25
+    },
+    "content": "8 log entries in [2026-12-15T01:46:00Z, 2026-12-15T06:50:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x7    datastream/orders-cdc ERROR: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up  (first 2026-12-15T05:15:00Z, last 2026-12-15T06:45:00Z)\n  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-15T03:41:41Z, last 2026-12-15T03:41:41Z)\nENTRIES (newest 8):\n2026-12-15T03:41:41Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-15T05:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:00:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}",
+    "retrieved_at": 1797931420.9612546,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T17:46:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-14T17:46:00Z, 2026-12-15T06:50:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931420.9675615,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T17:46:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-13T17:46:00Z, 2026-12-15T06:50:00Z]:\n2026-12-14T09:02:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T19:50:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-15T01:50:34Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-15T05:04:00Z [cloudsql_maintenance] cloudsql/orders-db by cloud-sql-maintenance@system.gserviceaccount.com: Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)  details={\"downtime_seconds\": 95}",
+    "retrieved_at": 1797931420.9680579,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-14T05:46:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-14T05:46:00Z, 2026-12-15T06:50:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797931420.969363,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "cloudsql/orders-db"
+    },
+    "content": "Available time series (metric | resource):\n",
+    "retrieved_at": 1797931427.6012237,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "search_logs",
+    "args": {
+      "component": "cloudsql/orders-db",
+      "start": "2026-12-15T04:30:00Z",
+      "limit": 25,
+      "order": "oldest"
+    },
+    "content": "0 log entries in [2026-12-15T04:30:00Z, 2026-12-15T06:50:00Z] matching filters. (Unfiltered entries in window: 22; for this component: 0.)",
+    "retrieved_at": 1797931427.6074932,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "search_tickets",
+    "args": {
+      "query": "orders-cdc datastream resume maintenance",
+      "limit": 10
+    },
+    "content": "2 ticket(s) matched:\n[RB-103] (runbook, active, created 2026-10-13T06:50:00Z) Runbook: orders CDC (Datastream) lag\n    components: ['datastream/orders-cdc']\n    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.\n[CHG-5540] (maintenance, scheduled, created 2026-12-10T05:10:00Z) Cloud SQL maintenance window orders-db\n    components: ['cloudsql/orders-db']\n    Google-scheduled maintenance at 2026-12-15T05:04:00Z. Expected downtime < 2 min.",
+    "retrieved_at": 1797931427.6105282,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT MAX(ingested_at) AS last_ingest, COUNT(*) AS n FROM raw.orders"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"created_ts\", \"dest_country\", \"promised_delivery_ts\", \"customer_email\", \"service_level\"\n\nLINE 1: SELECT MAX(ingested_at) AS last_ingest, COUNT(*) AS n FROM raw.orders\n                   ^^^^^^^^^^^",
+    "retrieved_at": 1797931427.6113021,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.orders"
+    },
+    "content": "raw.orders: 6775 rows\ncolumns:\n  order_id VARCHAR\n  tracking_id VARCHAR\n  customer_email VARCHAR\n  customer_phone VARCHAR\n  service_level VARCHAR\n  promised_delivery_ts TIMESTAMP\n  created_ts TIMESTAMP\n  origin_country VARCHAR\n  dest_country VARCHAR\n  _cdc_ts TIMESTAMP\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1797931429.4428296,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "search_logs",
+    "args": {
+      "start": "2026-12-15T04:55:00Z",
+      "end": "2026-12-15T05:25:00Z",
+      "limit": 25,
+      "order": "oldest"
+    },
+    "content": "3 log entries in [2026-12-15T04:55:00Z, 2026-12-15T05:25:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 2  (first 2026-12-15T04:55:00Z, last 2026-12-15T04:55:00Z)\n  x1    cloudrun/scan-ingestor INFO: Poll complete: fetched=<n> published=<n> cursor_lag_s=<n>  (first 2026-12-15T05:00:00Z, last 2026-12-15T05:00:00Z)\n  x1    datastream/orders-cdc ERROR: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up  (first 2026-12-15T05:15:00Z, last 2026-12-15T05:15:00Z)\nENTRIES (oldest 3):\n2026-12-15T04:55:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}\n2026-12-15T05:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=8 published=8 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T05:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}",
+    "retrieved_at": 1797931429.4455297,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "list_metrics",
+    "args": {},
+    "content": "Available time series (metric | resource):\nbigquery.googleapis.com/reservation/slots_capacity | bq-reservation/prod-batch\nbigquery.googleapis.com/storage/rows_inserted | bq/raw.scan_events\ncomposer.googleapis.com/workflow/run_duration | composer/shipment_marts\ncustom.googleapis.com/table/dlq_rows | bq/raw.scan_events_dlq\ncustom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis\ncustom.googleapis.com/table/freshness_minutes | bq/mart.fct_shipments\ncustom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\ndataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream\ndataflow.googleapis.com/job/system_lag | dataflow/scan-stream\ndatastream.googleapis.com/stream/freshness_seconds | datastream/orders-cdc\nlogging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx\npubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events\npubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events\nrun.googleapis.com/request_latencies_p95 | cloudrun/eta-api",
+    "retrieved_at": 1797931429.4462283,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT time_bucket(INTERVAL '15 minutes', _cdc_ts) AS bucket, COUNT(*) AS rows FROM raw.orders WHERE _cdc_ts >= TIMESTAMP '2026-12-15 03:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "9 row(s)\nbucket | rows\n2026-12-15 03:00:00 | 5\n2026-12-15 03:15:00 | 4\n2026-12-15 03:30:00 | 3\n2026-12-15 03:45:00 | 5\n2026-12-15 04:00:00 | 4\n2026-12-15 04:15:00 | 3\n2026-12-15 04:30:00 | 2\n2026-12-15 04:45:00 | 5\n2026-12-15 05:00:00 | 2",
+    "retrieved_at": 1797931432.8920734,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "search_logs",
+    "args": {
+      "contains": "orders-db|starting up|restart|recovery",
+      "start": "2026-12-15T04:50:00Z",
+      "limit": 25,
+      "order": "oldest"
+    },
+    "content": "7 log entries in [2026-12-15T04:50:00Z, 2026-12-15T06:50:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x7    datastream/orders-cdc ERROR: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up  (first 2026-12-15T05:15:00Z, last 2026-12-15T06:45:00Z)\nENTRIES (oldest 7):\n2026-12-15T05:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:00:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}",
+    "retrieved_at": 1797931432.895348,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/mart.fct_shipments",
+      "start": "2026-12-15T02:00:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/mart.fct_shipments\nwindow [2026-12-15T02:00:00Z, 2026-12-15T06:50:00Z], 58 points (5 min resolution)\nbaseline (24h before window start): median=30.10 MAD=15.00 n=288\nin window: min=0.506 max=57.24 mean=28.55 last=21.01 at 2026-12-15T06:45:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-15T02:00:00Z 35.65\n  2026-12-15T02:05:00Z 40.65\n  2026-12-15T02:10:00Z 45.65\n  2026-12-15T02:15:00Z 50.65\n  2026-12-15T02:20:00Z 55.65\n  2026-12-15T02:25:00Z 1.08\n  2026-12-15T02:30:00Z 6.08\n  2026-12-15T02:35:00Z 11.08\n  2026-12-15T02:40:00Z 16.08\n  2026-12-15T02:45:00Z 21.08\n  2026-12-15T02:50:00Z 26.08\n  2026-12-15T02:55:00Z 31.08\n  2026-12-15T03:00:00Z 36.08\n  2026-12-15T03:05:00Z 41.08\n  2026-12-15T03:10:00Z 46.08\n  2026-12-15T03:15:00Z 51.08\n  2026-12-15T03:20:00Z 56.08\n  2026-12-15T03:25:00Z 0.547\n  2026-12-15T03:30:00Z 5.55\n  2026-12-15T03:35:00Z 10.55\n  2026-12-15T03:40:00Z 15.55\n  2026-12-15T03:45:00Z 20.55\n  2026-12-15T03:50:00Z 25.55\n  2026-12-15T03:55:00Z 30.55\n  2026-12-15T04:00:00Z 35.55\n  2026-12-15T04:05:00Z 40.55\n  2026-12-15T04:10:00Z 45.55\n  2026-12-15T04:15:00Z 50.55\n  2026-12-15T04:20:00Z 55.55\n  2026-12-15T04:25:00Z 2.24\n  2026-12-15T04:30:00Z 7.24\n  2026-12-15T04:35:00Z 12.24\n  2026-12-15T04:40:00Z 17.24\n  2026-12-15T04:45:00Z 22.24\n  2026-12-15T04:50:00Z 27.24\n  2026-12-15T04:55:00Z 32.24\n  2026-12-15T05:00:00Z 37.24\n  2026-12-15T05:05:00Z 42.24\n  2026-12-15T05:10:00Z 47.24\n  2026-12-15T05:15:00Z 52.24\n  2026-12-15T05:20:00Z 57.24\n  2026-12-15T05:25:00Z 0.506\n  2026-12-15T05:30:00Z 5.51\n  2026-12-15T05:35:00Z 10.51\n  2026-12-15T05:40:00Z 15.51\n  2026-12-15T05:45:00Z 20.51\n  2026-12-15T05:50:00Z 25.51\n  2026-12-15T05:55:00Z 30.51\n  2026-12-15T06:00:00Z 35.51\n  2026-12-15T06:05:00Z 40.51\n  2026-12-15T06:10:00Z 45.51\n  2026-12-15T06:15:00Z 50.51\n  2026-12-15T06:20:00Z 55.51\n  2026-12-15T06:25:00Z 1.01\n  2026-12-15T06:30:00Z 6.01\n  2026-12-15T06:35:00Z 11.01\n  2026-12-15T06:40:00Z 16.01\n  2026-12-15T06:45:00Z 21.01",
+    "retrieved_at": 1797931432.8968904,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "get_topology",
+    "args": {
+      "component": "cloudsql/orders-db",
+      "depth": 2
+    },
+    "content": "cloudsql/orders-db\n  type: cloud_sql\n  tier: 1\n  owner: commerce-platform\n  description: Order management Postgres (OLTP)\nUPSTREAM (dependencies):\n  (none)\nDOWNSTREAM (dependents / blast radius):\n- datastream/orders-cdc (tier 1, datastream)\n  - bq/raw.orders (tier 1, bigquery_table)",
+    "retrieved_at": 1797931436.8829405,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "search_tickets",
+    "args": {
+      "query": "CHG-5540 orders-db maintenance completed",
+      "limit": 10
+    },
+    "content": "2 ticket(s) matched:\n[CHG-5540] (maintenance, scheduled, created 2026-12-10T05:10:00Z) Cloud SQL maintenance window orders-db\n    components: ['cloudsql/orders-db']\n    Google-scheduled maintenance at 2026-12-15T05:04:00Z. Expected downtime < 2 min.\n[RB-103] (runbook, active, created 2026-10-13T06:50:00Z) Runbook: orders CDC (Datastream) lag\n    components: ['datastream/orders-cdc']\n    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.",
+    "retrieved_at": 1797931436.8832173,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "search_logs",
+    "args": {
+      "contains": "orders-db|orders_db|postgres",
+      "start": "2026-12-15T05:00:00Z",
+      "limit": 25,
+      "order": "oldest"
+    },
+    "content": "0 log entries in [2026-12-15T05:00:00Z, 2026-12-15T06:50:00Z] matching filters. (Unfiltered entries in window: 17; for this component: 17.)",
+    "retrieved_at": 1797931436.8895152,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "search_logs",
+    "args": {
+      "component": "datastream/orders-cdc",
+      "start": "2026-12-15T04:50:00Z",
+      "limit": 25,
+      "order": "oldest"
+    },
+    "content": "7 log entries in [2026-12-15T04:50:00Z, 2026-12-15T06:50:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x7    datastream/orders-cdc ERROR: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up  (first 2026-12-15T05:15:00Z, last 2026-12-15T06:45:00Z)\nENTRIES (oldest 7):\n2026-12-15T05:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T05:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:00:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:15:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:30:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}\n2026-12-15T06:45:00Z ERROR   datastream/orders-cdc: Stream orders-cdc is RUNNING with errors; no events read from source in the last 15 min: Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required  {\"stream\": \"orders-cdc\"}",
+    "retrieved_at": 1797931439.2851696,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "list_changes",
+    "args": {
+      "component": "cloudsql/orders-db",
+      "start": "2026-12-15T03:00:00Z"
+    },
+    "content": "1 change/audit events in [2026-12-15T03:00:00Z, 2026-12-15T06:50:00Z]:\n2026-12-15T05:04:00Z [cloudsql_maintenance] cloudsql/orders-db by cloud-sql-maintenance@system.gserviceaccount.com: Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)  details={\"downtime_seconds\": 95}",
+    "retrieved_at": 1797931456.2278562,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "search_tickets",
+    "args": {
+      "query": "RB-103 runbook orders CDC Datastream lag resume procedure",
+      "limit": 5
+    },
+    "content": "5 ticket(s) matched:\n[RB-103] (runbook, active, created 2026-10-13T06:50:00Z) Runbook: orders CDC (Datastream) lag\n    components: ['datastream/orders-cdc']\n    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.\n[INC-2291] (incident, closed, created 2026-11-16T06:50:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].\n[CHG-5540] (maintenance, scheduled, created 2026-12-10T05:10:00Z) Cloud SQL maintenance window orders-db\n    components: ['cloudsql/orders-db']\n    Google-scheduled maintenance at 2026-12-15T05:04:00Z. Expected downtime < 2 min.\n[RB-101] (runbook, active, created 2026-10-13T06:50:00Z) Runbook: shipment_marts DAG failures\n    components: ['composer/shipment_marts']\n    1) Check task logs in Composer. 2) Check BigQuery job error_result. 3) Check recent merges to sql/ and terraform/iam.tf. 4) Check reservation prod-batch utilisation. Escalation: #data-oncall.\n[RB-102] (runbook, active, created 2026-10-13T06:50:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.",
+    "retrieved_at": 1797931456.2286096,
+    "masked": {
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E25",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "destination": "raw.orders",
+      "start": "2026-12-15T03:00:00Z",
+      "limit": 15
+    },
+    "content": "0 BigQuery jobs in [2026-12-15T03:00:00Z, 2026-12-15T06:50:00Z]; durations: n/a\nERROR PATTERNS:\n  (no errors)\nLATEST 0:\n",
+    "retrieved_at": 1797931456.2372527,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E26",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "start": "2026-12-15T03:00:00Z",
+      "limit": 15
+    },
+    "content": "20 task instances in [2026-12-15T03:00:00Z, 2026-12-15T06:50:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis success: 4\n  shipment_marts.dq_checks success: 4\n  shipment_marts.fct_shipments success: 4\n  shipment_marts.publish_kpis success: 4\n  shipment_marts.stg_scans success: 4\nLATEST 15:\nstart=2026-12-15T04:15:18Z | end=2026-12-15T04:18:15Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=177 | bq_job_id=bqjob_202612150415_00349\nstart=2026-12-15T04:18:20Z | end=2026-12-15T04:22:45Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=265 | bq_job_id=bqjob_202612150418_00350\nstart=2026-12-15T04:22:57Z | end=2026-12-15T04:24:42Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=104 | bq_job_id=bqjob_202612150422_00351\nstart=2026-12-15T04:24:58Z | end=2026-12-15T04:26:23Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=84 | bq_job_id=bqjob_202612150424_00352\nstart=2026-12-15T04:26:37Z | end=2026-12-15T04:27:10Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=32 | bq_job_id=bqjob_202612150426_00353\nstart=2026-12-15T05:15:31Z | end=2026-12-15T05:18:27Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T05:15:00Z | try_number=1 | state=success | duration_s=175 | bq_job_id=bqjob_202612150515_00354\nstart=2026-12-15T05:18:35Z | end=2026-12-15T05:24:29Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T05:15:00Z | try_number=1 | state=success | duration_s=354 | bq_job_id=bqjob_202612150518_00355\nstart=2026-12-15T05:24:46Z | end=2026-12-15T05:27:08Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T05:15:00Z | try_number=1 | state=success | duration_s=141 | bq_job_id=bqjob_202612150524_00356\nstart=2026-12-15T05:27:16Z | end=2026-12-15T05:28:51Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T05:15:00Z | try_number=1 | state=success | duration_s=95 | bq_job_id=bqjob_202612150527_00357\nstart=2026-12-15T05:28:59Z | end=2026-12-15T05:29:42Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T05:15:00Z | try_number=1 | state=success | duration_s=42 | bq_job_id=bqjob_202612150528_00358\nstart=2026-12-15T06:15:10Z | end=2026-12-15T06:18:30Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T06:15:00Z | try_number=1 | state=success | duration_s=200 | bq_job_id=bqjob_202612150615_00359\nstart=2026-12-15T06:18:45Z | end=2026-12-15T06:23:59Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T06:15:00Z | try_number=1 | state=success | duration_s=314 | bq_job_id=bqjob_202612150618_00360\nstart=2026-12-15T06:24:13Z | end=2026-12-15T06:25:51Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T06:15:00Z | try_number=1 | state=success | duration_s=98 | bq_job_id=bqjob_202612150624_00361\nstart=2026-12-15T06:25:59Z | end=2026-12-15T06:27:42Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T06:15:00Z | try_number=1 | state=success | duration_s=102 | bq_job_id=bqjob_202612150625_00362\nstart=2026-12-15T06:27:47Z | end=2026-12-15T06:28:27Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T06:15:00Z | try_number=1 | state=success | duration_s=40 | bq_job_id=bqjob_202612150627_00363",
+    "retrieved_at": 1797931456.2401862,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E27",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "orders-cdc|datastream|resume"
+    },
+    "content": "(no matches)",
+    "retrieved_at": 1797931459.403146,
+    "masked": {},
+    "flags": []
+  }
+]

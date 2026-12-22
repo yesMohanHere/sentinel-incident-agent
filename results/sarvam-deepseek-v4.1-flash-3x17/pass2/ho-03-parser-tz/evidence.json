@@ -1,0 +1,232 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T13:30:00Z\nTelemetry available from 2026-12-10T13:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131229-370\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: no_future_event_ts\",\n  \"fired_at\": \"2026-12-13T12:29:16Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=no_future_event_ts}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Data quality check 'no_future_event_ts' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1797931307.799084,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12131229-370. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12131159-713] 2026-12-13T11:59:16Z cloudrun/eta-api: TLS certificate expiry notice\n    30 min before the triggering alert; no direct dependency; shares upstream composer/shipment_marts, bq/raw.customs_manifest, bq/raw.orders\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1797931307.7994049,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1797931307.799725,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T08:29:16Z",
+      "limit": 25
+    },
+    "content": "1 log entries in [2026-12-13T08:29:16Z, 2026-12-13T13:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    composer/shipment_marts WARNING: DQ check no_future_event_ts on raw.scan_events FAILED: observed=<n> threshold=<n>  (first 2026-12-13T12:28:16Z, last 2026-12-13T12:28:16Z)\nENTRIES (newest 1):\n2026-12-13T12:28:16Z WARNING composer/shipment_marts: DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T12:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1797931307.8084743,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T00:29:16Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-13T00:29:16Z, 2026-12-13T13:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931307.8147874,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T00:29:16Z"
+    },
+    "content": "4 change/audit events in [2026-12-12T00:29:16Z, 2026-12-13T13:30:00Z]:\n2026-12-12T15:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T02:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T10:47:05Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-13T11:40:00Z [deploy] cloudrun/scan-ingestor by cloudbuild@nw-data-prod: Deployed scan-ingestor revision scan-ingestor-00042-pex  details={\"revision\": \"scan-ingestor-00042-pex\", \"commit_message\": \"fix(parser): tolerate naive timestamps from TrackHub sandbox\"}",
+    "retrieved_at": 1797931307.8153236,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T12:29:16Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-12T12:29:16Z, 2026-12-13T13:30:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797931307.8165607,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "repo_log",
+    "args": {
+      "since": "2026-12-12T00:00:00Z",
+      "limit": 20
+    },
+    "content": "commit e12688e3c74effadaf4f1b39c11d7d3f5329a2e8\nAuthor: Diego Alvarez <[MASKED:email]>\nDate: 2026-12-13T08:40:00+00:00\n\n    fix(parser): tolerate naive timestamps from TrackHub sandbox\n\n\n ingestion/scan_ingestor/parser.py | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "retrieved_at": 1797931310.5472577,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_show",
+    "args": {
+      "commit": "e12688e3c74effadaf4f1b39c11d7d3f5329a2e8"
+    },
+    "content": "commit e12688e3c74effadaf4f1b39c11d7d3f5329a2e8\nAuthor: Diego Alvarez <[MASKED:email]>\nDate: 2026-12-13T08:40:00+00:00\n\n    fix(parser): tolerate naive timestamps from TrackHub sandbox\n\n\ndiff --git a/ingestion/scan_ingestor/parser.py b/ingestion/scan_ingestor/parser.py\nindex 9e45397..9730ea7 100644\n--- a/ingestion/scan_ingestor/parser.py\n+++ b/ingestion/scan_ingestor/parser.py\n@@ -5,7 +5,7 @@ from datetime import datetime, timezone\n \n def parse_ts(value: str) -> str:\n     # TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30\n-    return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat()\n+    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()\n \n \n def parse_event(raw: dict) -> bytes:\n",
+    "retrieved_at": 1797931311.4422185,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', event_ts) AS hr, count(*) AS n, min(event_ts) AS min_ts, max(event_ts) AS max_ts FROM raw.scan_events WHERE event_ts > TIMESTAMP '2026-12-13 13:30:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "7 row(s)\nhr | n | min_ts | max_ts\n2026-12-13 13:00:00 | 18 | 2026-12-13 13:30:13 | 2026-12-13 13:59:27\n2026-12-13 14:00:00 | 11 | 2026-12-13 14:00:23 | 2026-12-13 14:23:22\n2026-12-13 17:00:00 | 29 | 2026-12-13 17:07:32 | 2026-12-13 17:58:59\n2026-12-13 18:00:00 | 28 | 2026-12-13 18:00:51 | 2026-12-13 18:54:03\n2026-12-13 19:00:00 | 6 | 2026-12-13 19:35:41 | 2026-12-13 19:52:27\n2026-12-13 20:00:00 | 11 | 2026-12-13 20:07:09 | 2026-12-13 20:57:42\n2026-12-13 21:00:00 | 7 | 2026-12-13 21:00:47 | 2026-12-13 21:23:00",
+    "retrieved_at": 1797931311.4481401,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 24875 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T13:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797931314.1966546,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT * FROM raw.scan_events WHERE event_ts > TIMESTAMP '2026-12-13 13:30:00' ORDER BY event_ts LIMIT 5"
+    },
+    "content": "5 row(s)\nevent_id | tracking_id | event_type | event_ts | facility | ingest_ts | payload_version\nevt-046767-0 | NW9100046767 | PICKED_UP | 2026-12-13 13:30:13 | CDG | 2026-12-13 12:38:38 | 3.0\nevt-042231-2 | NW9100042231 | OUT_FOR_DELIVERY | 2026-12-13 13:31:52 | CDG | 2026-12-13 12:36:07 | 3.0\nevt-046606-0 | NW9100046606 | PICKED_UP | 2026-12-13 13:34:26 | FRA | 2026-12-13 12:37:05 | 3.0\nevt-041993-3 | NW9100041993 | DELIVERED | 2026-12-13 13:34:31 | CDG | 2026-12-13 12:35:47 | 3.0\nevt-041804-3 | NW9100041804 | DELIVERED | 2026-12-13 13:34:55 | FRA | 2026-12-13 12:37:32 | 3.0",
+    "retrieved_at": 1797931314.2084548,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS ingest_hr, count(*) AS n, min(event_ts) AS min_evt, max(event_ts) AS max_evt, min(epoch(event_ts)-epoch(ingest_ts))/60 AS min_delta_min, max(epoch(event_ts)-epoch(ingest_ts))/60 AS max_delta_min, count(*) FILTER (WHERE event_ts > ingest_ts + INTERVAL 5 MINUTE) AS future_rows FROM raw.scan_events WHERE ingest_ts >= TIMESTAMP '2026-12-13 09:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "5 row(s)\ningest_hr | n | min_evt | max_evt | min_delta_min | max_delta_min | future_rows\n2026-12-13 09:00:00 | 127 | 2026-12-13 08:55:22 | 2026-12-13 09:54:38 | -9.[MASKED:card] | -1.[MASKED:card] | 0\n2026-12-13 10:00:00 | 117 | 2026-12-13 09:57:49 | 2026-12-13 10:54:43 | -9.[MASKED:card] | -0.6 | 0\n2026-12-13 11:00:00 | 125 | 2026-12-13 03:37:31 | 2026-12-13 19:52:27 | -488.[MASKED:card] | 477.[MASKED:card] | 21\n2026-12-13 12:00:00 | 146 | 2026-12-13 04:01:01 | 2026-12-13 20:46:22 | -488.[MASKED:card] | 476.[MASKED:card] | 70\n2026-12-13 13:00:00 | 66 | 2026-12-13 04:58:26 | 2026-12-13 21:23:00 | -486.[MASKED:card] | 477.[MASKED:card] | 36",
+    "retrieved_at": 1797931316.781747,
+    "masked": {
+      "card": 9
+    },
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT facility, payload_version, count(*) AS n, count(*) FILTER (WHERE event_ts > ingest_ts + INTERVAL 5 MINUTE) AS future_rows FROM raw.scan_events WHERE ingest_ts >= TIMESTAMP '2026-12-13 09:00:00' GROUP BY 1,2 ORDER BY 1,2"
+    },
+    "content": "10 row(s)\nfacility | payload_version | n | future_rows\nATL | 3.0 | 57 | 0\nBOM | 3.0 | 50 | 29\nCDG | 3.0 | 55 | 17\nDEL | 3.0 | 62 | 28\nEWR | 3.0 | 65 | 0\nFRA | 3.0 | 67 | 29\nHKG | 3.0 | 50 | 24\nLAX | 3.0 | 56 | 0\nMEM | 3.0 | 66 | 0\nORD | 3.0 | 53 | 0",
+    "retrieved_at": 1797931316.7832856,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT facility, count(*) AS n, count(*) FILTER (WHERE epoch(event_ts)-epoch(ingest_ts) > 1800) AS ahead_gt30m, count(*) FILTER (WHERE epoch(event_ts)-epoch(ingest_ts) < -1800) AS behind_gt30m, round(avg(epoch(event_ts)-epoch(ingest_ts))/60,1) AS avg_delta_min FROM raw.scan_events WHERE ingest_ts >= TIMESTAMP '2026-12-13 11:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "10 row(s)\nfacility | n | ahead_gt30m | behind_gt30m | avg_delta_min\nATL | 32 | 0 | 22 | -211.2\nBOM | 34 | 29 | 0 | 276.8\nCDG | 27 | 17 | 0 | 33.0\nDEL | 37 | 28 | 0 | 244.8\nEWR | 37 | 0 | 29 | -240.4\nFRA | 42 | 29 | 0 | 36.5\nHKG | 28 | 24 | 0 | 406.7\nLAX | 38 | 0 | 28 | -358.8\nMEM | 36 | 0 | 27 | -275.1\nORD | 26 | 0 | 20 | -282.4",
+    "retrieved_at": 1797931320.1393716,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1797931320.1746383,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "no_future_event_ts|parse_ts"
+    },
+    "content": "HEAD:ingestion/scan_ingestor/parser.py:6:def parse_ts(value: str) -> str:\nHEAD:ingestion/scan_ingestor/parser.py:16:        \"event_ts\": parse_ts(raw[\"occurred_at\"]),\n",
+    "retrieved_at": 1797931324.4691243,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SHOW ALL TABLES"
+    },
+    "content": "7 row(s)\ndatabase | schema | name | column_names | column_types | temporary\nwarehouse | mart | delivery_kpis | ['kpi_hour', 'shipments', 'delivered', 'on_time_rate', 'avg_transit_hours', 'computed_at'] | ['TIMESTAMP', 'BIGINT', 'BIGINT', 'DOUBLE', 'DOUBLE', 'TIMESTAMP'] | False\nwarehouse | mart | fct_shipments | ['tracking_id', 'order_id', 'service_level', 'first_scan_ts', 'last_scan_ts', 'last_event_type', 'delivered_ts', 'promised_delivery_ts', 'on_time', 'hs_code', 'updated_at'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'BOOLEAN', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | ops | dq_results | ['run_ts', 'check_name', 'table_name', 'status', 'observed', 'threshold', 'dag_run_id'] | ['TIMESTAMP', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'DOUBLE', 'DOUBLE', 'VARCHAR'] | False\nwarehouse | raw | customs_manifest | ['manifest_date', 'tracking_id', 'hs_code', 'declared_value_usd', 'origin_country', 'dest_country', '_load_ts'] | ['DATE', 'VARCHAR', 'VARCHAR', 'DOUBLE', 'VARCHAR', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | raw | orders | ['order_id', 'tracking_id', 'customer_email', 'customer_phone', 'service_level', 'promised_delivery_ts', 'created_ts', 'origin_country', 'dest_country', '_cdc_ts'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'VARCHAR', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | raw | scan_events | ['event_id', 'tracking_id', 'event_type', 'event_ts', 'facility', 'ingest_ts', 'payload_version'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'VARCHAR', 'TIMESTAMP', 'VARCHAR'] | False\nwarehouse | raw | scan_events_dlq | ['ingest_ts', 'error', 'raw_payload'] | ['TIMESTAMP', 'VARCHAR', 'VARCHAR'] | False",
+    "retrieved_at": 1797931324.4798589,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT count(*) AS total, count(*) FILTER (WHERE updated_at >= TIMESTAMP '2026-12-13 11:40:00') AS updated_since_deploy, count(*) FILTER (WHERE last_scan_ts > TIMESTAMP '2026-12-13 13:30:00') AS future_last_scan, count(*) FILTER (WHERE delivered_ts > TIMESTAMP '2026-12-13 13:30:00') AS future_delivered, count(*) FILTER (WHERE on_time = FALSE AND updated_at >= TIMESTAMP '2026-12-13 11:40:00') AS ontime_false_since_deploy, max(last_scan_ts) AS max_last_scan FROM mart.fct_shipments"
+    },
+    "content": "1 row(s)\ntotal | updated_since_deploy | future_last_scan | future_delivered | ontime_false_since_deploy | max_last_scan\n3383 | 3383 | 100 | 26 | 1376 | 2026-12-13 21:13:07",
+    "retrieved_at": 1797931328.0773122,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT run_ts, check_name, table_name, status, observed, threshold FROM ops.dq_results WHERE run_ts >= TIMESTAMP '2026-12-13 00:00:00' ORDER BY run_ts DESC, check_name LIMIT 30"
+    },
+    "content": "30 row(s)\nrun_ts | check_name | table_name | status | observed | threshold\n2026-12-13 12:28:16 | freshness_scans | raw.scan_events | PASS | 9.1 | 30.0\n2026-12-13 12:28:16 | no_future_event_ts | raw.scan_events | FAIL | 42.0 | 0.0\n2026-12-13 12:28:16 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 12:28:16 | row_count_fct | mart.fct_shipments | PASS | 3383.0 | 3413.0\n2026-12-13 12:28:16 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 11:28:46 | freshness_scans | raw.scan_events | PASS | 9.2 | 30.0\n2026-12-13 11:28:46 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 11:28:46 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 11:28:46 | row_count_fct | mart.fct_shipments | PASS | 3371.0 | 3413.0\n2026-12-13 11:28:46 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 10:28:06 | freshness_scans | raw.scan_events | PASS | 8.4 | 30.0\n2026-12-13 10:28:06 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 10:28:06 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 10:28:06 | row_count_fct | mart.fct_shipments | PASS | 3364.0 | 3413.0\n2026-12-13 10:28:06 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 09:29:45 | freshness_scans | raw.scan_events | PASS | 10.2 | 30.0\n2026-12-13 09:29:45 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 09:29:45 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 09:29:45 | row_count_fct | mart.fct_shipments | PASS | 3375.0 | 3413.0\n2026-12-13 09:29:45 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 08:29:36 | freshness_scans | raw.scan_events | PASS | 10.4 | 30.0\n2026-12-13 08:29:36 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 08:29:36 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 08:29:36 | row_count_fct | mart.fct_shipments | PASS | 3367.0 | 3415.0\n2026-12-13 08:29:36 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 07:27:55 | freshness_scans | raw.scan_events | PASS | 8.3 | 30.0\n2026-12-13 07:27:55 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0\n2026-12-13 07:27:55 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02\n2026-12-13 07:27:55 | row_count_fct | mart.fct_shipments | PASS | 3375.0 | 3417.0\n2026-12-13 07:27:55 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0",
+    "retrieved_at": 1797931328.0923674,
+    "masked": {},
+    "flags": []
+  }
+]

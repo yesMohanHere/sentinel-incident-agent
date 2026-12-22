@@ -21,6 +21,7 @@ Timestamps may be any ISO-8601 form (`2026-12-16T03:20:00Z`, `2026-12-16 08:50:0
 | File | Required | What it holds | Tools that use it |
 |---|---|---|---|
 | `alert.json` | **yes** | the abnormal signal | `get_alert`, the triage step |
+| `alerts.jsonl` | no | other alerts that fired around the same time | `list_alerts`, the triage step |
 | `manifest.json` | no | platform name, observation window, optional `repo_path` | investigation clock |
 | `catalog.yaml` | no | components, dependencies, tiers, SLAs | `get_topology`, component-name checks |
 | `logs.jsonl` | no | log entries | `search_logs` |
@@ -45,6 +46,10 @@ Timestamps may be any ISO-8601 form (`2026-12-16T03:20:00Z`, `2026-12-16 08:50:0
  "metric": "custom.googleapis.com/dq/revenue_ratio_to_median", "condition": "value > 3 for 5 minutes",
  "observed_value": 4312.89, "description": "Daily USD revenue is far outside its 28-day median."}
 ```
+
+If several alerts fired, put the others in `alerts.jsonl` (one per line, **`alert_id`** and **`fired_at`** required, otherwise
+the same fields), or make `alert.json` a list. The earliest alert in `alert.json` starts the investigation. The agent decides
+for each other alert whether it belongs to the same incident.
 
 Any JSON object is accepted. `fired_at`, `resource` and `description` are recommended. When `resource` is a catalog
 component id, triage loads its topology. When `metric` and `resource` match a series in `metrics.csv`, triage

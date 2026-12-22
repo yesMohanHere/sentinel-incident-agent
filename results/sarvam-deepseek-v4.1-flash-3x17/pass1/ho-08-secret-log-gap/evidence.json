@@ -1,0 +1,337 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T17:17:00Z\nTelemetry available from 2026-12-10T17:17:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131640-202\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"raw.scan_events ingest freshness\",\n  \"fired_at\": \"2026-12-13T16:41:00Z\",\n  \"resource\": \"bq/raw.scan_events\",\n  \"metric\": \"custom.googleapis.com/table/freshness_minutes\",\n  \"condition\": \"value > 30 minutes for 10 minutes\",\n  \"observed_value\": 35.2,\n  \"monitoring_priority_label\": \"P1\",\n  \"description\": \"No new rows in raw.scan_events for over 30 minutes.\"\n}",
+    "retrieved_at": 1797931225.2567134,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12131640-202. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12131629-713] 2026-12-13T16:29:00Z cloudrun/eta-api: TLS certificate expiry notice\n    12 min before the triggering alert; downstream of the triggering resource (3 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1797931225.2569995,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/raw.scan_events",
+      "depth": 3
+    },
+    "content": "bq/raw.scan_events\n  type: bigquery_table\n  tier: 1\n  owner: ingestion\n  description: Raw carrier scan events\n  code/config: contracts/scan_events.yaml\n  SLA: ingest lag under 30 minutes\nUPSTREAM (dependencies):\n- dataflow/scan-stream (tier 1, dataflow_job)\n  - pubsub/scan-events (tier 1, pubsub_topic)\n    - cloudrun/scan-ingestor (tier 1, cloud_run_service)\nDOWNSTREAM (dependents / blast radius):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/mart.fct_shipments (tier 1, bigquery_table)\n  - bq/mart.delivery_kpis (tier 1, bigquery_table)\n  - bq/ops.dq_results (tier 2, bigquery_table)\n    - cloudrun/eta-api (tier 1, cloud_run_service)\n    - looker/ontime-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1797931225.2573185,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/raw.scan_events",
+      "start": "2026-12-13T10:41:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\nwindow [2026-12-13T10:41:00Z, 2026-12-13T17:17:00Z], 79 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=70.20 mean=6.68 last=70.20 at 2026-12-13T17:15:00Z\nanomalous points (robust z>5): 15; first at 2026-12-13T16:05:00Z value=0.2; last at 2026-12-13T17:15:00Z value=70.20; peak=70.20\nseries (downsampled):\n  2026-12-13T10:45:00Z 0.00\n  2026-12-13T10:55:00Z 0.00\n  2026-12-13T11:05:00Z 0.00\n  2026-12-13T11:15:00Z 0.00\n  2026-12-13T11:25:00Z 0.00\n  2026-12-13T11:35:00Z 0.00\n  2026-12-13T11:45:00Z 0.00\n  2026-12-13T11:55:00Z 0.00\n  2026-12-13T12:05:00Z 0.00\n  2026-12-13T12:15:00Z 0.00\n  2026-12-13T12:25:00Z 0.00\n  2026-12-13T12:35:00Z 0.00\n  2026-12-13T12:45:00Z 0.00\n  2026-12-13T12:55:00Z 0.00\n  2026-12-13T13:05:00Z 0.00\n  2026-12-13T13:15:00Z 0.00\n  2026-12-13T13:25:00Z 0.00\n  2026-12-13T13:35:00Z 0.00\n  2026-12-13T13:45:00Z 0.00\n  2026-12-13T13:55:00Z 0.00\n  2026-12-13T14:05:00Z 0.00\n  2026-12-13T14:15:00Z 0.00\n  2026-12-13T14:25:00Z 0.00\n  2026-12-13T14:35:00Z 0.00\n  2026-12-13T14:45:00Z 0.00\n  2026-12-13T14:55:00Z 0.00\n  2026-12-13T15:05:00Z 0.00\n  2026-12-13T15:15:00Z 0.00\n  2026-12-13T15:25:00Z 0.00\n  2026-12-13T15:35:00Z 0.00\n  2026-12-13T15:45:00Z 0.00\n  2026-12-13T15:55:00Z 0.00\n  2026-12-13T16:05:00Z 0.2\n  2026-12-13T16:15:00Z 10.20\n  2026-12-13T16:25:00Z 20.20\n  2026-12-13T16:35:00Z 30.20\n  2026-12-13T16:45:00Z 40.20\n  2026-12-13T16:55:00Z 50.20\n  2026-12-13T17:05:00Z 60.20\n  2026-12-13T17:15:00Z 70.20",
+    "retrieved_at": 1797931225.2587185,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T12:41:00Z",
+      "limit": 25
+    },
+    "content": "0 log entries in [2026-12-13T12:41:00Z, 2026-12-13T17:17:00Z] matching filters. (Unfiltered entries in window: 27; for this component: 27.)",
+    "retrieved_at": 1797931225.2703772,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T04:41:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-13T04:41:00Z, 2026-12-13T17:17:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931225.276758,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T04:41:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-12T04:41:00Z, 2026-12-13T17:17:00Z]:\n2026-12-12T14:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)\n2026-12-12T19:29:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T06:17:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T12:35:06Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797931225.2772439,
+    "masked": {
+      "kv_secret": 2
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T16:41:00Z"
+    },
+    "content": "[ONGOING] Google Cloud / Cloud Logging (us-central1) 2026-12-13T15:42:00Z -> ongoing: Delayed or missing log entries for Cloud Run services in us-central1\n    updates: We are investigating reports of missing log entries and log-based metrics for Cloud Run.",
+    "retrieved_at": 1797931225.278522,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "scan"
+    },
+    "content": "Available time series (metric | resource):\nbigquery.googleapis.com/storage/rows_inserted | bq/raw.scan_events\ncustom.googleapis.com/table/dlq_rows | bq/raw.scan_events_dlq\ncustom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\ndataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream\ndataflow.googleapis.com/job/system_lag | dataflow/scan-stream\nlogging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx\npubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events\npubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events",
+    "retrieved_at": 1797931229.543725,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "search_logs",
+    "args": {
+      "component": "scan-ingestor",
+      "start": "2026-12-13T15:00:00Z",
+      "order": "oldest",
+      "limit": 30
+    },
+    "content": "2 log entries in [2026-12-13T15:00:00Z, 2026-12-13T17:17:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    cloudrun/scan-ingestor INFO: Poll complete: fetched=<n> published=<n> cursor_lag_s=<n>  (first 2026-12-13T15:00:00Z, last 2026-12-13T15:30:00Z)\nENTRIES (oldest 2):\n2026-12-13T15:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=17 published=17 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T15:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=18 published=18 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}",
+    "retrieved_at": 1797931229.548311,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25252 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T17:17:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797931229.554007,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_events_published",
+      "resource": "cloudrun/scan-ingestor",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 21 points (5 min resolution)\nbaseline (24h before window start): median=12.00 MAD=3.00 n=288\nin window: min=9.00 max=22.00 mean=14.29 last=12.00 at 2026-12-13T15:40:00Z\nNO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 20.00\n  2026-12-13T14:05:00Z 11.00\n  2026-12-13T14:10:00Z 11.00\n  2026-12-13T14:15:00Z 12.00\n  2026-12-13T14:20:00Z 12.00\n  2026-12-13T14:25:00Z 16.00\n  2026-12-13T14:30:00Z 22.00\n  2026-12-13T14:35:00Z 11.00\n  2026-12-13T14:40:00Z 9.00\n  2026-12-13T14:45:00Z 9.00\n  2026-12-13T14:50:00Z 12.00\n  2026-12-13T14:55:00Z 14.00\n  2026-12-13T15:00:00Z 17.00\n  2026-12-13T15:05:00Z 17.00\n  2026-12-13T15:10:00Z 15.00\n  2026-12-13T15:15:00Z 16.00\n  2026-12-13T15:20:00Z 20.00\n  2026-12-13T15:25:00Z 11.00\n  2026-12-13T15:30:00Z 18.00\n  2026-12-13T15:35:00Z 15.00\n  2026-12-13T15:40:00Z 12.00",
+    "retrieved_at": 1797931231.6379983,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_upstream_responses",
+      "resource": "cloudrun/scan-ingestor;code_class=4xx",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 21 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z\nNO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 0.00\n  2026-12-13T14:05:00Z 0.00\n  2026-12-13T14:10:00Z 0.00\n  2026-12-13T14:15:00Z 0.00\n  2026-12-13T14:20:00Z 0.00\n  2026-12-13T14:25:00Z 0.00\n  2026-12-13T14:30:00Z 0.00\n  2026-12-13T14:35:00Z 0.00\n  2026-12-13T14:40:00Z 0.00\n  2026-12-13T14:45:00Z 0.00\n  2026-12-13T14:50:00Z 0.00\n  2026-12-13T14:55:00Z 0.00\n  2026-12-13T15:00:00Z 0.00\n  2026-12-13T15:05:00Z 0.00\n  2026-12-13T15:10:00Z 0.00\n  2026-12-13T15:15:00Z 0.00\n  2026-12-13T15:20:00Z 0.00\n  2026-12-13T15:25:00Z 0.00\n  2026-12-13T15:30:00Z 0.00\n  2026-12-13T15:35:00Z 0.00\n  2026-12-13T15:40:00Z 0.00",
+    "retrieved_at": 1797931231.6389394,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_upstream_responses",
+      "resource": "cloudrun/scan-ingestor;code_class=5xx",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 21 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z\nNO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 0.00\n  2026-12-13T14:05:00Z 0.00\n  2026-12-13T14:10:00Z 0.00\n  2026-12-13T14:15:00Z 0.00\n  2026-12-13T14:20:00Z 0.00\n  2026-12-13T14:25:00Z 0.00\n  2026-12-13T14:30:00Z 0.00\n  2026-12-13T14:35:00Z 0.00\n  2026-12-13T14:40:00Z 0.00\n  2026-12-13T14:45:00Z 0.00\n  2026-12-13T14:50:00Z 0.00\n  2026-12-13T14:55:00Z 0.00\n  2026-12-13T15:00:00Z 0.00\n  2026-12-13T15:05:00Z 0.00\n  2026-12-13T15:10:00Z 0.00\n  2026-12-13T15:15:00Z 0.00\n  2026-12-13T15:20:00Z 0.00\n  2026-12-13T15:25:00Z 0.00\n  2026-12-13T15:30:00Z 0.00\n  2026-12-13T15:35:00Z 0.00\n  2026-12-13T15:40:00Z 0.00",
+    "retrieved_at": 1797931231.6398656,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "get_metric",
+    "args": {
+      "metric": "dataflow.googleapis.com/job/system_lag",
+      "resource": "dataflow/scan-stream",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "dataflow.googleapis.com/job/system_lag | dataflow/scan-stream\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 40 points (5 min resolution)\nbaseline (24h before window start): median=17.05 MAD=4.10 n=288\nin window: min=8.41 max=24.86 mean=16.24 last=8.46 at 2026-12-13T17:15:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 15.44\n  2026-12-13T14:05:00Z 23.34\n  2026-12-13T14:10:00Z 16.38\n  2026-12-13T14:15:00Z 14.45\n  2026-12-13T14:20:00Z 22.49\n  2026-12-13T14:25:00Z 21.41\n  2026-12-13T14:30:00Z 15.22\n  2026-12-13T14:35:00Z 9.45\n  2026-12-13T14:40:00Z 10.63\n  2026-12-13T14:45:00Z 12.68\n  2026-12-13T14:50:00Z 16.45\n  2026-12-13T14:55:00Z 22.24\n  2026-12-13T15:00:00Z 24.75\n  2026-12-13T15:05:00Z 12.56\n  2026-12-13T15:10:00Z 16.28\n  2026-12-13T15:15:00Z 24.86\n  2026-12-13T15:20:00Z 12.88\n  2026-12-13T15:25:00Z 15.38\n  2026-12-13T15:30:00Z 23.12\n  2026-12-13T15:35:00Z 13.45\n  2026-12-13T15:40:00Z 13.86\n  2026-12-13T15:45:00Z 17.36\n  2026-12-13T15:50:00Z 13.11\n  2026-12-13T15:55:00Z 11.84\n  2026-12-13T16:00:00Z 13.84\n  2026-12-13T16:05:00Z 11.79\n  2026-12-13T16:10:00Z 24.27\n  2026-12-13T16:15:00Z 21.88\n  2026-12-13T16:20:00Z 8.91\n  2026-12-13T16:25:00Z 18.42\n  2026-12-13T16:30:00Z 15.74\n  2026-12-13T16:35:00Z 15.72\n  2026-12-13T16:40:00Z 9.71\n  2026-12-13T16:45:00Z 8.41\n  2026-12-13T16:50:00Z 15.80\n  2026-12-13T16:55:00Z 19.81\n  2026-12-13T17:00:00Z 14.41\n  2026-12-13T17:05:00Z 23.16\n  2026-12-13T17:10:00Z 19.62\n  2026-12-13T17:15:00Z 8.46",
+    "retrieved_at": 1797931231.641107,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "get_metric",
+    "args": {
+      "metric": "pubsub.googleapis.com/subscription/num_undelivered_messages",
+      "resource": "pubsub/scan-events",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "pubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 40 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 0.00\n  2026-12-13T14:05:00Z 0.00\n  2026-12-13T14:10:00Z 0.00\n  2026-12-13T14:15:00Z 0.00\n  2026-12-13T14:20:00Z 0.00\n  2026-12-13T14:25:00Z 0.00\n  2026-12-13T14:30:00Z 0.00\n  2026-12-13T14:35:00Z 0.00\n  2026-12-13T14:40:00Z 0.00\n  2026-12-13T14:45:00Z 0.00\n  2026-12-13T14:50:00Z 0.00\n  2026-12-13T14:55:00Z 0.00\n  2026-12-13T15:00:00Z 0.00\n  2026-12-13T15:05:00Z 0.00\n  2026-12-13T15:10:00Z 0.00\n  2026-12-13T15:15:00Z 0.00\n  2026-12-13T15:20:00Z 0.00\n  2026-12-13T15:25:00Z 0.00\n  2026-12-13T15:30:00Z 0.00\n  2026-12-13T15:35:00Z 0.00\n  2026-12-13T15:40:00Z 0.00\n  2026-12-13T15:45:00Z 0.00\n  2026-12-13T15:50:00Z 0.00\n  2026-12-13T15:55:00Z 0.00\n  2026-12-13T16:00:00Z 0.00\n  2026-12-13T16:05:00Z 0.00\n  2026-12-13T16:10:00Z 0.00\n  2026-12-13T16:15:00Z 0.00\n  2026-12-13T16:20:00Z 0.00\n  2026-12-13T16:25:00Z 0.00\n  2026-12-13T16:30:00Z 0.00\n  2026-12-13T16:35:00Z 0.00\n  2026-12-13T16:40:00Z 0.00\n  2026-12-13T16:45:00Z 0.00\n  2026-12-13T16:50:00Z 0.00\n  2026-12-13T16:55:00Z 0.00\n  2026-12-13T17:00:00Z 0.00\n  2026-12-13T17:05:00Z 0.00\n  2026-12-13T17:10:00Z 0.00\n  2026-12-13T17:15:00Z 0.00",
+    "retrieved_at": 1797931231.642288,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_cursor_lag_seconds",
+      "resource": "cloudrun/scan-ingestor",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 21 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z\nNO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 0.00\n  2026-12-13T14:05:00Z 0.00\n  2026-12-13T14:10:00Z 0.00\n  2026-12-13T14:15:00Z 0.00\n  2026-12-13T14:20:00Z 0.00\n  2026-12-13T14:25:00Z 0.00\n  2026-12-13T14:30:00Z 0.00\n  2026-12-13T14:35:00Z 0.00\n  2026-12-13T14:40:00Z 0.00\n  2026-12-13T14:45:00Z 0.00\n  2026-12-13T14:50:00Z 0.00\n  2026-12-13T14:55:00Z 0.00\n  2026-12-13T15:00:00Z 0.00\n  2026-12-13T15:05:00Z 0.00\n  2026-12-13T15:10:00Z 0.00\n  2026-12-13T15:15:00Z 0.00\n  2026-12-13T15:20:00Z 0.00\n  2026-12-13T15:25:00Z 0.00\n  2026-12-13T15:30:00Z 0.00\n  2026-12-13T15:35:00Z 0.00\n  2026-12-13T15:40:00Z 0.00",
+    "retrieved_at": 1797931231.643202,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "cloudrun/scan-ingestor"
+    },
+    "content": "Available time series (metric | resource):\nlogging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx",
+    "retrieved_at": 1797931233.9960275,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS hr, count(*) AS rows, max(ingest_ts) AS max_ingest, max(event_ts) AS max_event FROM raw.scan_events WHERE ingest_ts > '2026-12-13 00:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "17 row(s)\nhr | rows | max_ingest | max_event\n2026-12-13 00:00:00 | 155 | 2026-12-13 00:59:39 | 2026-12-13 00:54:43\n2026-12-13 01:00:00 | 158 | 2026-12-13 01:59:49 | 2026-12-13 01:54:54\n2026-12-13 02:00:00 | 135 | 2026-12-13 02:59:48 | 2026-12-13 02:54:50\n2026-12-13 03:00:00 | 114 | 2026-12-13 03:59:40 | 2026-12-13 03:54:53\n2026-12-13 04:00:00 | 123 | 2026-12-13 04:59:40 | 2026-12-13 04:54:57\n2026-12-13 05:00:00 | 116 | 2026-12-13 05:59:42 | 2026-12-13 05:53:54\n2026-12-13 06:00:00 | 138 | 2026-12-13 06:59:36 | 2026-12-13 06:54:34\n2026-12-13 07:00:00 | 115 | 2026-12-13 07:59:27 | 2026-12-13 07:54:30\n2026-12-13 08:00:00 | 112 | 2026-12-13 08:59:43 | 2026-12-13 08:53:48\n2026-12-13 09:00:00 | 131 | 2026-12-13 09:59:27 | 2026-12-13 09:54:51\n2026-12-13 10:00:00 | 145 | 2026-12-13 10:59:25 | 2026-12-13 10:53:12\n2026-12-13 11:00:00 | 142 | 2026-12-13 11:59:02 | 2026-12-13 11:54:51\n2026-12-13 12:00:00 | 129 | 2026-12-13 12:59:34 | 2026-12-13 12:54:34\n2026-12-13 13:00:00 | 158 | 2026-12-13 13:59:38 | 2026-12-13 13:54:56\n2026-12-13 14:00:00 | 159 | 2026-12-13 14:59:03 | 2026-12-13 14:54:59\n2026-12-13 15:00:00 | 180 | 2026-12-13 15:59:44 | 2026-12-13 15:54:54\n2026-12-13 16:00:00 | 18 | 2026-12-13 16:04:48 | 2026-12-13 15:59:33",
+    "retrieved_at": 1797931234.0017447,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "search_tickets",
+    "args": {
+      "query": "trackhub OR scan-ingestor OR \"scan events\"",
+      "limit": 10
+    },
+    "content": "4 ticket(s) matched:\n[RB-102] (runbook, active, created 2026-10-11T17:17:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.\n[INC-2330] (incident, closed, created 2026-12-04T17:17:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)\n[CHG-5521] (change, open, created 2026-12-12T13:02:00Z) Quarterly rotation of TrackHub API key\n    components: ['secret/trackhub-api-key', 'cloudrun/scan-ingestor']\n    Security rotation. New key stored as trackhub-api-key version 7. Vendor will revoke the previous key at 2026-12-13T16:02:00Z. Action for ingestion team: update consumers to the new version before revocation.\n[INC-2291] (incident, closed, created 2026-11-14T17:17:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].",
+    "retrieved_at": 1797931234.0047889,
+    "masked": {
+      "bearer": 1,
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "get_metric",
+    "args": {
+      "metric": "bigquery.googleapis.com/storage/rows_inserted",
+      "resource": "bq/raw.scan_events",
+      "start": "2026-12-13T14:00:00Z"
+    },
+    "content": "bigquery.googleapis.com/storage/rows_inserted | bq/raw.scan_events\nwindow [2026-12-13T14:00:00Z, 2026-12-13T17:17:00Z], 40 points (5 min resolution)\nbaseline (24h before window start): median=12.00 MAD=3.00 n=288\nin window: min=0.00 max=22.00 mean=8.93 last=0.00 at 2026-12-13T17:15:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-13T14:00:00Z 20.00\n  2026-12-13T14:05:00Z 11.00\n  2026-12-13T14:10:00Z 11.00\n  2026-12-13T14:15:00Z 12.00\n  2026-12-13T14:20:00Z 12.00\n  2026-12-13T14:25:00Z 16.00\n  2026-12-13T14:30:00Z 22.00\n  2026-12-13T14:35:00Z 11.00\n  2026-12-13T14:40:00Z 9.00\n  2026-12-13T14:45:00Z 9.00\n  2026-12-13T14:50:00Z 12.00\n  2026-12-13T14:55:00Z 14.00\n  2026-12-13T15:00:00Z 17.00\n  2026-12-13T15:05:00Z 17.00\n  2026-12-13T15:10:00Z 15.00\n  2026-12-13T15:15:00Z 16.00\n  2026-12-13T15:20:00Z 20.00\n  2026-12-13T15:25:00Z 11.00\n  2026-12-13T15:30:00Z 18.00\n  2026-12-13T15:35:00Z 15.00\n  2026-12-13T15:40:00Z 12.00\n  2026-12-13T15:45:00Z 8.00\n  2026-12-13T15:50:00Z 10.00\n  2026-12-13T15:55:00Z 21.00\n  2026-12-13T16:00:00Z 18.00\n  2026-12-13T16:05:00Z 0.00\n  2026-12-13T16:10:00Z 0.00\n  2026-12-13T16:15:00Z 0.00\n  2026-12-13T16:20:00Z 0.00\n  2026-12-13T16:25:00Z 0.00\n  2026-12-13T16:30:00Z 0.00\n  2026-12-13T16:35:00Z 0.00\n  2026-12-13T16:40:00Z 0.00\n  2026-12-13T16:45:00Z 0.00\n  2026-12-13T16:50:00Z 0.00\n  2026-12-13T16:55:00Z 0.00\n  2026-12-13T17:00:00Z 0.00\n  2026-12-13T17:05:00Z 0.00\n  2026-12-13T17:10:00Z 0.00\n  2026-12-13T17:15:00Z 0.00",
+    "retrieved_at": 1797931234.006121,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "config/ingestor.yaml"
+    },
+    "content": "# scan-ingestor runtime configuration (deployed to Cloud Run service scan-ingestor)\napi:\n  base_url: https://api.trackhub.example.com\n  secret_name: trackhub-api-key\n  secret_version: \"6\"\n  page_size: 500\n  timeout_s: 20\n  poll_concurrency: 4\npoll_interval_s: 300\npubsub:\n  topic: scan-events\n",
+    "retrieved_at": 1797931234.9067013,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "get_service_health",
+    "args": {
+      "service": "trackhub",
+      "start": "2026-12-12T16:41:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-12T16:41:00Z, 2026-12-13T17:17:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797931253.114663,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "search_logs",
+    "args": {
+      "contains": "401|403|unauthorized|revoked|trackhub|credential|api key",
+      "start": "2026-12-13T15:30:00Z",
+      "order": "oldest",
+      "limit": 30
+    },
+    "content": "0 log entries in [2026-12-13T15:30:00Z, 2026-12-13T17:17:00Z] matching filters. (Unfiltered entries in window: 3; for this component: 3.)",
+    "retrieved_at": 1797931253.1206157,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E25",
+    "tool": "search_tickets",
+    "args": {
+      "query": "revoke OR rotation OR \"rate limit\" OR notice OR maintenance",
+      "limit": 12
+    },
+    "content": "3 ticket(s) matched:\n[CHG-5521] (change, open, created 2026-12-12T13:02:00Z) Quarterly rotation of TrackHub API key\n    components: ['secret/trackhub-api-key', 'cloudrun/scan-ingestor']\n    Security rotation. New key stored as trackhub-api-key version 7. Vendor will revoke the previous key at 2026-12-13T16:02:00Z. Action for ingestion team: update consumers to the new version before revocation.\n[RB-102] (runbook, active, created 2026-10-11T17:17:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.\n[RB-103] (runbook, active, created 2026-10-11T17:17:00Z) Runbook: orders CDC (Datastream) lag\n    components: ['datastream/orders-cdc']\n    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.",
+    "retrieved_at": 1797931253.1211035,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E26",
+    "tool": "repo_log",
+    "args": {
+      "path": "config/ingestor.yaml",
+      "since": "now-45d",
+      "limit": 10
+    },
+    "content": "commit e9471d54115b7ccc73952db3e3ecac807c33b435\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-10-31T17:17:00+00:00\n\n    Initial import of data-platform monorepo\n\n\n config/ingestor.yaml | 11 +++++++++++\n 1 file changed, 11 insertions(+)\n",
+    "retrieved_at": 1797931253.1869104,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E27",
+    "tool": "search_logs",
+    "args": {
+      "start": "2026-12-13T15:30:00Z",
+      "order": "oldest",
+      "limit": 10
+    },
+    "content": "3 log entries in [2026-12-13T15:30:00Z, 2026-12-13T17:17:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    cloudrun/scan-ingestor INFO: Poll complete: fetched=<n> published=<n> cursor_lag_s=<n>  (first 2026-12-13T15:30:00Z, last 2026-12-13T15:30:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 3  (first 2026-12-13T15:30:00Z, last 2026-12-13T15:30:00Z)\n  x1    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 2  (first 2026-12-13T15:40:00Z, last 2026-12-13T15:40:00Z)\nENTRIES (oldest 3):\n2026-12-13T15:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=18 published=18 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-13T15:30:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {\"job\": \"scan-stream\"}\n2026-12-13T15:40:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {\"job\": \"scan-stream\"}",
+    "retrieved_at": 1797931255.7486117,
+    "masked": {},
+    "flags": []
+  }
+]

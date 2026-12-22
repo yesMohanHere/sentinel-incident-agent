@@ -52,7 +52,9 @@ def investigate(world: Path = typer.Argument(..., help="incident bundle director
                 num_ctx: int = typer.Option(16384, help="context window / prompt budget (tokens)"),
                 seed: int = typer.Option(7), temperature: float = typer.Option(0.2),
                 think: bool = typer.Option(True, help="enable model reasoning output"),
-                max_tool_calls: int = typer.Option(14, help="investigation tool budget (after triage)")) -> None:
+                max_tool_calls: int = typer.Option(14, help="investigation tool budget (after triage)"),
+                max_minutes: float = typer.Option(15, help="wall-clock limit for the incident"),
+                playbooks: Optional[Path] = typer.Option(os.environ.get("SENTINEL_PLAYBOOKS"), help="folder with extra failure-class playbooks (env SENTINEL_PLAYBOOKS)")) -> None:
     """Investigate one alert in an incident bundle and write the diagnosis package."""
     from .agent import Investigation, RunConfig
     from .sources import validate_bundle
@@ -65,7 +67,8 @@ def investigate(world: Path = typer.Argument(..., help="incident bundle director
     out = out or Path("runs") / f"{world.name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     llm = _provider(provider, model, host, num_ctx, seed, temperature, think)
     with console.status(f"Investigating {world} with {provider}:{getattr(llm, 'model', '')} ..."):
-        res = Investigation(world, out, llm, RunConfig(max_tool_calls=max_tool_calls)).run()
+        res = Investigation(world, out, llm, RunConfig(max_tool_calls=max_tool_calls, max_wall_seconds=int(max_minutes * 60),
+                                                       playbooks_dir=str(playbooks) if playbooks else None)).run()
     console.print(Markdown((out / "diagnosis.md").read_text()))
     console.print(f"\n[bold]Outputs:[/] {out}/diagnosis.json, diagnosis.md, evidence.json, trace.jsonl, usage.json")
     if not res["validation"]["passed"]:
@@ -109,6 +112,22 @@ def _provider(provider: str, model: Optional[str], host: str, num_ctx: int, seed
         return make_provider("deepseek", model=model or "deepseek-flash", think=think, num_ctx=max(num_ctx, 32768))
     return make_provider("ollama", model=model or "qwen3:8b", host=host, num_ctx=num_ctx, seed=seed,
                          temperature=temperature, think=think)
+
+
+@app.command()
+def playbooks(extra: Optional[Path] = typer.Option(os.environ.get("SENTINEL_PLAYBOOKS"), help="folder with extra playbooks"),
+              show: Optional[str] = typer.Option(None, help="print one playbook")) -> None:
+    """List (and check) the failure-class playbooks in use."""
+    from .playbooks import load_playbooks
+
+    books = load_playbooks(extra)
+    if show:
+        if show not in books:
+            raise typer.BadParameter(f"unknown playbook {show!r}; available: {', '.join(books)}")
+        console.print(books[show].render(), markup=False, highlight=False)
+        return
+    for b in books.values():
+        console.print(f"{b.id:32s} {b.title}  ({b.source})", markup=False, highlight=False)
 
 
 @app.command("eval")

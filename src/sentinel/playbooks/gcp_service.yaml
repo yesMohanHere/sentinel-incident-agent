@@ -1,0 +1,21 @@
+id: gcp_service
+title: Cloud service degradation or platform event
+definition: The cloud provider had an outage, degradation or platform event that caused the symptom.
+signals:
+- 5xx, internal or backend errors from a managed service
+- several unrelated workloads in one region affected at once
+questions:
+- Does the provider report an event for this service, region and time?
+- Are other workloads on the same service affected?
+- Has it recovered, and did our system catch up without loss?
+checks:
+- get_service_health for the service and region
+- list_warehouse_jobs or search_logs across several components for the same error
+- list_changes to exclude a change of ours at the same time
+- get_metric after the event to see whether it recovered
+confirms:
+- provider notice or platform log overlaps the onset, with matching service and region
+- failures stop when the event ends
+rules_out:
+- only one workload fails while others on the same service succeed
+- the errors are permission, quota or configuration errors

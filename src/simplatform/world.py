@@ -6,6 +6,7 @@ read. It deliberately mirrors the telemetry a real GCP data platform exposes:
     world/
       manifest.json         platform name, observation window (no ground truth)
       alert.json            the abnormal signal that started the investigation
+      alerts.jsonl          other alerts that fired around the same time
       catalog.yaml          components, owners, tiers, SLAs, dependencies
       logs.jsonl            Cloud Logging-style entries
       metrics.csv           ts,metric,resource,value (Cloud Monitoring-style)
@@ -68,6 +69,7 @@ class World:
     t_start: datetime
     t_end: datetime
     alert: dict[str, Any] = field(default_factory=dict)
+    other_alerts: list[dict] = field(default_factory=list)
     catalog: dict[str, Any] = field(default_factory=dict)
     logs: list[dict] = field(default_factory=list)
     metrics: dict[tuple[str, str], list[tuple[datetime, float]]] = field(default_factory=dict)
@@ -128,6 +130,7 @@ class World:
             )
         )
         (out / "alert.json").write_text(json.dumps(self.alert, indent=2))
+        _jsonl(out / "alerts.jsonl", self.other_alerts)
         (out / "catalog.yaml").write_text(yaml.safe_dump(self.catalog, sort_keys=False))
         _jsonl(out / "logs.jsonl", sorted(self.logs, key=lambda r: r["ts"]))
         _jsonl(out / "runs.jsonl", sorted(self.runs, key=lambda r: r["start"]))

@@ -1,0 +1,216 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-15T09:17:00Z\nTelemetry available from 2026-12-12T09:17:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12150840-202\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"raw.scan_events ingest freshness\",\n  \"fired_at\": \"2026-12-15T08:41:00Z\",\n  \"resource\": \"bq/raw.scan_events\",\n  \"metric\": \"custom.googleapis.com/table/freshness_minutes\",\n  \"condition\": \"value > 30 minutes for 10 minutes\",\n  \"observed_value\": 36.9,\n  \"monitoring_priority_label\": \"P1\",\n  \"description\": \"No new rows in raw.scan_events for over 30 minutes.\"\n}",
+    "retrieved_at": 1797931172.0452373,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "2 other alert(s) besides ALR-12150840-202. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12150807-713] 2026-12-15T08:07:00Z cloudrun/eta-api: TLS certificate expiry notice\n    34 min before the triggering alert; downstream of the triggering resource (3 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4\n[ALR-12150826-229] 2026-12-15T08:26:00Z cloudrun/scan-ingestor: scan-ingestor cursor lag\n    15 min before the triggering alert; upstream of the triggering resource (3 hop(s))\n    scan-ingestor cursor lag: threshold crossed.\n    source=Cloud Monitoring | metric=logging.googleapis.com/user/ingestor_cursor_lag_seconds | condition=value > 900 seconds | observed_value=1494.3 | monitoring_priority_label=P2",
+    "retrieved_at": 1797931172.045736,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/raw.scan_events",
+      "depth": 3
+    },
+    "content": "bq/raw.scan_events\n  type: bigquery_table\n  tier: 1\n  owner: ingestion\n  description: Raw carrier scan events\n  code/config: contracts/scan_events.yaml\n  SLA: ingest lag under 30 minutes\nUPSTREAM (dependencies):\n- dataflow/scan-stream (tier 1, dataflow_job)\n  - pubsub/scan-events (tier 1, pubsub_topic)\n    - cloudrun/scan-ingestor (tier 1, cloud_run_service)\nDOWNSTREAM (dependents / blast radius):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/mart.fct_shipments (tier 1, bigquery_table)\n  - bq/mart.delivery_kpis (tier 1, bigquery_table)\n  - bq/ops.dq_results (tier 2, bigquery_table)\n    - cloudrun/eta-api (tier 1, cloud_run_service)\n    - looker/ontime-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1797931172.0460918,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/table/freshness_minutes",
+      "resource": "bq/raw.scan_events",
+      "start": "2026-12-15T02:41:00Z"
+    },
+    "content": "custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events\nwindow [2026-12-15T02:41:00Z, 2026-12-15T09:17:00Z], 79 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=71.92 mean=7.01 last=71.92 at 2026-12-15T09:15:00Z\nanomalous points (robust z>5): 15; first at 2026-12-15T08:05:00Z value=1.92; last at 2026-12-15T09:15:00Z value=71.92; peak=71.92\nseries (downsampled):\n  2026-12-15T02:45:00Z 0.00\n  2026-12-15T02:55:00Z 0.00\n  2026-12-15T03:05:00Z 0.00\n  2026-12-15T03:15:00Z 0.00\n  2026-12-15T03:25:00Z 0.00\n  2026-12-15T03:35:00Z 0.00\n  2026-12-15T03:45:00Z 0.00\n  2026-12-15T03:55:00Z 0.00\n  2026-12-15T04:05:00Z 0.00\n  2026-12-15T04:15:00Z 0.00\n  2026-12-15T04:25:00Z 0.00\n  2026-12-15T04:35:00Z 0.00\n  2026-12-15T04:45:00Z 0.00\n  2026-12-15T04:55:00Z 0.00\n  2026-12-15T05:05:00Z 0.00\n  2026-12-15T05:15:00Z 0.00\n  2026-12-15T05:25:00Z 0.00\n  2026-12-15T05:35:00Z 0.00\n  2026-12-15T05:45:00Z 0.00\n  2026-12-15T05:55:00Z 0.00\n  2026-12-15T06:05:00Z 0.00\n  2026-12-15T06:15:00Z 0.00\n  2026-12-15T06:25:00Z 0.00\n  2026-12-15T06:35:00Z 0.00\n  2026-12-15T06:45:00Z 0.00\n  2026-12-15T06:55:00Z 0.00\n  2026-12-15T07:05:00Z 0.00\n  2026-12-15T07:15:00Z 0.00\n  2026-12-15T07:25:00Z 0.00\n  2026-12-15T07:35:00Z 0.00\n  2026-12-15T07:45:00Z 0.00\n  2026-12-15T07:55:00Z 0.00\n  2026-12-15T08:05:00Z 1.92\n  2026-12-15T08:15:00Z 11.92\n  2026-12-15T08:25:00Z 21.92\n  2026-12-15T08:35:00Z 31.92\n  2026-12-15T08:45:00Z 41.92\n  2026-12-15T08:55:00Z 51.92\n  2026-12-15T09:05:00Z 61.92\n  2026-12-15T09:15:00Z 71.92",
+    "retrieved_at": 1797931172.0476406,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-15T04:41:00Z",
+      "limit": 25
+    },
+    "content": "17 log entries in [2026-12-15T04:41:00Z, 2026-12-15T09:17:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x15   cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  (first 2026-12-15T08:05:00Z, last 2026-12-15T09:15:00Z)\n  x1    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-15T05:00:00Z, last 2026-12-15T05:00:00Z)\n  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-15T05:00:05Z, last 2026-12-15T05:00:05Z)\nENTRIES (newest 17):\n2026-12-15T05:00:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-15T05:00:05Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-15T08:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:20:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:25:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:30:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:35:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:40:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:45:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:50:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:55:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T09:00:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T09:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T09:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T09:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}",
+    "retrieved_at": 1797931172.0650423,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T20:41:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-14T20:41:00Z, 2026-12-15T09:17:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931172.0712671,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T20:41:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-13T20:41:00Z, 2026-12-15T09:17:00Z]:\n2026-12-14T06:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)\n2026-12-14T11:29:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T22:17:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-15T06:03:19Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1797931172.071812,
+    "masked": {
+      "kv_secret": 2
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-14T08:41:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-14T08:41:00Z, 2026-12-15T09:17:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797931172.07339,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "search_logs",
+    "args": {
+      "component": "scan-ingestor",
+      "start": "2026-12-15T07:30:00Z",
+      "end": "2026-12-15T08:15:00Z",
+      "order": "oldest",
+      "limit": 30
+    },
+    "content": "5 log entries in [2026-12-15T07:30:00Z, 2026-12-15T08:15:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  (first 2026-12-15T08:05:00Z, last 2026-12-15T08:15:00Z)\n  x2    cloudrun/scan-ingestor INFO: Poll complete: fetched=<n> published=<n> cursor_lag_s=<n>  (first 2026-12-15T07:30:00Z, last 2026-12-15T08:00:00Z)\nENTRIES (oldest 5):\n2026-12-15T07:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=13 published=13 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=6 published=6 cursor_lag_s=0  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}\n2026-12-15T08:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 401 {\"error\":\"invalid_api_key\",\"message\":\"The API key used has been revoked.\"}  {\"revision\": \"scan-ingestor-00041-kav\"}",
+    "retrieved_at": 1797931176.3101313,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "search_tickets",
+    "args": {
+      "query": "trackhub api key",
+      "limit": 10
+    },
+    "content": "4 ticket(s) matched:\n[CHG-5521] (change, open, created 2026-12-14T05:02:00Z) Quarterly rotation of TrackHub API key\n    components: ['secret/trackhub-api-key', 'cloudrun/scan-ingestor']\n    Security rotation. New key stored as trackhub-api-key version 7. Vendor will revoke the previous key at 2026-12-15T08:02:00Z. Action for ingestion team: update consumers to the new version before revocation.\n[INC-2330] (incident, closed, created 2026-12-06T09:17:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)\n[INC-2291] (incident, closed, created 2026-11-16T09:17:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].\n[RB-102] (runbook, active, created 2026-10-13T09:17:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.",
+    "retrieved_at": 1797931176.3198457,
+    "masked": {
+      "bearer": 1,
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "trackhub-api-key|trackhub_api_key|TRACKHUB"
+    },
+    "content": "HEAD:README.md:5:- `ingestion/scan_ingestor` \u2013 Cloud Run service polling the TrackHub carrier API\nHEAD:config/ingestor.yaml:3:  base_url: https://api.trackhub.example.com\nHEAD:config/ingestor.yaml:4:  secret_name: trackhub-api-key\nHEAD:contracts/scan_events.yaml:4:producer: TrackHub carrier tracking API v3 via scan-ingestor\nHEAD:ingestion/scan_ingestor/main.py:1:\"\"\"scan-ingestor: polls the TrackHub carrier API and publishes scan events to Pub/Sub.\"\"\"\nHEAD:ingestion/scan_ingestor/parser.py:1:\"\"\"Parse TrackHub v3 event payloads into the scan_events contract.\"\"\"\nHEAD:ingestion/scan_ingestor/parser.py:7:    # TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30\nHEAD:terraform/iam.tf:26:resource \"google_secret_manager_secret_iam_member\" \"ingestor_trackhub\" {\nHEAD:terraform/iam.tf:27:  secret_id = \"trackhub-api-key\"\n",
+    "retrieved_at": 1797931176.4451528,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "config/ingestor.yaml"
+    },
+    "content": "# scan-ingestor runtime configuration (deployed to Cloud Run service scan-ingestor)\napi:\n  base_url: https://api.trackhub.example.com\n  secret_name: trackhub-api-key\n  secret_version: \"6\"\n  page_size: 500\n  timeout_s: 20\n  poll_concurrency: 4\npoll_interval_s: 300\npubsub:\n  topic: scan-events\n",
+    "retrieved_at": 1797931177.390601,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "repo_log",
+    "args": {
+      "path": "config/ingestor.yaml",
+      "since": "now-30d",
+      "limit": 10
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1797931177.4246876,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'raw.scan_events' AS tbl, COUNT(*) AS rows, MAX(ingested_at) AS max_ingested FROM raw.scan_events UNION ALL SELECT 'mart.fct_shipments', COUNT(*), MAX(updated_at) FROM mart.fct_shipments"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"ingest_ts\", \"event_ts\", \"event_type\", \"event_id\"\n\nLINE 1: SELECT 'raw.scan_events' AS tbl, COUNT(*) AS rows, MAX(ingested_at) AS max_ingested FROM raw.scan_events UNION...\n                                                               ^^^^^^^^^^^",
+    "retrieved_at": 1797931178.7693558,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25798 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-22T09:17:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1797931178.7736146,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'raw.scan_events' AS tbl, COUNT(*) AS rows, MAX(ingest_ts) AS max_ts FROM raw.scan_events UNION ALL SELECT 'mart.fct_shipments', COUNT(*), MAX(updated_at) FROM mart.fct_shipments"
+    },
+    "content": "2 row(s)\ntbl | rows | max_ts\nraw.scan_events | 25798 | 2026-12-15 08:03:05\nmart.fct_shipments | 3608 | 2026-12-15 08:24:44",
+    "retrieved_at": 1797931179.523146,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS hr, COUNT(*) AS n FROM raw.scan_events WHERE ingest_ts >= TIMESTAMP '2026-12-15 04:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "5 row(s)\nhr | n\n2026-12-15 04:00:00 | 131\n2026-12-15 05:00:00 | 117\n2026-12-15 06:00:00 | 123\n2026-12-15 07:00:00 | 130\n2026-12-15 08:00:00 | 6",
+    "retrieved_at": 1797931179.5277278,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "get_topology",
+    "args": {
+      "component": "cloudrun/eta-api"
+    },
+    "content": "cloudrun/eta-api\n  type: cloud_run_service\n  tier: 1\n  owner: customer-experience\n  description: Customer-facing ETA API reading mart.fct_shipments\n  SLA: p95 latency < 800ms, 99.9% availability\nUPSTREAM (dependencies):\n- bq/mart.fct_shipments (tier 1, bigquery_table)\n  - composer/shipment_marts (tier 1, composer_dag)\n    - bq/raw.scan_events (tier 1, bigquery_table)\n    - bq/raw.orders (tier 1, bigquery_table)\n    - bq/raw.customs_manifest (tier 2, bigquery_table)\n    - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n    - iam/sa-composer (tier 1, service_account)\n      - dataflow/scan-stream (tier 1, dataflow_job)\n      - datastream/orders-cdc (tier 1, datastream)\n      - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1797931182.5292752,
+    "masked": {},
+    "flags": []
+  }
+]

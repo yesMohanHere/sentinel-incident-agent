@@ -1,0 +1,22 @@
+id: data_pipeline
+title: Pipeline, replication or streaming machinery failure
+definition: The orchestration, replication or streaming machinery itself stalled or broke, with no change to its code, configuration,
+  permissions or input behind it.
+signals:
+- a job, stream or scheduler stops making progress
+- lag grows while the source is healthy
+questions:
+- Which stage was the last to make progress, and when did it stop?
+- Is the input still arriving and the output still accepting writes?
+- Did it stop on its own, or right after a change or a maintenance event?
+checks:
+- 'list_pipeline_runs around the onset: states, retries, durations'
+- search_logs on the stalled component, order=oldest, for its first abnormal message
+- get_metric for lag or throughput on each stage, upstream to downstream, to find where flow stops
+- list_changes on the component and its source system
+confirms:
+- the first abnormal message comes from the machinery itself (lost position, stuck worker, scheduler error)
+- stages before it are healthy and stages after it are starved
+rules_out:
+- 'a config, permission, credential or code change explains the stop: use that class instead'
+- the source stopped sending

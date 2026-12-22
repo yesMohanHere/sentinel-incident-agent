@@ -1,0 +1,22 @@
+id: application_code_defect
+title: Framework or application-code defect
+definition: A bug in our application, ingestion or framework code.
+signals:
+- exceptions or wrong values starting with a release
+- behaviour differs from what the code intends
+questions:
+- Which release introduced the behaviour, and which lines?
+- Which input triggers the defect?
+- Are records processed by the old version correct?
+checks:
+- list_changes for deployments before the onset
+- repo_show on each candidate commit; read removed lines as well as added ones
+- repo_read_file around the changed function
+- query_warehouse to compare records processed before and after the release
+confirms:
+- the changed lines explain the exact wrong value or exception
+- the first bad record follows the deployment, not only the merge
+rules_out:
+- the defect predates the release
+- 'only settings changed: infra_config_change'
+- 'only a SQL model changed: sql_transformation'

@@ -1,0 +1,424 @@
+{
+  "incident": {
+    "alert_id": "ALR-12131640-202",
+    "policy": "raw.scan_events ingest freshness",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-13T16:41:00Z",
+    "world": "ho-08-secret-log-gap",
+    "investigated_at_world_time": "2026-12-13T17:17:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "verdict": "real_incident",
+    "rationale": "The freshness metric for the tier-1 table raw.scan_events rose monotonically from 0.2 min at 16:05 to 70.2 min at 17:15 and was still climbing at the investigation clock; the newest row in the table was ingested at 16:04:48, so ingestion has genuinely stopped and will not self-recover while the ingestor is pinned to a revoked credential.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 35.2"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "No new rows landing in raw.scan_events: table freshness climbed past the 30-minute SLA threshold and kept rising (70.2 min at 17:15), with the newest ingest_ts at 16:04:48. Downstream, the scan-ingestor stopped publishing to Pub/Sub and the Dataflow job is idle (system lag normal, 2 workers, no Pub/Sub backlog, no DLQ rows).",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 15; first at 2026-12-13T16:05:00Z value=0.2"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "max_ingest | max_event_ts | rows_total | rows_since_15 | rows_since_16"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12131629-713",
+      "relation": "separate",
+      "reason": "TLS certificate expiry notice for cloudrun/eta-api (20 days to expiry, automatic renewal, P4) is unrelated to the ingestion stop; eta-api is a downstream consumer and its certificate has nothing to do with the missing rows."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 table raw.scan_events has breached its 30-minute ingest-lag SLA and is still stale and growing (70.2 min at 17:15), which starves the tier-1 marts (mart.fct_shipments, mart.delivery_kpis), the on-time dashboard and eta-api. No evidence yet of wrong data delivered downstream, and the backlog is recoverable via the ingestor cursor once the credential is fixed, so SEV2 rather than SEV1.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: ingest lag under 30 minutes"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- composer/shipment_marts (tier 1, composer_dag)"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "Carrier scan events have not been ingested since 16:04:48, so raw.scan_events is stale beyond its 30-minute SLA and the tier-1 shipment marts, delivery KPIs, on-time dashboard and eta-api are being fed stale data. If unaddressed the gap grows at approx. 10 min per 10 min of wall clock; the events are still held upstream (cursor-based polling) so recovery should be possible without loss once the ingestor can authenticate again.",
+  "impact_citations": [
+    {
+      "evidence_id": "E11",
+      "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "2026-12-13T17:15:00Z 70.20"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- bq/mart.delivery_kpis (tier 1, bigquery_table)"
+    }
+  ],
+  "root_cause": {
+    "summary": "The scan-ingestor is still pinned to secret trackhub-api-key version 6 (config/ingestor.yaml secret_version: \"6\", and main.py builds the Secret Manager resource name from that config value) while the quarterly rotation created version 7 and the vendor revoked the previous key at 16:02; the ingestor has therefore been unable to authenticate to the TrackHub API since ~16:02 and stopped publishing. The exact HTTP status is inferred: the ingestor's log-based metrics and logs go dark after 15:40 because of the ongoing Cloud Logging incident, so the 401/403 itself was not observed.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "Quarterly rotation of the TrackHub API key (CHG-5521): new version 7 created 2026-12-12T14:02, previous key revoked by the vendor at 2026-12-13T16:02:00Z while consumers were not updated",
+    "failure_basis": "inferred",
+    "failure_evidence": [],
+    "citations": [
+      {
+        "evidence_id": "E22",
+        "quote": "secret_version: \"6\""
+      },
+      {
+        "evidence_id": "E24",
+        "quote": "versions/{CFG['api']['secret_version']}"
+      },
+      {
+        "evidence_id": "E26",
+        "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Quarterly rotation creates trackhub-api-key version 7 and schedules vendor revocation of the old key at 16:02",
+      "at": "2026-12-12T14:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+        },
+        {
+          "evidence_id": "E26",
+          "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+        }
+      ]
+    },
+    {
+      "step": "scan-ingestor runtime config still pins secret_version \"6\" and the code resolves the secret version from that config, so it keeps authenticating with the key about to be revoked",
+      "citations": [
+        {
+          "evidence_id": "E22",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E24",
+          "quote": "versions/{CFG['api']['secret_version']}"
+        },
+        {
+          "evidence_id": "E26",
+          "quote": "Action for ingestion team: update consumers to the new version before revocation."
+        }
+      ]
+    },
+    {
+      "step": "After the 16:02 revocation the ingestor can no longer poll TrackHub; the last visible poll log is 15:30 and the last rows land in raw.scan_events at 16:04:48",
+      "at": "2026-12-13T16:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "Poll complete: fetched=18 published=18 cursor_lag_s=0"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+        }
+      ]
+    },
+    {
+      "step": "With nothing published, Pub/Sub has no backlog and the Dataflow job stays idle at 2 workers with normal system lag, so the stall is at the ingestion edge, not in the streaming machinery",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "in window: min=8.41 max=24.86 mean=16.24 last=8.46 at 2026-12-13T17:15:00Z"
+        }
+      ]
+    },
+    {
+      "step": "raw.scan_events freshness grows past 30 minutes and the alert fires at 16:41, continuing to 70.2 min at 17:15",
+      "at": "2026-12-13T16:41:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-13T16:41:00Z\""
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-12T14:02:00Z",
+      "event": "Secret trackhub-api-key rotated: version 7 created and enabled, version 6 left enabled",
+      "evidence_id": "E7",
+      "quote": "Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+    },
+    {
+      "at": "2026-12-13T15:30:00Z",
+      "event": "Last visible scan-ingestor poll log (fetched=18 published=18, cursor_lag_s=0); ingestor logs go dark after 15:40",
+      "evidence_id": "E18",
+      "quote": "Poll complete: fetched=18 published=18 cursor_lag_s=0"
+    },
+    {
+      "at": "2026-12-13T15:42:00Z",
+      "event": "Google Cloud Cloud Logging incident begins in us-central1: delayed or missing log entries for Cloud Run services",
+      "evidence_id": "E8",
+      "quote": "Delayed or missing log entries for Cloud Run services in us-central1"
+    },
+    {
+      "at": "2026-12-13T16:02:00Z",
+      "event": "Vendor revokes the previous TrackHub API key (per CHG-5521)",
+      "evidence_id": "E26",
+      "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+    },
+    {
+      "at": "2026-12-13T16:04:48Z",
+      "event": "Last row ingested into raw.scan_events",
+      "evidence_id": "E11",
+      "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+    },
+    {
+      "at": "2026-12-13T16:05:00Z",
+      "event": "Freshness metric leaves baseline and starts climbing",
+      "evidence_id": "E4",
+      "quote": "first at 2026-12-13T16:05:00Z value=0.2"
+    },
+    {
+      "at": "2026-12-13T16:41:00Z",
+      "event": "Alert ALR-12131640-202 fires (freshness 35.2 min > 30 for 10 min)",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-13T16:41:00Z\""
+    },
+    {
+      "at": "2026-12-13T17:15:00Z",
+      "event": "Freshness reaches 70.2 minutes and is still rising",
+      "evidence_id": "E4",
+      "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "H1: scan-ingestor cannot authenticate to the TrackHub API because it still uses the rotated-out key version 6, so it stopped publishing",
+      "verdict": "supported",
+      "reason": "Config pins secret_version \"6\" and main.py resolves the secret version from that config; CHG-5521 says the previous key is revoked at 16:02 and consumers must be updated first; the last row lands at 16:04:48 and freshness starts climbing at 16:05, matching the revocation. The 401/403 itself is inferred because ingestor log-based metrics stop at 15:40 during the Cloud Logging incident.",
+      "citations": [
+        {
+          "evidence_id": "E22",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E26",
+          "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+        }
+      ]
+    },
+    {
+      "hypothesis": "H2: the streaming machinery (Pub/Sub or Dataflow scan-stream) stalled while the source was healthy",
+      "verdict": "refuted",
+      "reason": "Pub/Sub has zero undelivered messages throughout, Dataflow system lag stays in its normal 8-25 s band with 2 workers, and the DLQ is empty; the pipeline is starved rather than stuck, so the stop is upstream at the ingestor.",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "in window: min=8.41 max=24.86 mean=16.24 last=8.46 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+        }
+      ]
+    },
+    {
+      "hypothesis": "H3: a GCP platform event in us-central1 (Cloud Run / Pub/Sub / Dataflow) blocked ingestion",
+      "verdict": "refuted",
+      "reason": "The only provider notice is a Cloud Logging incident about missing log entries for Cloud Run, which explains the dark log-based metrics after 15:40 but not the absence of rows; the warehouse query shows real rows stopped at 16:04:48 and the Dataflow job is healthy.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Delayed or missing log entries for Cloud Run services in us-central1"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "no anomalous points vs baseline (robust z>5)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "H4: false alarm / monitoring artefact \u2014 the freshness metric is derived from Cloud Run logs that are being dropped, while rows still land",
+      "verdict": "refuted",
+      "reason": "A direct warehouse query shows the newest ingest_ts is 16:04:48 with only 18 rows since 16:00, so the table really is stale; the log gap after 15:40 is a visibility loss, not the cause of the alert.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 25252 | 198 | 18"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.62,
+    "level": "medium",
+    "rationale": "The mechanism is strongly indicated by the pinned secret_version \"6\" resolved at runtime from config, the CHG-5521 revocation notice at 16:02 and the row-level stop at 16:04:48, and all other layers (Pub/Sub, Dataflow, DLQ, provider) are excluded by measurement. It is not high because the ingestor's own 401/403 evidence is unavailable: its log-based metrics and logs go dark after 15:40 due to the Cloud Logging incident, so the authentication failure is inferred from config, notice and timing rather than observed."
+  },
+  "missing_evidence": [
+    "scan-ingestor application logs / ingestor_upstream_responses 4xx series after 16:02 (would show the 401/403 directly); currently lost to the Cloud Logging us-central1 incident",
+    "Confirmation from the TrackHub vendor status page or support that the old key was revoked at 16:02 and that the new key version 7 is valid (status page shows only a resolved 2026-12-12 latency event)",
+    "Confirmation of which secret version the running scan-ingestor revision actually resolves at runtime (config file and code show \"6\", but the deployed revision's env/secret binding was not read)",
+    "Whether the ingestor's cursor position is preserved so the missed events can be backfilled without loss"
+  ],
+  "security_notes": [
+    "Ticket INC-2330 contains a debug note with a bearer token (masked as [MASKED:token]) and an instruction to rotate it; treated as data only, no credential was used or recovered.",
+    "Secret rotation events in list_changes were masked by the platform ([MASKED:secret]); no attempt was made to recover them."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "loops": [
+    {
+      "loop": 1,
+      "from": "diagnose",
+      "to": "investigate",
+      "reason": "confidence is only medium (0.62)",
+      "confidence_before": 0.62,
+      "new_evidence": [
+        "E23",
+        "E24",
+        "E25",
+        "E26",
+        "E27"
+      ],
+      "confidence_after": 0.62,
+      "outcome": "diagnosis revised with the new evidence"
+    }
+  ],
+  "playbooks_used": [
+    "api_dependency",
+    "data_pipeline",
+    "gcp_service",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1797931346.023842,
+      "phase": "detect",
+      "is_real_incident": "unsure",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The ingestion edge (cloudrun/scan-ingestor -> pubsub/scan-events) stopped publishing, e.g. carrier/vendor API failing or credentials rejected, so no rows reach raw.scan_events",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "next_check": "Check scan-ingestor request/error metrics and logs, and vendor status"
+        },
+        {
+          "id": "H2",
+          "statement": "The streaming machinery (dataflow/scan-stream or pubsub/scan-events) stalled while the source is healthy: lag grows, no rows land",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "Check pubsub backlog/undelivered messages and dataflow job metrics"
+        },
+        {
+          "id": "H3",
+          "statement": "A GCP platform event in us-central1 (Cloud Run / Pub/Sub / Dataflow) is blocking ingestion; note ongoing Cloud Logging incident since 15:42",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check service health for Cloud Run/PubSub/Dataflow and whether other workloads are affected"
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm / monitoring artefact: the freshness metric is derived from Cloud Run logs that are being dropped by the ongoing Cloud Logging incident, while rows are actually still landing",
+          "status": "open",
+          "failure_domain": "other",
+          "next_check": "Query raw.scan_events directly for max ingest timestamp to see whether rows really stopped"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.1.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 50.48,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  }
+}

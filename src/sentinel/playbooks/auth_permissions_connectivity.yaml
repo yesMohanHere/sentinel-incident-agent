@@ -1,0 +1,21 @@
+id: auth_permissions_connectivity
+title: Authentication, permission or connectivity failure
+definition: An identity, credential, role, network path or certificate stopped working.
+signals:
+- 401, 403, permission denied, expired or revoked credentials
+- connection refused, timeouts, DNS or TLS errors
+questions:
+- Which identity is refused, for which action, on which resource?
+- When did the same call last succeed?
+- 'What changed: the role binding, the credential, the version in use, or the network rule?'
+checks:
+- search_logs for the first refusal, order=oldest, and note the exact permission
+- list_changes for IAM, secret, key rotation and network events before it
+- repo_grep for the identity or credential reference in infrastructure code and config
+- search_tickets for expiry or rotation notices
+confirms:
+- the refused permission or credential is the one that changed, before the first refusal
+- other identities or older versions still work
+rules_out:
+- the refusals are rate limits (429) or quota errors
+- the refusals started before the change

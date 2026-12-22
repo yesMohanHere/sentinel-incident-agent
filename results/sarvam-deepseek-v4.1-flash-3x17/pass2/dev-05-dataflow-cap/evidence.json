@@ -1,0 +1,245 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-14T14:30:00Z\nTelemetry available from 2026-12-11T14:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12141155-140\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"scan-events subscription backlog age\",\n  \"fired_at\": \"2026-12-14T11:56:00Z\",\n  \"resource\": \"pubsub/scan-events\",\n  \"metric\": \"pubsub.googleapis.com/subscription/oldest_unacked_message_age\",\n  \"condition\": \"value > 1200 seconds for 10 minutes\",\n  \"observed_value\": 1500.0,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Oldest unacked message on scan-events-dataflow older than 20 min.\"\n}",
+    "retrieved_at": 1797931259.34564,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "2 other alert(s) besides ALR-12141155-140. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12141130-713] 2026-12-14T11:30:00Z cloudrun/eta-api: TLS certificate expiry notice\n    26 min before the triggering alert; downstream of the triggering resource (5 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4\n[ALR-12141141-550] 2026-12-14T11:41:00Z dataflow/scan-stream: scan-stream system lag\n    15 min before the triggering alert; downstream of the triggering resource (1 hop(s))\n    scan-stream system lag: threshold crossed.\n    source=Cloud Monitoring | metric=dataflow.googleapis.com/job/system_lag | condition=value > 600 seconds | observed_value=1200.0 | monitoring_priority_label=P2",
+    "retrieved_at": 1797931259.3460984,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "pubsub/scan-events",
+      "depth": 3
+    },
+    "content": "pubsub/scan-events\n  type: pubsub_topic\n  tier: 1\n  owner: ingestion\n  description: Topic + subscription scan-events-dataflow\n  code/config: terraform/pubsub.tf\nUPSTREAM (dependencies):\n- cloudrun/scan-ingestor (tier 1, cloud_run_service)\n  - ext/trackhub-api (tier 1, external_api)\n  - secret/trackhub-api-key (tier 1, secret)\nDOWNSTREAM (dependents / blast radius):\n- dataflow/scan-stream (tier 1, dataflow_job)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n    - composer/shipment_marts (tier 1, composer_dag)",
+    "retrieved_at": 1797931259.3463507,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "pubsub.googleapis.com/subscription/oldest_unacked_message_age",
+      "resource": "pubsub/scan-events",
+      "start": "2026-12-14T05:56:00Z"
+    },
+    "content": "pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events\nwindow [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=6300.00 mean=1235.29 last=6300.00 at 2026-12-14T14:25:00Z\nanomalous points (robust z>5): 39; first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00; peak=6300.00\nseries (downsampled):\n  2026-12-14T06:00:00Z 0.00\n  2026-12-14T06:10:00Z 0.00\n  2026-12-14T06:20:00Z 0.00\n  2026-12-14T06:30:00Z 0.00\n  2026-12-14T06:40:00Z 0.00\n  2026-12-14T06:50:00Z 0.00\n  2026-12-14T07:00:00Z 0.00\n  2026-12-14T07:10:00Z 0.00\n  2026-12-14T07:20:00Z 0.00\n  2026-12-14T07:30:00Z 0.00\n  2026-12-14T07:40:00Z 0.00\n  2026-12-14T07:50:00Z 0.00\n  2026-12-14T08:00:00Z 0.00\n  2026-12-14T08:10:00Z 0.00\n  2026-12-14T08:20:00Z 0.00\n  2026-12-14T08:30:00Z 0.00\n  2026-12-14T08:40:00Z 0.00\n  2026-12-14T08:50:00Z 0.00\n  2026-12-14T09:00:00Z 0.00\n  2026-12-14T09:10:00Z 0.00\n  2026-12-14T09:20:00Z 0.00\n  2026-12-14T09:30:00Z 0.00\n  2026-12-14T09:40:00Z 0.00\n  2026-12-14T09:50:00Z 0.00\n  2026-12-14T10:00:00Z 0.00\n  2026-12-14T10:10:00Z 0.00\n  2026-12-14T10:20:00Z 0.00\n  2026-12-14T10:30:00Z 0.00\n  2026-12-14T10:40:00Z 0.00\n  2026-12-14T10:50:00Z 0.00\n  2026-12-14T11:00:00Z 0.00\n  2026-12-14T11:10:00Z 0.00\n  2026-12-14T11:20:00Z 300.00\n  2026-12-14T11:30:00Z 600.00\n  2026-12-14T11:40:00Z 1200.00\n  2026-12-14T11:50:00Z 1500.00\n  2026-12-14T12:00:00Z 1800.00\n  2026-12-14T12:10:00Z 2100.00\n  2026-12-14T12:20:00Z 2100.00\n  2026-12-14T12:30:00Z 2400.00\n  2026-12-14T12:40:00Z 2700.00\n  2026-12-14T12:50:00Z 3000.00\n  2026-12-14T13:00:00Z 3600.00\n  2026-12-14T13:10:00Z 3900.00\n  2026-12-14T13:20:00Z 4200.00\n  2026-12-14T13:30:00Z 4500.00\n  2026-12-14T13:40:00Z 4800.00\n  2026-12-14T13:50:00Z 5100.00\n  2026-12-14T14:00:00Z 5400.00\n  2026-12-14T14:10:00Z 5700.00\n  2026-12-14T14:20:00Z 6000.00\n  2026-12-14T14:25:00Z 6300.00",
+    "retrieved_at": 1797931259.3479214,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T07:56:00Z",
+      "limit": 25
+    },
+    "content": "4 log entries in [2026-12-14T07:56:00Z, 2026-12-14T14:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-14T08:25:00Z, last 2026-12-14T11:15:00Z)\n  x2    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-14T12:29:41Z, last 2026-12-14T14:25:59Z)\nENTRIES (newest 4):\n2026-12-14T08:25:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-14T11:15:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-14T12:29:41Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}\n2026-12-14T14:25:59Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {\"route\": \"/v1/eta\"}",
+    "retrieved_at": 1797931259.3566282,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T23:56:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-13T23:56:00Z, 2026-12-14T14:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1797931259.3627613,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T23:56:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-12T23:56:00Z, 2026-12-14T14:30:00Z]:\n2026-12-13T16:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T03:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T10:44:45Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: Updated streaming job scan-stream in place (update=true): autoscaling options changed  details={\"commit_message\": \"finops: cap scan-stream autoscaling (Q4 cost review)\"}",
+    "retrieved_at": 1797931259.3632777,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-13T11:56:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-13T11:56:00Z, 2026-12-14T14:30:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1797931259.364434,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "path": "dataflow",
+      "since": "2026-12-12T00:00:00Z",
+      "limit": 10
+    },
+    "content": "commit 162a4521c9cf54ca7605afe71486cffdf5727ca5\nAuthor: Diego Alvarez <[MASKED:email]>\nDate: 2026-12-14T10:10:00+00:00\n\n    finops: cap scan-stream autoscaling (Q4 cost review)\n\n\n dataflow/scan_stream.yaml | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)\n",
+    "retrieved_at": 1797931280.342526,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "dataflow/scan-stream"
+    },
+    "content": "Available time series (metric | resource):\ndataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream\ndataflow.googleapis.com/job/system_lag | dataflow/scan-stream",
+    "retrieved_at": 1797931280.3426583,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "pubsub/scan-events"
+    },
+    "content": "Available time series (metric | resource):\npubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events\npubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events",
+    "retrieved_at": 1797931280.342766,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "cloudrun/scan-ingestor"
+    },
+    "content": "Available time series (metric | resource):\nlogging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx",
+    "retrieved_at": 1797931280.3429768,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "repo_show",
+    "args": {
+      "commit": "162a4521c9cf54ca7605afe71486cffdf5727ca5"
+    },
+    "content": "commit 162a4521c9cf54ca7605afe71486cffdf5727ca5\nAuthor: Diego Alvarez <[MASKED:email]>\nDate: 2026-12-14T10:10:00+00:00\n\n    finops: cap scan-stream autoscaling (Q4 cost review)\n\n\ndiff --git a/dataflow/scan_stream.yaml b/dataflow/scan_stream.yaml\nindex aa48052..93db11a 100644\n--- a/dataflow/scan_stream.yaml\n+++ b/dataflow/scan_stream.yaml\n@@ -6,6 +6,6 @@ output_table: nw-data-prod:raw.scan_events\n dead_letter_table: nw-data-prod:raw.scan_events_dlq\n autoscaling:\n   algorithm: THROUGHPUT_BASED\n-  min_num_workers: 2\n-  max_num_workers: 10\n+  min_num_workers: 1\n+  max_num_workers: 1\n machine_type: n2-standard-4\n",
+    "retrieved_at": 1797931282.9410243,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "get_metric",
+    "args": {
+      "metric": "dataflow.googleapis.com/job/current_num_workers",
+      "resource": "dataflow/scan-stream",
+      "start": "2026-12-14T05:00:00Z"
+    },
+    "content": "dataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream\nwindow [2026-12-14T05:00:00Z, 2026-12-14T14:30:00Z], 114 points (5 min resolution)\nbaseline (24h before window start): median=2.00 MAD=0.1 n=288\nin window: min=1.00 max=3.00 mean=1.76 last=1.00 at 2026-12-14T14:25:00Z\nanomalous points (robust z>5): 57; first at 2026-12-14T05:10:00Z value=3.00; last at 2026-12-14T14:25:00Z value=1.00; peak=3.00\nseries (downsampled):\n  2026-12-14T05:00:00Z 2.00\n  2026-12-14T05:15:00Z 2.00\n  2026-12-14T05:30:00Z 2.00\n  2026-12-14T05:45:00Z 2.00\n  2026-12-14T06:00:00Z 2.00\n  2026-12-14T06:15:00Z 2.00\n  2026-12-14T06:30:00Z 2.00\n  2026-12-14T06:45:00Z 2.00\n  2026-12-14T07:00:00Z 2.00\n  2026-12-14T07:15:00Z 3.00\n  2026-12-14T07:30:00Z 2.00\n  2026-12-14T07:45:00Z 2.00\n  2026-12-14T08:00:00Z 2.00\n  2026-12-14T08:15:00Z 3.00\n  2026-12-14T08:30:00Z 2.00\n  2026-12-14T08:45:00Z 2.00\n  2026-12-14T09:00:00Z 2.00\n  2026-12-14T09:15:00Z 2.00\n  2026-12-14T09:30:00Z 2.00\n  2026-12-14T09:45:00Z 2.00\n  2026-12-14T10:00:00Z 3.00\n  2026-12-14T10:15:00Z 2.00\n  2026-12-14T10:30:00Z 2.00\n  2026-12-14T10:45:00Z 2.00\n  2026-12-14T11:00:00Z 1.00\n  2026-12-14T11:15:00Z 1.00\n  2026-12-14T11:30:00Z 1.00\n  2026-12-14T11:45:00Z 1.00\n  2026-12-14T12:00:00Z 1.00\n  2026-12-14T12:15:00Z 1.00\n  2026-12-14T12:30:00Z 1.00\n  2026-12-14T12:45:00Z 1.00\n  2026-12-14T13:00:00Z 1.00\n  2026-12-14T13:15:00Z 1.00\n  2026-12-14T13:30:00Z 1.00\n  2026-12-14T13:45:00Z 1.00\n  2026-12-14T14:00:00Z 1.00\n  2026-12-14T14:15:00Z 1.00\n  2026-12-14T14:25:00Z 1.00",
+    "retrieved_at": 1797931282.9423816,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_events_published",
+      "resource": "cloudrun/scan-ingestor",
+      "start": "2026-12-14T05:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nwindow [2026-12-14T05:00:00Z, 2026-12-14T14:30:00Z], 114 points (5 min resolution)\nbaseline (24h before window start): median=12.00 MAD=3.00 n=288\nin window: min=3.00 max=22.00 mean=10.57 last=9.00 at 2026-12-14T14:25:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-14T05:00:00Z 9.00\n  2026-12-14T05:15:00Z 9.00\n  2026-12-14T05:30:00Z 11.00\n  2026-12-14T05:45:00Z 9.00\n  2026-12-14T06:00:00Z 9.00\n  2026-12-14T06:15:00Z 6.00\n  2026-12-14T06:30:00Z 9.00\n  2026-12-14T06:45:00Z 11.00\n  2026-12-14T07:00:00Z 11.00\n  2026-12-14T07:15:00Z 14.00\n  2026-12-14T07:30:00Z 3.00\n  2026-12-14T07:45:00Z 9.00\n  2026-12-14T08:00:00Z 9.00\n  2026-12-14T08:15:00Z 13.00\n  2026-12-14T08:30:00Z 5.00\n  2026-12-14T08:45:00Z 6.00\n  2026-12-14T09:00:00Z 7.00\n  2026-12-14T09:15:00Z 10.00\n  2026-12-14T09:30:00Z 7.00\n  2026-12-14T09:45:00Z 9.00\n  2026-12-14T10:00:00Z 14.00\n  2026-12-14T10:15:00Z 6.00\n  2026-12-14T10:30:00Z 10.00\n  2026-12-14T10:45:00Z 6.00\n  2026-12-14T11:00:00Z 8.00\n  2026-12-14T11:15:00Z 14.00\n  2026-12-14T11:30:00Z 12.00\n  2026-12-14T11:45:00Z 14.00\n  2026-12-14T12:00:00Z 14.00\n  2026-12-14T12:15:00Z 14.00\n  2026-12-14T12:30:00Z 13.00\n  2026-12-14T12:45:00Z 17.00\n  2026-12-14T13:00:00Z 11.00\n  2026-12-14T13:15:00Z 15.00\n  2026-12-14T13:30:00Z 9.00\n  2026-12-14T13:45:00Z 8.00\n  2026-12-14T14:00:00Z 14.00\n  2026-12-14T14:15:00Z 9.00\n  2026-12-14T14:25:00Z 9.00",
+    "retrieved_at": 1797931282.9436467,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "get_metric",
+    "args": {
+      "metric": "dataflow.googleapis.com/job/system_lag",
+      "resource": "dataflow/scan-stream",
+      "start": "2026-12-14T05:00:00Z"
+    },
+    "content": "dataflow.googleapis.com/job/system_lag | dataflow/scan-stream\nwindow [2026-12-14T05:00:00Z, 2026-12-14T14:30:00Z], 114 points (5 min resolution)\nbaseline (24h before window start): median=16.66 MAD=3.92 n=288\nin window: min=8.04 max=6300.00 mean=1116.18 last=6300.00 at 2026-12-14T14:25:00Z\nanomalous points (robust z>5): 39; first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00; peak=6300.00\nseries (downsampled):\n  2026-12-14T05:00:00Z 20.07\n  2026-12-14T05:15:00Z 9.94\n  2026-12-14T05:30:00Z 18.06\n  2026-12-14T05:45:00Z 21.39\n  2026-12-14T06:00:00Z 17.68\n  2026-12-14T06:15:00Z 9.81\n  2026-12-14T06:30:00Z 17.69\n  2026-12-14T06:45:00Z 8.07\n  2026-12-14T07:00:00Z 17.69\n  2026-12-14T07:15:00Z 18.37\n  2026-12-14T07:30:00Z 16.73\n  2026-12-14T07:45:00Z 20.65\n  2026-12-14T08:00:00Z 17.66\n  2026-12-14T08:15:00Z 17.56\n  2026-12-14T08:30:00Z 23.14\n  2026-12-14T08:45:00Z 12.29\n  2026-12-14T09:00:00Z 19.40\n  2026-12-14T09:15:00Z 16.09\n  2026-12-14T09:30:00Z 17.66\n  2026-12-14T09:45:00Z 19.07\n  2026-12-14T10:00:00Z 9.47\n  2026-12-14T10:15:00Z 15.42\n  2026-12-14T10:30:00Z 9.55\n  2026-12-14T10:45:00Z 20.61\n  2026-12-14T11:00:00Z 19.27\n  2026-12-14T11:15:00Z 300.00\n  2026-12-14T11:30:00Z 600.00\n  2026-12-14T11:45:00Z 1200.00\n  2026-12-14T12:00:00Z 1800.00\n  2026-12-14T12:15:00Z 2100.00\n  2026-12-14T12:30:00Z 2400.00\n  2026-12-14T12:45:00Z 3000.00\n  2026-12-14T13:00:00Z 3600.00\n  2026-12-14T13:15:00Z 3900.00\n  2026-12-14T13:30:00Z 4500.00\n  2026-12-14T13:45:00Z 5100.00\n  2026-12-14T14:00:00Z 5400.00\n  2026-12-14T14:15:00Z 6000.00\n  2026-12-14T14:25:00Z 6300.00",
+    "retrieved_at": 1797931282.9449837,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingested_at) AS hr, count(*) AS rows, max(event_ts) AS max_event_ts FROM raw.scan_events WHERE ingested_at >= '2026-12-14 08:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"ingest_ts\", \"event_ts\", \"event_type\", \"event_id\"\n\nLINE 1: ..., max(event_ts) AS max_event_ts FROM raw.scan_events WHERE ingested_at >= '2026-12-14 08:00:00' GROUP BY 1 ORDER BY 1\n                                                                      ^^^^^^^^^^^",
+    "retrieved_at": 1797931286.1047266,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "get_metric",
+    "args": {
+      "metric": "pubsub.googleapis.com/subscription/num_undelivered_messages",
+      "resource": "pubsub/scan-events",
+      "start": "2026-12-14T08:00:00Z"
+    },
+    "content": "pubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events\nwindow [2026-12-14T08:00:00Z, 2026-12-14T14:30:00Z], 78 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=274.00 mean=73.27 last=274.00 at 2026-12-14T14:25:00Z\nanomalous points (robust z>5): 42; first at 2026-12-14T11:00:00Z value=2.00; last at 2026-12-14T14:25:00Z value=274.00; peak=274.00\nseries (downsampled):\n  2026-12-14T08:00:00Z 0.00\n  2026-12-14T08:10:00Z 0.00\n  2026-12-14T08:20:00Z 0.00\n  2026-12-14T08:30:00Z 0.00\n  2026-12-14T08:40:00Z 0.00\n  2026-12-14T08:50:00Z 0.00\n  2026-12-14T09:00:00Z 0.00\n  2026-12-14T09:10:00Z 0.00\n  2026-12-14T09:20:00Z 0.00\n  2026-12-14T09:30:00Z 0.00\n  2026-12-14T09:40:00Z 0.00\n  2026-12-14T09:50:00Z 0.00\n  2026-12-14T10:00:00Z 0.00\n  2026-12-14T10:10:00Z 0.00\n  2026-12-14T10:20:00Z 0.00\n  2026-12-14T10:30:00Z 0.00\n  2026-12-14T10:40:00Z 0.00\n  2026-12-14T10:50:00Z 0.00\n  2026-12-14T11:00:00Z 2.00\n  2026-12-14T11:10:00Z 8.00\n  2026-12-14T11:20:00Z 27.00\n  2026-12-14T11:30:00Z 39.00\n  2026-12-14T11:40:00Z 45.00\n  2026-12-14T11:50:00Z 60.00\n  2026-12-14T12:00:00Z 73.00\n  2026-12-14T12:10:00Z 92.00\n  2026-12-14T12:20:00Z 107.00\n  2026-12-14T12:30:00Z 118.00\n  2026-12-14T12:40:00Z 127.00\n  2026-12-14T12:50:00Z 149.00\n  2026-12-14T13:00:00Z 163.00\n  2026-12-14T13:10:00Z 176.00\n  2026-12-14T13:20:00Z 187.00\n  2026-12-14T13:30:00Z 198.00\n  2026-12-14T13:40:00Z 220.00\n  2026-12-14T13:50:00Z 227.00\n  2026-12-14T14:00:00Z 244.00\n  2026-12-14T14:10:00Z 263.00\n  2026-12-14T14:20:00Z 271.00\n  2026-12-14T14:25:00Z 274.00",
+    "retrieved_at": 1797931286.1060553,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "search_tickets",
+    "args": {
+      "query": "scan-stream autoscaling cap finops",
+      "limit": 8
+    },
+    "content": "1 ticket(s) matched:\n[INC-2291] (incident, closed, created 2026-11-15T14:30:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].",
+    "retrieved_at": 1797931286.1079335,
+    "masked": {
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS hr, count(*) AS rows, max(event_ts) AS max_event_ts FROM raw.scan_events WHERE ingest_ts >= '2026-12-14 08:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "7 row(s)\nhr | rows | max_event_ts\n2026-12-14 08:00:00 | 113 | 2026-12-14 08:53:29\n2026-12-14 09:00:00 | 117 | 2026-12-14 09:54:47\n2026-12-14 10:00:00 | 108 | 2026-12-14 10:53:16\n2026-12-14 11:00:00 | 72 | 2026-12-14 11:26:42\n2026-12-14 12:00:00 | 72 | 2026-12-14 11:57:52\n2026-12-14 13:00:00 | 72 | 2026-12-14 12:23:47\n2026-12-14 14:00:00 | 36 | 2026-12-14 12:39:23",
+    "retrieved_at": 1797931288.3624763,
+    "masked": {},
+    "flags": []
+  }
+]
