@@ -1,6 +1,6 @@
 # Usage declaration
 
-Generated from 71 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x17, results/sarvam-recovery-check-22dec, results/ollama-qwen3-8b-dev, results/example-kestrel-fx-revenue, results/demo-kestrel-22dec`.
+Generated from 72 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x17, results/sarvam-recovery-check-22dec, results/ollama-qwen3-8b-dev, results/example-kestrel-fx-revenue, results/demo-kestrel-22dec, results/demo-kestrel-24dec`.
 
 ## Models
 
@@ -14,17 +14,17 @@ Generated from 71 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 
 ## Totals by model
 
-**sarvam / deepseekv4.1-flash-1214**: 64 investigation(s)
+**sarvam / deepseekv4.1-flash-1214**: 65 investigation(s)
 
 | metric | total | per investigation |
 |---|---|---|
-| llm_calls | 531 | 8.3 |
-| input_tokens | 7402596 | 115665.56 |
-| output_tokens | 518953 | 8108.64 |
-| tool_calls | 1278 | 19.97 |
-| triage_tool_calls | 507 | 7.92 |
-| wall_seconds | 2222.4 | 34.73 |
-| cost_inr | 54.48 | 0.85 |
+| llm_calls | 538 | 8.28 |
+| input_tokens | 7511999 | 115569.22 |
+| output_tokens | 528283 | 8127.43 |
+| tool_calls | 1299 | 19.98 |
+| triage_tool_calls | 518 | 7.97 |
+| wall_seconds | 2285.3 | 35.16 |
+| cost_inr | 55.31 | 0.85 |
 
 **ollama / qwen3:8b**: 7 investigation(s)
 
@@ -41,20 +41,20 @@ Generated from 71 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 
 | tool | calls |
 |---|---|
-| query_warehouse | 255 |
-| search_logs | 133 |
-| list_pipeline_runs | 122 |
-| get_metric | 121 |
-| get_topology | 85 |
-| list_changes | 78 |
-| get_service_health | 74 |
-| get_alert | 71 |
-| search_tickets | 67 |
-| list_alerts | 64 |
+| query_warehouse | 258 |
+| search_logs | 135 |
+| list_pipeline_runs | 124 |
+| get_metric | 122 |
+| get_topology | 86 |
+| list_changes | 79 |
+| get_service_health | 75 |
+| get_alert | 72 |
+| search_tickets | 68 |
+| list_alerts | 65 |
+| repo_read_file | 50 |
 | repo_log | 49 |
-| repo_read_file | 48 |
-| repo_show | 45 |
-| describe_table | 39 |
+| repo_show | 48 |
+| describe_table | 41 |
 | list_metrics | 37 |
 | repo_grep | 33 |
 | list_warehouse_jobs | 23 |
@@ -65,6 +65,7 @@ Generated from 71 investigation run(s) in `results/sarvam-deepseek-v4.1-flash-3x
 | run | model | LLM calls | input tokens | output tokens | tool calls | cost (INR) | wall s |
 |---|---|---|---|---|---|---|---|
 | results/demo-kestrel-22dec | deepseekv4.1-flash-1214 | 7 | 108559 | 8551 | 20 | 1.7437 | 45.0 |
+| results/demo-kestrel-24dec | deepseekv4.1-flash-1214 | 7 | 109403 | 9330 | 21 | 0.8287 | 62.9 |
 | example-kestrel-fx-revenue/run1 | deepseekv4.1-flash-1214 | 5 | 77408 | 8956 | 20 | 0.8565 | 30.4 |
 | example-kestrel-fx-revenue/run2 | deepseekv4.1-flash-1214 | 6 | 82843 | 7741 | 16 | 0.7899 | 27.3 |
 | example-kestrel-fx-revenue/run3 | deepseekv4.1-flash-1214 | 7 | 104844 | 10058 | 19 | 0.9051 | 35.0 |

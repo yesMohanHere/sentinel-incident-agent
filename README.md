@@ -8,7 +8,7 @@ incident, what went wrong, where, why and how sure it is. It hands an on-call en
 claim is backed by a verified quote from evidence it actually retrieved**. It is an advisor, never an operator: every
 tool is read-only by construction.
 
-**Presentation:** [PDF](docs/presentation/sentinel_level1.pdf) · [PowerPoint](docs/presentation/sentinel_level1.pptx) · **Design document:** [PDF](docs/design.pdf) · [Markdown](docs/design.md)
+**Design document:** [PDF](docs/design.pdf) · [Markdown](docs/design.md)
 
 ## Quick start
 
@@ -82,6 +82,8 @@ Each investigation writes a diagnosis package to `runs/<world>-<time>/`:
 | `trace.jsonl` | full reasoning trace: model reasoning per turn, tool calls, hypotheses updates, validation attempts, security events, tokens |
 | `usage.json` | model, version/digest, seed, token and tool-call totals, external services |
 
+To follow a run live, start `bash scripts/watch-trace.sh runs/demo` in a second terminal (needs `jq`), then investigate with `--out runs/demo`.
+
 Other commands: `sentinel playbooks`, `sentinel scenarios`, `sentinel tool <bundle> <tool> '<json args>'` (call a tool without the LLM).
 
 ## Results
@@ -104,7 +106,7 @@ loop-back and the stricter grounding check, and has not been repeated. Details i
 
 The full run packages (diagnosis JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
 `results/sarvam-deepseek-v4.1-flash-3x17/` (`eval.md`, then `pass1` to `pass3`), `results/example-kestrel-fx-revenue/`
-(`run1` to `run3`), `results/demo-kestrel-22dec/` (the demo run, current version) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
+(`run1` to `run3`), `results/demo-kestrel-24dec/` (the run shown in our demo), `results/demo-kestrel-22dec/` (an earlier demo run) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
 
 ## How it works
 
