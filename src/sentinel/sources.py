@@ -358,7 +358,16 @@ class WorldDirSource:
             subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(bundle), str(tmp / "repo")], check=True,
                            capture_output=True, timeout=60, env={"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(tmp),
                                                                  "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
-            return tmp / "repo"
+            clone = tmp / "repo"
+            # a bundle made from one branch (`git bundle create f main`) has no HEAD: point the private clone at a branch it does have
+            git = ["git", "-C", str(clone)]
+            if subprocess.run([*git, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, timeout=20).returncode:
+                refs = subprocess.run([*git, "for-each-ref", "--format=%(refname)", "refs/remotes/origin"], capture_output=True, text=True,
+                                      timeout=20).stdout.split()
+                if refs:
+                    best = next((r for n in ("main", "master") for r in refs if r.endswith("/" + n)), refs[0])
+                    subprocess.run([*git, "update-ref", "HEAD", best], check=True, capture_output=True, timeout=20)
+            return clone
         raise ValueError("this incident bundle has no code repository (no repo/, repo.bundle or manifest repo_path)")
 
     def git(self, *args: str) -> str:

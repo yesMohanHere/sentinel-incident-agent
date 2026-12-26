@@ -1,0 +1,14 @@
+platform: solace-claims
+gcp_project: sol-claims-prod
+region: us-east4
+tiers: {1: 'payments and regulatory', 2: 'reporting'}
+slas:
+  bq/mart.claims_daily: 'complete by 05:00Z, before the 10:00Z remittance run'
+components:
+- {id: ext/payer-files, type: external_feed, tier: 1, owner: 'vendor: payers', description: 'Daily 837 files from Aldine, Corvane and Mutua', upstream: []}
+- {id: gcs/claims-inbox, type: gcs_bucket, tier: 1, owner: claims-data, description: 'Received files, kept 90 days', upstream: [ext/payer-files]}
+- {id: cloudrun/claims-loader, type: cloud_run_job, tier: 1, owner: claims-data, description: 'Parses 837 files with edi-reader', upstream: [gcs/claims-inbox], code: 'loader/, requirements.txt, Dockerfile'}
+- {id: bq/raw.claims, type: bigquery_table, tier: 1, owner: claims-data, description: 'Parsed claims', upstream: [cloudrun/claims-loader]}
+- {id: composer/claims_daily, type: composer_dag, tier: 1, owner: claims-data, description: 'load_claims, build_claims_mart, dq_claims', upstream: [bq/raw.claims], code: 'dags/claims_daily.py'}
+- {id: bq/mart.claims_daily, type: bigquery_table, tier: 1, owner: claims-data, description: 'Claims by day and payer', upstream: [composer/claims_daily]}
+- {id: app/remittance, type: application, tier: 1, owner: payments, description: 'Pays providers from the mart at 10:00Z', upstream: [bq/mart.claims_daily]}

@@ -204,7 +204,7 @@ _HASH = re.compile(r"(?<![\w-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?
 _NUMBER = re.compile(r"(?<![\w.:/-])(\d[\d,]*(?:\.\d+)?)(?![\w:/-]*[A-Za-z_/:]\w)")
 
 
-def _prose(d: dict[str, Any]) -> list[tuple[str, str]]:
+def prose(d: dict[str, Any]) -> list[tuple[str, str]]:
     """Every free-text claim in the diagnosis, with its location."""
     rc = d.get("root_cause") or {}
     out = [("detection.rationale", (d.get("detection") or {}).get("rationale")), ("detection.outcome", ((d.get("detection") or {}).get("outcome") or {}).get("explanation")),
@@ -219,10 +219,10 @@ def _prose(d: dict[str, Any]) -> list[tuple[str, str]]:
     return [(w, str(t)) for w, t in out if t]
 
 
-def _check_specifics(d: dict[str, Any], store: EvidenceStore, errors: list[str]) -> None:
+def _check_specifics(texts: list[tuple[str, str]], store: EvidenceStore, errors: list[str]) -> None:
     """Timestamps and commit hashes in prose must have been retrieved: inventing either is a fabrication."""
     facts = store.facts()
-    for where, text in _prose(d):
+    for where, text in texts:
         for m in ISO_TIME.finditer(text):
             if utc_minute(m) not in facts.minutes:
                 errors.append(f"{where}: time {m.group(0).strip()!r} does not occur in any retrieved evidence; use a time you saw, or describe "
@@ -232,7 +232,7 @@ def _check_specifics(d: dict[str, Any], store: EvidenceStore, errors: list[str])
                 errors.append(f"{where}: commit/hash {h!r} does not occur in any retrieved evidence")
 
 
-def unverified_figures(d: dict[str, Any], store: EvidenceStore) -> list[str]:
+def unverified_figures(texts: list[tuple[str, str]], store: EvidenceStore) -> list[str]:
     """Figures and clock times in prose that are not in the evidence, even after rounding. They may be legitimate
     calculations, so they do not block the diagnosis; they are listed for the human reviewer."""
     facts, out = store.facts(), []
@@ -243,7 +243,7 @@ def unverified_figures(d: dict[str, Any], store: EvidenceStore) -> list[str]:
         except ValueError:
             pass
     ints = {round(v) for v in values} | {int(v) for v in values}
-    for where, text in _prose(d):
+    for where, text in texts:
         text = ISO_TIME.sub(" ", text)
         for m in CLOCK_TIME.finditer(text):
             if f"{int(m.group(1)):02d}:{m.group(2)}" not in facts.clock:
@@ -384,7 +384,7 @@ def validate(d: dict[str, Any], store: EvidenceStore, catalog_ids: set[str], rep
     for i, step in enumerate(chain):
         _check_citations(step.get("citations"), f"causal_chain[{i}]", store, errors, repairs=repairs)
     _check_timeline(d, store, errors, repairs)
-    _check_specifics(d, store, errors)
+    _check_specifics(prose(d), store, errors)
     hyps = d.get("hypotheses_considered") or []
     if len(hyps) < 2:
         errors.append("hypotheses_considered: record at least two competing hypotheses and how each was tested")

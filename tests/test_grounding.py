@@ -3,7 +3,7 @@
 import pytest
 from test_safety import _diag
 
-from sentinel.diagnosis import cap_inferred_confidence, unverified_figures, validate
+from sentinel.diagnosis import cap_inferred_confidence, prose, unverified_figures, validate
 from sentinel.evidence import EvidenceStore
 
 IDS = {"iam/sa-composer", "composer/shipment_marts"}
@@ -66,7 +66,7 @@ def test_figures_are_flagged_not_blocked(store):
     d = _diag()
     d["impact"] = "Stale for 182 min; $9,000,000 lost"
     assert validate(d, store, IDS) == []
-    assert unverified_figures(d, store) == ["impact: 9,000,000"]
+    assert unverified_figures(prose(d), store) == ["impact: 9,000,000"]
 
 
 def test_every_other_alert_must_be_classified(store):

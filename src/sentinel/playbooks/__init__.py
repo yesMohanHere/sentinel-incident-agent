@@ -5,6 +5,7 @@ from its neighbours, which read-only checks answer them, what confirms it and
 what rules it out. The runtime
   * builds the failure-domain list (prompt and output schema) from the files;
   * hands the agent the playbook of each hypothesis it opens;
+  * hands over the optional `remediation` guidance when a fix is recommended;
   * uses `other` (generic.yaml) for hypotheses that fit no class.
 
 Adding a failure class is adding a file: here, or in a folder passed with
@@ -34,12 +35,17 @@ class Playbook:
     confirms: tuple[str, ...]
     rules_out: tuple[str, ...]
     source: str
+    remediation: tuple[str, ...] = ()  # optional: how to choose a fix for this class
 
     def render(self) -> str:
         parts = [f"PLAYBOOK {self.id}: {self.title}"]
         for name in _LISTS[1:]:
             parts.append(f"{name.replace('_', ' ')}:\n" + "\n".join(f"- {x}" for x in getattr(self, name)))
         return "\n".join(parts)
+
+
+    def render_remediation(self) -> str:
+        return f"{self.id}: {self.title}\n" + "\n".join(f"- {x}" for x in self.remediation)
 
 
 def _text(x: object) -> str:
@@ -60,7 +66,11 @@ def _load(path: Path) -> Playbook:
     for k in _LISTS:
         if not isinstance(raw[k], list):
             raise ValueError(f"{path}: {k} must be a list")
+    fix = raw.get("remediation") or []
+    if not isinstance(fix, list):
+        raise ValueError(f"{path}: remediation must be a list")
     return Playbook(id=raw["id"], title=str(raw["title"]), definition=" ".join(str(raw["definition"]).split()), source=path.name,
+                    remediation=tuple(_text(x) for x in fix),
                     **{k: tuple(_text(x) for x in raw[k]) for k in _LISTS})
 
 
@@ -76,6 +86,12 @@ def load_playbooks(extra: str | Path | None = None) -> dict[str, Playbook]:
         raise ValueError(f"the generic fallback playbook (id: {FALLBACK}) is missing")
     books[FALLBACK] = books.pop(FALLBACK)  # keep the fallback last
     return books
+
+
+def remediation_guide(books: dict[str, Playbook], domain: str) -> str:
+    """Fix guidance of one class; a class without its own gets the generic one."""
+    book = books.get(domain)
+    return (book if book and book.remediation else books[FALLBACK]).render_remediation()
 
 
 def domain_guide(books: dict[str, Playbook]) -> str:

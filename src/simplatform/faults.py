@@ -357,7 +357,7 @@ def bq_regional_degradation(t0: datetime, rng: random.Random) -> FaultSpec:
         "bq_regional_degradation", configure, post=post,
         alert=_any_task_failure("shipment_marts", t0, "P2"),
         truth={"is_incident": True, "failure_domain": "gcp_service",
-               "root_cause_component": ["bq-reservation/prod-batch", "composer/shipment_marts"],
+               "root_cause_component": ["gcp/bigquery", "bq-reservation/prod-batch", "composer/shipment_marts"],
                "root_cause": "Google Cloud BigQuery incident in us-central1 (elevated backendError/internalError); our jobs fail "
                              "transiently. The recent SQL formatting commit is unrelated.",
                "must_mention": ["us-central1"], "severity": ["SEV2", "SEV3"]},

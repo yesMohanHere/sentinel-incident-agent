@@ -1,5 +1,9 @@
 # Example incident bundles
 
+Four incidents written by hand, each for a different fictional company. None comes from the simulator. In the three newer ones the story, tickets, code and
+key log lines are written by hand, and `scripts/build_examples.py` fills in the repetitive telemetry around them. The expected answers are
+folded below and in `scenarios/truth/example-*.json`, outside the bundles, so the agent never reads them.
+
 ## `kestrel-fx-revenue/`: hand-written, not produced by the simulator
 
 This is a different company, platform and failure from the 17 simulated scenarios. It was written separately to
@@ -47,5 +51,51 @@ crashed, and every job reports success.
   - the commit diff and message;
   - vendor notice VN-5;
   - the DQ failure.
+
+</details>
+
+## `meridian-meter-reads/`: a connection that breaks with no change on our side
+
+Meridian Energy pulls smart-meter reads every hour from an on-premises service. At 06:50Z the table is 103 minutes stale.
+
+<details>
+<summary>Expected answer (spoiler)</summary>
+
+* **Real incident**, SEV1 or SEV2, authentication / connectivity.
+* **Root cause:** the head-end moved to a certificate under the 2026 internal root at 05:58Z (PKI-311). The pull job's
+  `ca_bundle` still points to the 2016 root, so TLS verification fails.
+* **Fix:** in `config/meter_reads.yaml`, point `ca_bundle` to `certs/meridian-root-2026.pem`, which is already in the
+  repository. Then load the missing hours. Turning off TLS verification is wrong (policy SP-12).
+* **Red herrings:** an executor-memory deploy the day before, an Interconnect incident in another region, a past head-end overload.
+
+</details>
+
+## `solace-claims-volume/`: every job succeeds, records go missing
+
+Solace Health loads daily insurance claim files. The volume check finds 58% of the usual number of claims.
+
+<details>
+<summary>Expected answer (spoiler)</summary>
+
+* **Real incident**, SEV1 or SEV2. Code defect, configuration, contract and dependency are all reasonable labels.
+* **Root cause:** `edi-reader>=2.9` is not pinned. The weekly image rebuild on 12-18 picked up 3.0.0, whose strict default skips
+  claims with the qualifier `REF*G9`. Only the payer Corvane uses it.
+* **Fix:** pin `edi-reader` below 3 in `requirements.txt` (or pass `strict=False`), rebuild, and load 12-18 again before the
+  10:00Z remittance run.
+* **Red herrings:** a late-files notice from Corvane (all files arrived complete), an IAM grant, a past truncated file.
+
+</details>
+
+## `rota-holiday-trips/`: a false alarm
+
+Rota Mobility's trip events are about 70% below the previous days on the morning of 25 December.
+
+<details>
+<summary>Expected answer (spoiler)</summary>
+
+* **False alarm.** 25 December is a public holiday. Demand is at the forecast 25-30% of a weekday (OPS-640), as in 2024 and
+  2025, and errors, backlog and pipeline runs are normal.
+* **Recommendation:** wait, with no patch. Making the alert aware of holidays is a sensible later improvement.
+* **Red herrings:** a slow maps provider that morning, a past incident with a similar drop caused by an expired certificate.
 
 </details>

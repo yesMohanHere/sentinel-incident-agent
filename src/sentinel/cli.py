@@ -55,7 +55,7 @@ def investigate(world: Path = typer.Argument(..., help="incident bundle director
                 max_tool_calls: int = typer.Option(14, help="investigation tool budget (after triage)"),
                 max_minutes: float = typer.Option(15, help="wall-clock limit for the incident"),
                 playbooks: Optional[Path] = typer.Option(os.environ.get("SENTINEL_PLAYBOOKS"), help="folder with extra failure-class playbooks (env SENTINEL_PLAYBOOKS)")) -> None:
-    """Investigate one alert in an incident bundle and write the diagnosis package."""
+    """Investigate one alert in an incident bundle and write the approval package. Stops at the approval gate."""
     from .agent import Investigation, RunConfig
     from .sources import validate_bundle
 
@@ -69,10 +69,79 @@ def investigate(world: Path = typer.Argument(..., help="incident bundle director
     with console.status(f"Investigating {world} with {provider}:{getattr(llm, 'model', '')} ..."):
         res = Investigation(world, out, llm, RunConfig(max_tool_calls=max_tool_calls, max_wall_seconds=int(max_minutes * 60),
                                                        playbooks_dir=str(playbooks) if playbooks else None)).run()
-    console.print(Markdown((out / "diagnosis.md").read_text()))
-    console.print(f"\n[bold]Outputs:[/] {out}/diagnosis.json, diagnosis.md, evidence.json, trace.jsonl, usage.json")
+    console.print(Markdown((out / "approval_package.md").read_text()))
+    console.print(f"\n[bold]Outputs:[/] {out}/approval_package.json, .md and .html, evidence.json, trace.jsonl, usage.json")
+    console.print(f"[bold]Next:[/] uv run sentinel review {out}   (approve, reject or send back)")
     if not res["validation"]["passed"]:
         raise typer.Exit(2)
+
+
+def _resume(run_dir: Path, request: str, out: Path, bundle: Optional[Path] = None, provider: str = "auto") -> dict:
+    """Investigate again from an earlier package, with the same settings except the provider."""
+    from . import gate
+    from .agent import Investigation, RunConfig
+
+    world = bundle or Path(gate.load(run_dir)["bundle"])
+    if not world.is_dir():
+        raise gate.GateError(f"incident bundle {world} not found; pass --bundle")
+    llm = _provider(_resolve_provider(provider), None, os.environ.get("SENTINEL_OLLAMA_HOST", "http://localhost:11434"), 16384, 7, 0.2, True)
+    return Investigation(world, out, llm, RunConfig(playbooks_dir=os.environ.get("SENTINEL_PLAYBOOKS")), previous=run_dir, request=request).run()
+
+
+@app.command()
+def review(runs: Path = typer.Argument(Path("runs"), help="a run directory, or a folder of them"),
+           port: int = typer.Option(8765), provider: str = typer.Option("auto", help="model used when a package is sent back"),
+           bundle: Optional[Path] = typer.Option(None, help="incident bundle, if it has moved")) -> None:
+    """Open the local review page: read packages, then approve, reject or send them back."""
+    from .review import ReviewApp, make_server
+
+    if not runs.is_dir():
+        raise typer.BadParameter(f"{runs} is not a directory")
+    if (runs / "approval_package.json").exists() and runs.resolve() != runs.parent.resolve():
+        name, root = runs.name, runs.parent
+    else:
+        name, root = "", runs
+    server = make_server(ReviewApp(root, lambda run, request, out: _resume(run, request, out, bundle, provider)), port)
+    console.print(f"Review page: http://127.0.0.1:{port}/" + (f"p/{name}" if name else "") + "   (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+@app.command()
+def decide(run: Path = typer.Argument(..., help="run directory"), decision: str = typer.Argument(..., help="approve, reject or investigate"),
+           by: str = typer.Option(..., "--by", help="your name"), note: str = typer.Option("", help="reason, or what to investigate")) -> None:
+    """Record a decision from the terminal. `investigate` sends the package back; run `sentinel resume` next."""
+    from . import gate
+
+    try:
+        package = gate.decide(run, decision, by, note)
+    except gate.GateError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    console.print(f"{package['gate']['status']}: {package['gate']['meaning']}")
+
+
+@app.command()
+def resume(run: Path = typer.Argument(..., help="run directory of a package that was sent back"),
+           out: Optional[Path] = typer.Option(None), bundle: Optional[Path] = typer.Option(None, help="incident bundle, if it has moved"),
+           provider: str = typer.Option("auto")) -> None:
+    """Investigate again after a reviewer sent a package back, starting from the evidence already collected."""
+    from . import gate
+
+    try:
+        g = gate.load(run)["gate"]
+        if g["status"] != "returned_for_investigation":
+            raise gate.GateError(f"this package is {g['status']}; only a package that was sent back can be resumed")
+        out = out or gate.next_revision_dir(run)
+        with console.status(f"Investigating again: {g['decision']['note']}"):
+            _resume(run, g["decision"]["note"], out, bundle, provider)
+    except gate.GateError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    console.print(Markdown((out / "approval_package.md").read_text()))
+    console.print(f"\n[bold]New revision:[/] {out}")
 
 
 def _resolve_provider(provider: str) -> str:
@@ -131,43 +200,54 @@ def playbooks(extra: Optional[Path] = typer.Option(os.environ.get("SENTINEL_PLAY
 
 
 @app.command("eval")
-def evaluate(split: str = typer.Option("dev", help="dev, heldout or all"),
+def evaluate(split: str = typer.Option("dev", help="dev, heldout, all (simulated) or examples (handwritten bundles)"),
              scenario: Optional[str] = typer.Option(None),
              worlds: Path = typer.Option(Path("worlds")), truth: Path = typer.Option(Path("scenarios/truth")),
              provider: str = typer.Option("auto", help="auto (default), sarvam, deepseek or ollama"), model: Optional[str] = typer.Option(None),
              host: str = typer.Option(os.environ.get("SENTINEL_OLLAMA_HOST", "http://localhost:11434")),
              num_ctx: int = typer.Option(16384), seed: int = typer.Option(7), think: bool = typer.Option(True),
-             max_tool_calls: int = typer.Option(14)) -> None:
+             max_tool_calls: int = typer.Option(14), out: Optional[Path] = typer.Option(None, help="output directory")) -> None:
     """Run the agent on simulated scenarios and score against ground truth."""
     from simplatform.scenarios import SCENARIOS, generate as gen
 
     from .agent import Investigation, RunConfig
-    from .evaluate import load_truth, score, summarize
+    from .evaluate import load_truth, score, score_fix, summarize
+    from .sources import WorldDirSource
     from .llm import BudgetExceeded
 
     provider = _resolve_provider(provider)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    base = Path("runs") / f"eval-{provider}-{scenario or split}-{stamp}"
+    base = out or Path("runs") / f"eval-{provider}-{scenario or split}-{stamp}"
     rows = []
+    cases = []
     for s in SCENARIOS:
         if (scenario and s.id != scenario) or (not scenario and split != "all" and s.split != split):
             continue
         if not (worlds / s.id / "manifest.json").exists():
             gen(s, worlds, truth)
+        cases.append((s.id, worlds / s.id))
+    for f in sorted(truth.glob("example-*.json")):
+        if scenario == f.stem or (not scenario and split == "examples"):
+            cases.append((f.stem, Path("examples") / f.stem.removeprefix("example-")))
+    for case, bundle in cases:
         llm = _provider(provider, model, host, num_ctx, seed, 0.2, think)
-        with console.status(f"{s.id} ..."):
+        with console.status(f"{case} ..."):
             try:
-                res = Investigation(worlds / s.id, base / s.id, llm, RunConfig(max_tool_calls=max_tool_calls)).run()
+                res = Investigation(bundle, base / case, llm, RunConfig(max_tool_calls=max_tool_calls)).run()
             except BudgetExceeded as e:
                 console.print(f"[red]stopping: {e}[/]")
                 break
             except Exception as e:  # noqa: BLE001 - keep evaluating other scenarios
-                console.print(f"[red]{s.id} failed: {e}[/]")
+                console.print(f"[red]{case} failed: {e}[/]")
                 continue
-        sc = score(res, load_truth(truth, s.id))
-        usage = json.loads((base / s.id / "usage.json").read_text())
-        rows.append({"scenario": s.id, "score": sc, "usage": usage})
-        console.print(f"{s.id}: score {sc['score']:.2f}  {sc}")
+        if res["recommendation"]["checks"].get("cut_off"):  # an outage says nothing about the quality of the fix
+            console.print(f"[red]{case} not scored: {'; '.join(res['recommendation']['checks']['errors'])}[/]")
+            continue
+        sc = score(res, load_truth(truth, case))
+        usage = json.loads((base / case / "usage.json").read_text())
+        fix = score_fix(res, load_truth(truth, case), WorldDirSource(bundle))
+        rows.append({"scenario": case, "score": sc, "fix": fix, "action_type": res["recommendation"]["action_type"], "usage": usage})
+        console.print(f"{case}: diagnosis {sc['score']:.2f}  {sc}\n    recommendation {fix['score']:.2f}  {fix}")
     report = summarize(rows)
     base.mkdir(parents=True, exist_ok=True)
     (base / "eval.md").write_text(report + "\n")

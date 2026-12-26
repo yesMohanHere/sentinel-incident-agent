@@ -39,7 +39,7 @@ uv --version
 step "Installing dependencies (uv sync)"
 uv sync
 
-step "Running tests (read-only enforcement, masking, injection screen, grounding validator, bundle loading)"
+step "Running tests (read-only enforcement, masking, grounding, fix checks, approval gate, review page)"
 uv run pytest -q
 
 step "Building the 17 simulated incident worlds"
@@ -77,9 +77,13 @@ Meanwhile, the tools run without a model, for example:
 EOF
   echo '  uv run sentinel tool examples/kestrel-fx-revenue query_warehouse '"'"'{"sql": "DROP TABLE raw.orders"}'"'"
   uv run sentinel tool examples/kestrel-fx-revenue query_warehouse '{"sql": "DROP TABLE raw.orders"}'
-  echo; echo "Finished diagnosis packages from earlier runs are in results/ (diagnosis.md, trace.jsonl, usage.json)."
+  echo; echo "Finished packages from earlier runs are in results/. Read them with: uv run sentinel review results"
   exit 0
 fi
 
 step "Investigating $INCIDENT with provider: $PROVIDER"
-uv run sentinel investigate "$INCIDENT" --provider "$PROVIDER"
+OUT="runs/setup-$(basename "$INCIDENT")-$(date +%Y%m%d-%H%M%S)"
+uv run sentinel investigate "$INCIDENT" --provider "$PROVIDER" --out "$OUT"
+
+step "Stopped at the approval gate"
+echo "Read the package and approve, reject or send it back:  uv run sentinel review $OUT"

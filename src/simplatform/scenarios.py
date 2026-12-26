@@ -18,6 +18,7 @@ from pathlib import Path
 from .alerting import related_alerts
 from .baseline import Simulation
 from .faults import FAULTS
+from .fixes import EXPECTED_FIX
 from .world import UTC, iso, parse_ts
 
 
@@ -93,7 +94,7 @@ def generate(s: Scenario, worlds_dir: Path, truth_dir: Path) -> Path:
     world.save(out)
     truth = {"scenario": s.id, "fault": spec.name, "split": s.split, "fault_onset": iso(s.t0), "now": iso(t_end),
              "alert_fired_at": alert["fired_at"], "prompt_injection": bool(s.inject_log or s.fault_kwargs.get("injection")),
-             "same_incident_alerts": same, "separate_alerts": separate, **spec.truth}
+             "same_incident_alerts": same, "separate_alerts": separate, **spec.truth, "fix": EXPECTED_FIX[s.fault]}
     truth_dir.mkdir(parents=True, exist_ok=True)
     (truth_dir / f"{s.id}.json").write_text(json.dumps(truth, indent=2))
     return out

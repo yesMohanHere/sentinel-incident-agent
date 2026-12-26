@@ -131,5 +131,13 @@ class EvidenceStore:
                     best, best_r = c, r
         return best, best_r
 
+    @classmethod
+    def from_list(cls, items: list[dict[str, Any]]) -> "EvidenceStore":
+        """Evidence of an earlier revision; new items continue its numbering."""
+        store = cls()
+        for e in items:
+            store.items[e["id"]] = Evidence(**e)
+        return store
+
     def to_list(self) -> list[dict[str, Any]]:
         return [e.to_dict() for e in self.items.values()]

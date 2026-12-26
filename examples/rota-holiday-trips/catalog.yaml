@@ -1,0 +1,12 @@
+platform: rota-trips
+gcp_project: rota-trips-prod
+region: europe-southwest1
+tiers: {1: 'riders and drivers', 2: 'analytics'}
+slas:
+  bq/mart.trips_daily: 'previous day complete by 01:00Z'
+components:
+- {id: app/rider-app, type: mobile_app, tier: 1, owner: rider-team, description: 'Rider app', upstream: []}
+- {id: cloudrun/trip-gateway, type: cloud_run_service, tier: 1, owner: trips, description: 'Receives trip events', upstream: [app/rider-app]}
+- {id: pubsub/trip-events, type: pubsub_topic, tier: 1, owner: trips, description: 'Trip events', upstream: [cloudrun/trip-gateway], code: 'terraform/monitoring.tf'}
+- {id: dataflow/trips-stream, type: dataflow_job, tier: 1, owner: trips, description: 'Streams events to BigQuery', upstream: [pubsub/trip-events]}
+- {id: bq/mart.trips_daily, type: bigquery_table, tier: 2, owner: analytics, description: 'Trips by day and city', upstream: [dataflow/trips-stream]}

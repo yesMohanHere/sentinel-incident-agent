@@ -1,0 +1,30 @@
+{
+  "scenario": "example-kestrel-fx-revenue",
+  "split": "examples",
+  "is_incident": true,
+  "failure_domain": "schema_contract",
+  "failure_domain_also": [
+    "api_dependency",
+    "application_code_defect"
+  ],
+  "root_cause_component": [
+    "cloudrun/fx-rates-sync",
+    "ext/openfx-api"
+  ],
+  "root_cause": "fx-sync moved to OpenFX v2, which quotes the inverse rate, without inverting it; revenue is multiplied by the wrong rate.",
+  "must_mention": [
+    "v2"
+  ],
+  "severity": [
+    "SEV1",
+    "SEV2"
+  ],
+  "fix": {
+    "actions": [
+      "code_change",
+      "config_change"
+    ],
+    "path": "jobs/fx_sync/main.py",
+    "holds": "1(\\.0)?\\s*/|quote=USD|\\*\\*\\s*-1"
+  }
+}

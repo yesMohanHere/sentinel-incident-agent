@@ -84,3 +84,15 @@ def test_example_bundle_with_git_bundle_repo():
     assert not any(lvl == "ERROR" for lvl, _ in checks)
     assert "fx-sync: migrate to OpenFX v2" in HANDLERS["repo_log"](src, {"limit": 5})
     assert "@" not in HANDLERS["query_warehouse"](src, {"sql": "SELECT customer_email FROM raw.orders LIMIT 1"})
+
+
+def test_git_bundle_without_head_is_still_readable(tmp_path):
+    import subprocess
+    b, r = _minimal(tmp_path), tmp_path / "work"
+    r.mkdir()
+    (r / "a.txt").write_text("hello\n")
+    for cmd in (["init", "-q", "-b", "trunk"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "first"],
+                ["bundle", "create", str(b / "repo.bundle"), "trunk"]):
+        subprocess.run(["git", "-C", str(r), *cmd], check=True, capture_output=True)
+    src = WorldDirSource(b)
+    assert HANDLERS["repo_read_file"](src, {"path": "a.txt"}) == "hello\n" and "first" in HANDLERS["repo_log"](src, {})

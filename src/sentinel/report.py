@@ -1,10 +1,30 @@
-"""Human-readable rendering of a diagnosis."""
+"""Human-readable views of an approval package: Markdown (for repositories and terminals) and HTML (html.py)."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from .evidence import EvidenceStore
+
+ACTION = {"code_change": "Code change", "config_change": "Configuration change", "infrastructure_change": "Infrastructure change",
+          "permission_change": "Permission change", "data_correction": "Data correction", "wait": "Wait, no change", "escalate": "Escalate"}
+VERDICT = {"real_incident": "REAL INCIDENT", "false_alarm": "FALSE ALARM", "inconclusive": "INCONCLUSIVE"}
+STATUS = {"pending_approval": "WAITING FOR A DECISION", "approved": "APPROVED", "rejected": "REJECTED",
+          "returned_for_investigation": "SENT BACK FOR MORE INVESTIGATION"}
+
+
+def render_files(run_dir: str | Path) -> None:
+    """(Re)write both human-readable views of the package in a run directory."""
+    from .html import render_html
+
+    run_dir = Path(run_dir)
+    package = json.loads((run_dir / "approval_package.json").read_text())
+    store = EvidenceStore.from_list(json.loads((run_dir / "evidence.json").read_text()))
+    usage = json.loads((run_dir / "usage.json").read_text())
+    (run_dir / "approval_package.md").write_text(render_markdown(package, store, usage))
+    (run_dir / "approval_package.html").write_text(render_html(package, store, usage))
 
 
 def _cites(cits: list[dict[str, Any]] | None) -> str:
@@ -18,25 +38,82 @@ def _md_safe(text: str) -> str:
     return text.replace("<", "\\<").replace(">", "\\>")
 
 
+def _cell(x: Any) -> str:
+    return " ".join(str(x or "").split()).replace("|", "/")
+
+
+def _recommendation(r: dict[str, Any]) -> list[str]:
+    rec = r.get("recommendation") or {}
+    chk = rec.get("checks") or {}
+    L = [f"## Recommendation: {ACTION.get(rec.get('action_type', ''), rec.get('action_type'))}", "", f"**{rec.get('label')}**", "",
+         f"{rec.get('summary', '')} {_cites(rec.get('citations'))}", "", f"Why this fixes it: {rec.get('rationale', '')}", "",
+         f"Component: `{rec.get('component')}`" + (f" (owner: {rec['owner']})" if rec.get("owner") else "") + f". Urgency: {rec.get('urgency')}.", ""]
+    if rec.get("patch"):
+        fence = "`" * 4  # a patched file may itself contain a fence
+        L += [f"Proposed patch ({rec['label'].lower()}):", "", f"{fence}diff", rec["patch"].rstrip("\n"), fence, ""]
+        L += [f"- `{c.get('path')}`: {c.get('explanation')}" for c in rec.get("changes") or []] + [""]
+    elif rec.get("no_patch_reason"):
+        L += [f"No file to edit: {rec['no_patch_reason']}", ""]
+    if rec.get("preconditions"):
+        L += ["Confirm first:", ""] + [f"- [ ] {x}" for x in rec["preconditions"]] + [""]
+    L += ["### Steps for the engineer", ""] + [f"{i}. {x}" for i, x in enumerate(rec.get("steps") or [], 1)] + [""]
+    L += ["### Impact of the change", "", str(rec.get("impact", ""))]
+    if rec.get("impacted_components"):
+        L += ["", "Components touched: " + ", ".join(f"`{c}`" for c in rec["impacted_components"])]
+    L += ["", "### Risks", "", "| Risk | Likelihood | Mitigation |", "|---|---|---|"]
+    L += [f"| {_cell(x.get('risk'))} | {x.get('likelihood')} | {_cell(x.get('mitigation'))} |" for x in rec.get("risks") or []]
+    L += ["", "### How to validate it", "", "| Check | Expected |", "|---|---|"]
+    L += [f"| {_cell(x.get('check'))} | {_cell(x.get('expected'))} |" for x in rec.get("validation") or []]
+    rb = rec.get("rollback") or {}
+    L += ["", "### Rollback", "", f"{rb.get('how')}", "", f"Roll back when: {rb.get('when')}", ""]
+    if rec.get("alternatives"):
+        L += ["### Alternatives not chosen", ""] + [f"- {x.get('option')}: {x.get('why_not')}" for x in rec["alternatives"]] + [""]
+    if rec.get("follow_ups"):
+        L += ["### Later", ""] + [f"- {ACTION.get(x.get('action_type'), '')}: {x.get('description')}" for x in rec["follow_ups"]] + [""]
+    L.append(f"Checks on this recommendation: {'passed' if chk.get('passed') else 'FAILED, so code wrote a safe fallback'} after "
+             f"{chk.get('attempts')} attempt(s). Choice of actions: {chk.get('allowed_because')}.")
+    if chk.get("reviewer_notes"):
+        L += ["", "Check by hand:", ""] + [f"- {x}" for x in chk["reviewer_notes"]]
+    if chk.get("unverified_figures"):
+        L.append("\nFigures not found in the evidence: " + "; ".join(chk["unverified_figures"]))
+    return L + [""]
+
+
+def _gate(r: dict[str, Any]) -> list[str]:
+    g = r.get("gate") or {}
+    d = g.get("decision")
+    L = ["## Approval gate", "", f"**{STATUS.get(g.get('status', ''), g.get('status'))}.** {g.get('meaning', '')}", ""]
+    if d:
+        L += [f"{d['decision']} by {d['reviewer']} at {d['at']}" + (f": {d['note']}" if d.get("note") else "") +
+              f" (reviewed content sha256 `{d['content_sha256'][:16]}`)", ""]
+    for p in r.get("previous_revisions") or []:
+        q = p.get("decision") or {}
+        L.append(f"- Revision {p.get('revision')} (`{p.get('run')}`): {str(p.get('status')).replace('_', ' ')} by {q.get('reviewer')}: {q.get('note')}")
+    return L + [""]
+
+
 def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, Any]) -> str:
     inc = r.get("incident", {})
     det = r.get("detection") or {}
     rc = r.get("root_cause") or {}
     conf = r.get("confidence") or {}
     val = r.get("validation") or {}
-    verdict = {"real_incident": "REAL INCIDENT", "false_alarm": "FALSE ALARM", "inconclusive": "INCONCLUSIVE"}.get(
-        det.get("verdict", ""), str(det.get("verdict")))
+    verdict = VERDICT.get(det.get("verdict", ""), str(det.get("verdict")))
+    rec = r.get("recommendation") or {}
     L: list[str] = []
-    L.append(f"# Incident diagnosis: {inc.get('policy')}")
+    L.append(f"# Approval package: {inc.get('policy')}")
     L.append("")
     L.append(f"*Alert {inc.get('alert_id')} fired {inc.get('fired_at')}; investigated at {inc.get('investigated_at_world_time')} "
              f"by Sentinel {r.get('agent', {}).get('version')} ({r.get('agent', {}).get('model', {}).get('model')}). "
              "Read-only investigation: no system was changed.*")
     L.append("")
     L.append("| | |\n|---|---|")
+    L.append(f"| **Decision** | {STATUS.get((r.get('gate') or {}).get('status', ''))} (revision {r.get('revision', 1)}) |")
+    L.append(f"| **What broke** | {_cell((r.get('symptom') or {}).get('summary'))} |")
+    L.append(f"| **Why** | {_cell(rc.get('summary'))} |")
+    L.append(f"| **What to change** | {ACTION.get(rec.get('action_type', ''), '')}: {_cell(rec.get('summary'))} **({rec.get('label')})** |")
     L.append(f"| **Verdict** | {verdict} |")
     L.append(f"| **Severity** | {r.get('severity')} |")
-    L.append(f"| **Symptom** | {str((r.get('symptom') or {}).get('summary', '')).replace('|', '/')} |")
     L.append(f"| **First affected component** | `{r.get('first_affected_component')}` |")
     L.append(f"| **Alerts in this incident** | {1 + len(inc.get('grouped_alerts') or [])} |")
     L.append(f"| **Failure domain** | {r.get('failure_domain')} |")
@@ -46,6 +123,7 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
     L.append(f"| **Grounding check** | {'PASSED' if val.get('passed') else 'FAILED'} after {val.get('attempts')} attempt(s)"
              + (f", {len(val.get('repairs', []))} quote(s) re-aligned to source text" if val.get("repairs") else "") + " |")
     L.append("")
+    L += _gate(r) + _recommendation(r)
     L.append("## Root cause")
     L.append(f"{rc.get('summary', '')} {_cites(rc.get('citations'))}")
     if rc.get("trigger"):
@@ -99,7 +177,7 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
     if r.get("loops"):
         L.append("\nReturned to investigation:")
         for lp in r["loops"]:
-            L.append(f"- Loop {lp['loop']}: {lp['reason']}. {str(lp.get('outcome', '')).capitalize()}."
+            L.append(f"- Loop {lp['loop']}: {str(lp['reason']).rstrip('.')}. {str(lp.get('outcome', '')).capitalize()}."
                      + (f" New evidence: {', '.join(lp['new_evidence'])}." if lp.get("new_evidence") else ""))
     if r.get("playbooks_used"):
         L.append("\nPlaybooks used: " + ", ".join(r["playbooks_used"]))
@@ -121,6 +199,7 @@ def render_markdown(r: dict[str, Any], store: EvidenceStore, usage: dict[str, An
         for c in cits or []:
             cited.setdefault(c.get("evidence_id", "?"), []).append(c.get("quote", ""))
 
+    collect(rec.get("citations"))
     collect(det.get("citations"))
     collect((det.get("outcome") or {}).get("citations"))
     collect((r.get("symptom") or {}).get("citations"))

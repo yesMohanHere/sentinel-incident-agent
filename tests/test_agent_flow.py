@@ -32,21 +32,34 @@ def weak():
     return d
 
 
+REC = {"action_type": "escalate", "summary": "Ask the database team to restore the login.", "rationale": "r", "citations": QUOTE, "component": "db",
+       "changes": [], "steps": ["s"], "follow_ups": [], "risks": [{"risk": "r", "likelihood": "low", "mitigation": "m"}], "impacted_components": ["db"],
+       "impact": "i", "validation": [{"check": "c", "expected": "e"}], "rollback": {"how": "h", "when": "w"}, "alternatives": [], "urgency": "now",
+       "preconditions": []}
+
+
 class Scripted:
-    """Plays back turns: a list of tool calls, a diagnosis dict, or text."""
+    """Plays back turns: a list of tool calls, a diagnosis dict, or text. The recommendation has its own script (`recs`)."""
 
     num_ctx, model, deadline = 32768, "scripted", None
 
     def __init__(self, *turns, delay=0.0):
-        self.turns, self.delay, self.seen = list(turns), delay, []
+        self.turns, self.delay, self.seen, self.rec_seen, self.recs, self.rec_calls = list(turns), delay, [], [], [], []
 
     def describe(self):
         return {"provider": "ollama", "model": "scripted"}
 
     def chat(self, messages, tools=None, **kw):
-        self.seen.append(copy.deepcopy(messages))
         time.sleep(self.delay)
-        t = self.turns.pop(0)
+        if "Your job now is to recommend" in messages[0]["content"]:
+            self.rec_seen.append(copy.deepcopy(messages))
+            if kw.get("json_schema"):
+                t = self.recs.pop(0) if self.recs else {**REC, "action_type": kw["json_schema"]["properties"]["action_type"]["enum"][-1]}
+            else:
+                t = self.rec_calls.pop(0) if self.rec_calls else "done"
+        else:
+            self.seen.append(copy.deepcopy(messages))
+            t = self.turns.pop(0)
         calls = [ToolCall(f"c{i}", n, a) for i, (n, a) in enumerate(t)] if isinstance(t, list) else []
         return Turn(json.dumps(t) if isinstance(t, dict) else t if isinstance(t, str) else "", "", calls, 100, 10, 0.0, "scripted")
 
@@ -71,8 +84,9 @@ HYPS = [("record_hypotheses", {"phase": "detect", "hypotheses": [
 CHECKS = [("search_logs", {"component": "db"}), ("list_metrics", {})]
 
 
-def run(bundle, tmp_path, *turns, delay=0.0, **cfg):
+def run(bundle, tmp_path, *turns, delay=0.0, recs=(), rec_calls=(), **cfg):
     llm = Scripted(*turns, delay=delay)
+    llm.recs, llm.rec_calls = list(recs), list(rec_calls)
     res = Investigation(bundle, tmp_path / "out", llm, RunConfig(**cfg)).run()
     trace = [json.loads(x) for x in (tmp_path / "out" / "trace.jsonl").read_text().splitlines()]
     return res, trace, llm
@@ -93,7 +107,7 @@ def test_alert_json_may_hold_several_alerts(tmp_path):
 def test_confident_diagnosis_needs_no_loop(bundle, tmp_path):
     res, trace, llm = run(bundle, tmp_path, HYPS, CHECKS, "done", GOOD)
     assert res["validation"]["passed"] and res["loops"] == [] and res["incident"]["grouped_alerts"] == ["A2"]
-    assert "hunter2secret" not in (tmp_path / "out" / "diagnosis.json").read_text()
+    assert "hunter2secret" not in (tmp_path / "out" / "approval_package.json").read_text()
     assert res["playbooks_used"] == ["auth_permissions_connectivity", FALLBACK]  # unknown class -> generic playbook
     assert "PLAYBOOK auth_permissions_connectivity" in llm.seen[1][-1]["content"]
     assert any(t["type"] == "playbook" for t in trace)
@@ -105,7 +119,7 @@ def test_weak_diagnosis_returns_to_investigation(bundle, tmp_path):
     assert loop["confidence_before"] == 0.5 and loop["confidence_after"] == 0.9 and loop["new_evidence"]
     assert [t["type"] for t in trace if t["type"].startswith("loop")] == ["loop", "loop_result"]
     assert "database logs" in "".join(m["content"] for m in llm.seen[4])
-    assert "Returned to investigation" in (tmp_path / "out" / "diagnosis.md").read_text()
+    assert "Returned to investigation" in (tmp_path / "out" / "approval_package.md").read_text()
 
 
 def test_no_new_evidence_means_no_new_confidence(bundle, tmp_path):
@@ -127,7 +141,7 @@ def test_time_limit_yields_an_honest_package(bundle, tmp_path):
     res, trace, _ = run(bundle, tmp_path, HYPS, CHECKS, "done", GOOD, delay=0.6, max_wall_seconds=1)
     assert res["detection"]["verdict"] == "inconclusive" and res["confidence"]["level"] == "low"
     assert not res["validation"]["passed"] and any(t.get("kind") == "time_limit" for t in trace)
-    assert (tmp_path / "out" / "diagnosis.md").exists()
+    assert (tmp_path / "out" / "approval_package.md").exists()
 
 
 def test_new_failure_class_needs_only_a_file(bundle, tmp_path):
@@ -179,7 +193,7 @@ def test_inferred_failure_goes_back_to_investigation(bundle, tmp_path):
     res, trace, _ = run(bundle, tmp_path, HYPS, CHECKS, "done", guess, [("get_topology", {})], "done", GOOD)
     assert res["loops"][0]["confidence_before"] == 0.74 and any(t["type"] == "confidence_capped" for t in trace)
     assert res["confidence"]["score"] == 0.9  # the second look found the failure itself
-    assert "Failure observed directly" in (tmp_path / "out" / "diagnosis.md").read_text()
+    assert "Failure observed directly" in (tmp_path / "out" / "approval_package.md").read_text()
 
 
 def outcome(state, by, harm, verdict, severity="SEV4"):
@@ -213,4 +227,4 @@ def test_a_real_incident_cannot_be_dismissed_as_a_false_alarm(bundle, tmp_path, 
 def test_recovered_incident_with_lasting_harm_is_accepted_and_shown(bundle, tmp_path):
     res, _, _ = run(bundle, tmp_path, HYPS, CHECKS, "done", outcome("recovered", "automatic", "present", "real_incident", "SEV2"))
     assert res["validation"]["attempts"] == 1
-    assert "lasting harm: present" in (tmp_path / "out" / "diagnosis.md").read_text()
+    assert "lasting harm: present" in (tmp_path / "out" / "approval_package.md").read_text()

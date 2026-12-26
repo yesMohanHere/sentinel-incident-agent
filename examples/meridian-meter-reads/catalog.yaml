@@ -1,0 +1,14 @@
+platform: meridian-metering
+gcp_project: mer-meter-prod
+region: europe-west1
+tiers: {1: 'grid operations and market bids', 2: 'analytics, business hours'}
+slas:
+  bq/raw.meter_reads: 'each hour loaded within 90 minutes'
+  bq/ops.load_forecast: 'built 11:00Z for the 12:00Z market bid'
+components:
+- {id: onprem/meter-headend, type: on_prem_service, tier: 1, owner: grid-it, description: 'Meter head-end REST service in the Leuven data centre', upstream: []}
+- {id: dataproc/meter-reads-pull, type: dataproc_job, tier: 1, owner: metering-data, description: 'Hourly pull of reads over private TLS', upstream: [onprem/meter-headend], code: 'jobs/meter_reads/, config/meter_reads.yaml, certs/'}
+- {id: bq/raw.meter_reads, type: bigquery_table, tier: 1, owner: metering-data, description: 'Hourly reads by region', upstream: [dataproc/meter-reads-pull]}
+- {id: bq/ops.load_forecast, type: bigquery_table, tier: 1, owner: grid-analytics, description: 'Day-ahead load forecast, 11:00Z', upstream: [bq/raw.meter_reads]}
+- {id: app/market-bidding, type: application, tier: 1, owner: trading, description: 'Submits the day-ahead bid at 12:00Z', upstream: [bq/ops.load_forecast]}
+- {id: app/billing-gateway, type: application, tier: 2, owner: billing-it, description: 'Also reads from the head-end', upstream: [onprem/meter-headend]}
