@@ -1,0 +1,309 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T11:30:00Z\nTelemetry available from 2026-12-10T11:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131031-860\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: unique_event_id\",\n  \"fired_at\": \"2026-12-13T10:31:23Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=unique_event_id}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P3\",\n  \"description\": \"Data quality check 'unique_event_id' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1798262710.4262896,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12131031-860. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12131009-713] 2026-12-13T10:09:23Z cloudrun/eta-api: TLS certificate expiry notice\n    22 min before the triggering alert; no direct dependency; shares upstream composer/shipment_marts, bq/raw.scan_events, bq/raw.orders\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1798262710.4266748,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n  - gcp/bigquery (tier 1, managed_service)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1798262710.4270644,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T06:31:23Z",
+      "limit": 25
+    },
+    "content": "2 log entries in [2026-12-13T06:31:23Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts WARNING: DQ check unique_event_id on raw.scan_events FAILED: observed=<n> threshold=<n>  (first 2026-12-13T10:30:23Z, last 2026-12-13T11:29:01Z)\nENTRIES (newest 2):\n2026-12-13T10:30:23Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-13T11:29:01Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=115.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T11:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1798262710.4567075,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-12T22:31:23Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798262710.4643612,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-11T22:31:23Z"
+    },
+    "content": "3 change/audit events in [2026-12-11T22:31:23Z, 2026-12-13T11:30:00Z]:\n2026-12-12T13:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T00:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T08:17:31Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1798262710.4647903,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T10:31:23Z"
+    },
+    "content": "[ONGOING] TrackHub status page / TrackHub Events API (global) 2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing\n    updates: We are reprocessing a subset of events. Clients may receive duplicate events with the same id. Consumers should deduplicate on event id.",
+    "retrieved_at": 1798262710.46732,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT COUNT(*) AS total_rows, COUNT(DISTINCT event_id) AS distinct_ids, COUNT(*) - COUNT(DISTINCT event_id) AS dup_rows FROM raw.scan_events"
+    },
+    "content": "1 row(s)\ntotal_rows | distinct_ids | dup_rows\n25194 | 25079 | 115",
+    "retrieved_at": 1798262714.226528,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "since": "now-48h",
+      "limit": 20
+    },
+    "content": "commit f4fdcaca09f1d478063dedbf3178536c88d47fb0\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-11T18:06:00+00:00\n\n    terraform: extend logs archive retention to 400d\n\n\n terraform/storage.tf | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "retrieved_at": 1798262714.3289104,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25194 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T11:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1798262715.5231066,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "search_tickets",
+    "args": {
+      "query": "TrackHub duplicate events reprocessing",
+      "limit": 8
+    },
+    "content": "2 ticket(s) matched:\n[INC-2330] (incident, closed, created 2026-12-04T11:30:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)\n[RB-102] (runbook, active, created 2026-10-11T11:30:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.",
+    "retrieved_at": 1798262715.5412652,
+    "masked": {
+      "bearer": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id, COUNT(*) c, MIN(ingest_ts) first_ing, MAX(ingest_ts) last_ing, COUNT(DISTINCT event_ts) n_ts, COUNT(DISTINCT payload_version) n_pv FROM raw.scan_events GROUP BY event_id HAVING COUNT(*)>1) SELECT DATE_TRUNC('hour', last_ing) AS last_ingest_hour, COUNT(*) AS dup_event_ids, SUM(c-1) AS extra_rows, MIN(first_ing) AS min_first_ing, MAX(last_ing) AS max_last_ing FROM d GROUP BY 1 ORDER BY 1"
+    },
+    "content": "3 row(s)\nlast_ingest_hour | dup_event_ids | extra_rows | min_first_ing | max_last_ing\n2026-12-13 09:00:00 | 24 | 24 | 2026-12-13 09:40:20 | 2026-12-13 09:59:05\n2026-12-13 10:00:00 | 61 | 61 | 2026-12-13 10:00:34 | 2026-12-13 10:59:08\n2026-12-13 11:00:00 | 30 | 30 | 2026-12-13 11:00:23 | 2026-12-13 11:19:29",
+    "retrieved_at": 1798262716.8194544,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT table_name, table_type FROM information_schema.tables WHERE table_schema IN ('shipment_marts','ops') ORDER BY 1"
+    },
+    "content": "1 row(s)\ntable_name | table_type\ndq_results | BASE TABLE",
+    "retrieved_at": 1798262716.821192,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT table_schema, table_name FROM information_schema.tables ORDER BY 1,2"
+    },
+    "content": "7 row(s)\ntable_schema | table_name\nmart | delivery_kpis\nmart | fct_shipments\nops | dq_results\nraw | customs_manifest\nraw | orders\nraw | scan_events\nraw | scan_events_dlq",
+    "retrieved_at": 1798262718.7553267,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id FROM raw.scan_events GROUP BY event_id HAVING COUNT(*)>1) SELECT COUNT(*) AS dup_ids, SUM(CASE WHEN n_ts=1 THEN 1 ELSE 0 END) AS same_event_ts, SUM(CASE WHEN n_pv=1 THEN 1 ELSE 0 END) AS same_payload_version, SUM(CASE WHEN gap_min BETWEEN 1 AND 60 THEN 1 ELSE 0 END) AS redelivered_within_60m FROM (SELECT s.event_id, COUNT(DISTINCT s.event_ts) n_ts, COUNT(DISTINCT s.payload_version) n_pv, MAX(EXTRACT(EPOCH FROM (s.ingest_ts - f.first_ing))/60) gap_min FROM raw.scan_events s JOIN d USING(event_id) JOIN (SELECT event_id, MIN(ingest_ts) first_ing FROM raw.scan_events GROUP BY 1) f USING(event_id) GROUP BY s.event_id)"
+    },
+    "content": "1 row(s)\ndup_ids | same_event_ts | same_payload_version | redelivered_within_60m\n115 | 115 | 0 | 60",
+    "retrieved_at": 1798262718.763746,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id FROM raw.scan_events GROUP BY event_id HAVING COUNT(*)>1) SELECT s.payload_version, COUNT(*) AS rows, COUNT(DISTINCT s.event_id) AS ids FROM raw.scan_events s JOIN d USING(event_id) GROUP BY 1 ORDER BY 1"
+    },
+    "content": "2 row(s)\npayload_version | rows | ids\n3.0 | 115 | 115\n3.0-replay | 115 | 115",
+    "retrieved_at": 1798262720.4829273,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'fct_shipments' AS t, COUNT(*) AS rows, COUNT(DISTINCT shipment_id) AS distinct_key FROM mart.fct_shipments UNION ALL SELECT 'delivery_kpis', COUNT(*), COUNT(DISTINCT 1) FROM mart.delivery_kpis"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"shipment_id\" not found in FROM clause!\nCandidate bindings: \"tracking_id\", \"promised_delivery_ts\", \"order_id\", \"updated_at\"\n\nLINE 1: ... 'fct_shipments' AS t, COUNT(*) AS rows, COUNT(DISTINCT shipment_id) AS distinct_key FROM mart.fct_shipments UNION...\n                                                                   ^^^^^^^^^^^",
+    "retrieved_at": 1798262720.4836123,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'fct_shipments' AS t, COUNT(*) AS rows, COUNT(DISTINCT tracking_id) AS distinct_tracking FROM mart.fct_shipments UNION ALL SELECT 'delivery_kpis', COUNT(*), COUNT(DISTINCT CAST(1 AS BIGINT)) FROM mart.delivery_kpis"
+    },
+    "content": "2 row(s)\nt | rows | distinct_tracking\nfct_shipments | 3401 | 3401\ndelivery_kpis | 109 | 1",
+    "retrieved_at": 1798262721.7124832,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "describe_table",
+    "args": {
+      "table": "mart.fct_shipments"
+    },
+    "content": "mart.fct_shipments: 3401 rows\ncolumns:\n  tracking_id VARCHAR\n  order_id VARCHAR\n  service_level VARCHAR\n  first_scan_ts TIMESTAMP\n  last_scan_ts TIMESTAMP\n  last_event_type VARCHAR\n  delivered_ts TIMESTAMP\n  promised_delivery_ts TIMESTAMP\n  on_time BOOLEAN\n  hs_code VARCHAR\n  updated_at TIMESTAMP\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1798262721.714298,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT check_name, status, observed_value, threshold, run_ts FROM ops.dq_results ORDER BY run_ts DESC LIMIT 15"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"observed_value\" not found in FROM clause!\nCandidate bindings: \"observed\", \"table_name\", \"threshold\"\n\nLINE 1: SELECT check_name, status, observed_value, threshold, run_ts FROM ops.dq_results ORDER...\n                                   ^^^^^^^^^^^^^^",
+    "retrieved_at": 1798262725.7106476,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT DISTINCT tracking_id FROM raw.scan_events s JOIN (SELECT event_id FROM raw.scan_events GROUP BY 1 HAVING COUNT(*)>1) x USING(event_id)) SELECT COUNT(*) AS affected_tracking_ids, COUNT(m.tracking_id) AS matched_in_mart, SUM(CASE WHEN m.last_scan_ts = a.max_ts THEN 1 ELSE 0 END) AS mart_last_scan_matches_max_ts FROM d LEFT JOIN mart.fct_shipments m USING(tracking_id) LEFT JOIN (SELECT tracking_id, MAX(event_ts) max_ts FROM raw.scan_events GROUP BY 1) a USING(tracking_id)"
+    },
+    "content": "1 row(s)\naffected_tracking_ids | matched_in_mart | mart_last_scan_matches_max_ts\n115 | 115 | 115",
+    "retrieved_at": 1798262725.7157817,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "ingestion/scan_ingestor/main.py"
+    },
+    "content": "\"\"\"scan-ingestor: polls the TrackHub carrier API and publishes scan events to Pub/Sub.\"\"\"\nimport concurrent.futures\nimport os\nimport time\n\nimport requests\nimport yaml\nfrom google.cloud import pubsub_v1, secretmanager\n\nfrom parser import parse_event\n\nCFG = yaml.safe_load(open(os.environ.get(\"INGESTOR_CONFIG\", \"config/ingestor.yaml\")))\n\n\ndef api_key() -> str:\n    sm = secretmanager.SecretManagerServiceClient()\n    name = f\"projects/nw-data-prod/secrets/{CFG['api']['secret_name']}/versions/{CFG['api']['secret_version']}\"\n    return sm.access_secret_version(name=name).payload.data.decode()\n\n\ndef poll_page(session, cursor):\n    r = session.get(CFG[\"api\"][\"base_url\"] + \"/v3/events\", params={\"cursor\": cursor, \"limit\": CFG[\"api\"][\"page_size\"]},\n                    timeout=CFG[\"api\"][\"timeout_s\"])\n    r.raise_for_status()\n    return r.json()\n\n\ndef run_once(publisher, topic):\n    session = requests.Session()\n    session.headers[\"Authorization\"] = f\"Bearer {api_key()}\"\n    with concurrent.futures.ThreadPoolExecutor(max_workers=CFG[\"api\"][\"poll_concurrency\"]) as pool:\n        pages = list(pool.map(lambda c: poll_page(session, c), range(CFG[\"api\"][\"poll_concurrency\"])))\n    for page in pages:\n        for raw in page[\"events\"]:\n            publisher.publish(topic, parse_event(raw))\n\n\nif __name__ == \"__main__\":\n    pub = pubsub_v1.PublisherClient()\n    topic = pub.topic_path(\"nw-data-prod\", CFG[\"pubsub\"][\"topic\"])\n    while True:\n        run_once(pub, topic)\n        time.sleep(CFG[\"poll_interval_s\"])\n",
+    "retrieved_at": 1798262739.288231,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1798262739.3104763,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/stg_scans.sql"
+    },
+    "content": "-- Staging: deduplicated scan events for the last 72h\nCREATE OR REPLACE TABLE staging.stg_scans AS\nSELECT\n  event_id,\n  tracking_id,\n  event_type,\n  event_ts,\n  facility\nFROM raw.scan_events\nWHERE event_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 72 HOUR)\nQUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY ingest_ts DESC) = 1;\n",
+    "retrieved_at": 1798262739.3299787,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E25",
+    "tool": "search_tickets",
+    "args": {
+      "query": "duplicate event_id replay deduplicate scan_events",
+      "limit": 10
+    },
+    "content": "0 ticket(s) matched:\n",
+    "retrieved_at": 1798262739.3301702,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E26",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/shipment_marts.py"
+    },
+    "content": "\"\"\"Hourly shipment marts DAG (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator\n\ndefault_args = {\"retries\": 2, \"retry_delay\": timedelta(minutes=2), \"owner\": \"data-eng\"}\n\nwith DAG(\n    dag_id=\"shipment_marts\",\n    schedule=\"15 * * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n    default_args=default_args,\n    sla_miss_callback=None,\n) as dag:\n    def bq(task_id, sql_file):\n        return BigQueryInsertJobOperator(\n            task_id=task_id,\n            gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer\n            configuration={\"query\": {\"query\": \"{% include '\" + sql_file + \"' %}\", \"useLegacySql\": False}},\n            location=\"us-central1\",\n        )\n\n    stg_scans = bq(\"stg_scans\", \"sql/stg_scans.sql\")\n    fct = bq(\"fct_shipments\", \"sql/fct_shipments.sql\")\n    kpis = bq(\"agg_delivery_kpis\", \"sql/agg_delivery_kpis.sql\")\n    dq = bq(\"dq_checks\", \"sql/dq_checks.sql\")\n    publish = bq(\"publish_kpis\", \"sql/publish_kpis.sql\")\n\n    stg_scans >> fct >> kpis >> dq >> publish\n",
+    "retrieved_at": 1798262744.0295973,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E27",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dataflow/scan_stream.yaml"
+    },
+    "content": "# Dataflow streaming job: scan-stream (Pub/Sub -> BigQuery)\njob_name: scan-stream\ntemplate: gs://nw-dataflow-templates/pubsub_to_bq_v4\ninput_subscription: projects/nw-data-prod/subscriptions/scan-events-dataflow\noutput_table: nw-data-prod:raw.scan_events\ndead_letter_table: nw-data-prod:raw.scan_events_dlq\nautoscaling:\n  algorithm: THROUGHPUT_BASED\n  min_num_workers: 2\n  max_num_workers: 10\nmachine_type: n2-standard-4\n",
+    "retrieved_at": 1798262744.0496757,
+    "masked": {},
+    "flags": []
+  }
+]

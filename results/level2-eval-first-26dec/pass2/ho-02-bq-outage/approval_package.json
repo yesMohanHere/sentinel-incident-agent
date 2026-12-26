@@ -1,0 +1,578 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "Task dq_checks in DAG shipment_marts (run scheduled__2026-12-15T09:15:00Z) failed after all 3 tries with BigQuery 503 backendError / 500 internalError in us-central1; the same 5xx errors also hit stg_scans (08:15 run, recovered on retry) and agg_delivery_kpis (09:15 run, recovered on try 3), and publish_kpis ended upstream_failed.",
+    "why": "Google Cloud BigQuery in us-central1 is experiencing elevated backendError/internalError rates for query jobs (provider incident opened 07:51Z, still ongoing). Every failed shipment_marts task is a BigQuery query job that returned 503/500 with total_slot_ms=0, so the DAG's retries were exhausted on dq_checks.",
+    "what_to_change": "Do not change code: the shipment_marts failures are BigQuery us-central1 503/500 errors from an open Google Cloud incident. Wait for the notice to clear, then clear only dq_checks and publish_kpis for run scheduled__2026-12-15T09:15:00Z so the 09:00 hour gets its DQ rows.",
+    "action_type": "wait",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.85
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12150939-821",
+    "policy": "Composer task failure: shipment_marts.dq_checks",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-15T09:39:18Z",
+    "world": "ho-02-bq-outage",
+    "investigated_at_world_time": "2026-12-15T09:45:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The BigQuery us-central1 incident is still open at the investigation clock, the 09:15 shipment_marts run is failed with publish_kpis upstream_failed, and ops.dq_results has no entry after 08:32:38Z while mart.delivery_kpis already holds the 09:00 row, so the 09:00 KPI snapshot is published without the DQ gate having run.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "[ONGOING] Google Cloud / BigQuery (us-central1) 2026-12-15T07:51:00Z -> ongoing: Elevated error rates for BigQuery jobs in us-central1"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "shipment_marts.dq_checks failed: 1"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "dq | 2026-12-15 08:32:38 | 5"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The alerting failure is a genuine, still-unresolved break of the tier-1 shipment_marts pipeline caused by an ongoing provider incident; the failed run was not made good and the 09:00 KPI row was published without its data-quality gate, so someone must act (re-run the 09:15 run once BigQuery recovers).",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Elevated error rates for BigQuery jobs in us-central1"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "delivery_kpis | 2026-12-15 09:00:00 | 109"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Task dq_checks in DAG shipment_marts (run scheduled__2026-12-15T09:15:00Z) failed after all 3 tries with BigQuery 503 backendError / 500 internalError in us-central1; the same 5xx errors also hit stg_scans (08:15 run, recovered on retry) and agg_delivery_kpis (09:15 run, recovered on try 3), and publish_kpis ended upstream_failed.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Task dq_checks in DAG shipment_marts failed (run_id scheduled__2026-12-15T09:15:00Z)."
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "shipment_marts.publish_kpis upstream_failed: 1"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12150855-713",
+      "relation": "separate",
+      "reason": "TLS certificate expiry notice for cloudrun/eta-api (20 days to expiry, automatic renewal) is a routine P4 housekeeping item with no causal link to BigQuery 5xx errors in shipment_marts."
+    }
+  ],
+  "first_affected_component": "gcp/bigquery",
+  "failure_domain": "gcp_service",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 hourly pipeline shipment_marts is broken for the 09:15 run: dq_checks failed and publish_kpis was skipped, so the tier-1 mart.delivery_kpis snapshot for 09:00 is served to eta-api and the On-Time Delivery dashboard without its DQ gate having run; the provider incident is still ongoing, so the next hourly runs are at risk. No evidence of wrong customer-facing values, so SEV2 rather than SEV1.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "type: composer_dag\n  tier: 1"
+    },
+    {
+      "evidence_id": "E5",
+      "quote": "shipment_marts.dq_checks failed: 1"
+    },
+    {
+      "evidence_id": "E7",
+      "quote": "Mitigation in progress; customers may retry failed jobs."
+    }
+  ],
+  "affected_components": [
+    "gcp/bigquery",
+    "composer/shipment_marts",
+    "bq/mart.delivery_kpis",
+    "bq/ops.dq_results",
+    "cloudrun/eta-api",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "The 09:15 shipment_marts run is failed: ops.dq_results has no rows after 08:32:38Z, so the 09:00 KPI row already present in mart.delivery_kpis (and exposed via mart.delivery_kpis_latest to eta-api and the On-Time Delivery dashboard) was published without the data-quality gate. Earlier hours (05:00-08:00) completed with DQ results. If the BigQuery incident continues, subsequent hourly runs will also fail and the KPI snapshot will go stale.",
+  "impact_citations": [
+    {
+      "evidence_id": "E19",
+      "quote": "dq | 2026-12-15 08:32:38 | 5"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "delivery_kpis | 2026-12-15 09:00:00 | 109"
+    },
+    {
+      "evidence_id": "E16",
+      "quote": "CREATE OR REPLACE VIEW mart.delivery_kpis_latest AS"
+    }
+  ],
+  "root_cause": {
+    "summary": "Google Cloud BigQuery in us-central1 is experiencing elevated backendError/internalError rates for query jobs (provider incident opened 07:51Z, still ongoing). Every failed shipment_marts task is a BigQuery query job that returned 503/500 with total_slot_ms=0, so the DAG's retries were exhausted on dq_checks.",
+    "component": "gcp/bigquery",
+    "trigger": "Google Cloud BigQuery us-central1 incident: elevated error rates for BigQuery jobs, opened 2026-12-15T07:51:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E7",
+        "quote": "Elevated error rates for BigQuery jobs in us-central1"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Error 500: An internal error occurred and the request could not be completed. reason: internalError"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "We are investigating elevated backendError and internalError rates for query jobs in us-central1."
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "6 BigQuery jobs in [2026-12-15T06:00:00Z, 2026-12-15T09:45:00Z]"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "Task shipment_marts.stg_scans (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Google Cloud reports elevated backendError/internalError rates for BigQuery query jobs in us-central1 starting 07:51Z",
+      "at": "2026-12-15T07:51:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "2026-12-15T07:51:00Z -> ongoing: Elevated error rates for BigQuery jobs in us-central1"
+        }
+      ]
+    },
+    {
+      "step": "shipment_marts BigQuery query jobs start failing with 503/500 and total_slot_ms=0 (stg_scans 08:15 run, then agg_delivery_kpis and dq_checks in the 09:15 run)",
+      "at": "2026-12-15T08:17:02Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "created=2026-12-15T08:15:33Z | job_id=bqjob_202612150815_00354"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "Task shipment_marts.agg_delivery_kpis (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+        }
+      ]
+    },
+    {
+      "step": "dq_checks exhausts its 3 tries on 500/503 errors and is marked failed, firing the Composer on_failure_callback alert",
+      "at": "2026-12-15T09:38:18Z",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "Task dq_checks in DAG shipment_marts failed (run_id scheduled__2026-12-15T09:15:00Z)."
+        }
+      ]
+    },
+    {
+      "step": "publish_kpis is skipped as upstream_failed, so ops.dq_results has no 09:00 entry while mart.delivery_kpis already holds the 09:00 row",
+      "at": "2026-12-15T09:38:18Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "shipment_marts.publish_kpis upstream_failed: 1"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "kpis | 2026-12-15 09:00:00 | 1"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-15T07:51:00Z",
+      "event": "Google Cloud opens a BigQuery us-central1 incident for elevated backendError/internalError on query jobs",
+      "evidence_id": "E7",
+      "quote": "2026-12-15T07:51:00Z -> ongoing: Elevated error rates for BigQuery jobs in us-central1"
+    },
+    {
+      "at": "2026-12-15T08:17:02Z",
+      "event": "stg_scans try 1 of the 08:15 run fails with BigQuery 503 backendError; try 2 succeeds at 08:22:48Z",
+      "evidence_id": "E15",
+      "quote": "Task shipment_marts.stg_scans (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+    },
+    {
+      "at": "2026-12-15T09:24:25Z",
+      "event": "agg_delivery_kpis try 1 of the 09:15 run fails with 503 backendError",
+      "evidence_id": "E15",
+      "quote": "Task shipment_marts.agg_delivery_kpis (try 1/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+    },
+    {
+      "at": "2026-12-15T09:27:23Z",
+      "event": "agg_delivery_kpis try 2 fails with 500 internalError",
+      "evidence_id": "E15",
+      "quote": "Task shipment_marts.agg_delivery_kpis (try 2/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError"
+    },
+    {
+      "at": "2026-12-15T09:32:27Z",
+      "event": "dq_checks try 1 fails with 500 internalError",
+      "evidence_id": "E15",
+      "quote": "Task shipment_marts.dq_checks (try 1/3) failed: Error 500: An internal error occurred and the request could not be completed. reason: internalError"
+    },
+    {
+      "at": "2026-12-15T09:38:18Z",
+      "event": "dq_checks try 3 fails with 503 backendError; task marked failed and the alert fires",
+      "evidence_id": "E15",
+      "quote": "Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+    },
+    {
+      "at": "2026-12-15T09:39:18Z",
+      "event": "Composer on_failure_callback alert ALR-12150939-821 fires for shipment_marts.dq_checks",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-15T09:39:18Z\""
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Google Cloud BigQuery us-central1 degradation (backendError/internalError) causes the shipment_marts task failures",
+      "verdict": "supported",
+      "reason": "Provider incident opened 07:51Z overlaps the first failure at 08:17Z; all six failed BigQuery jobs are sa-composer query jobs in us-central1 returning 503/500 with total_slot_ms=0, and the same errors hit three different tasks.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Elevated error rates for BigQuery jobs in us-central1"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "Task shipment_marts.dq_checks (try 3/3) failed: Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The 07:10 Composer DAG sync (build 4480, commit 918d58f) introduced a code/SQL defect that makes dq_checks fail",
+      "verdict": "refuted",
+      "reason": "The only commit in the window is a comment-whitespace change to sql/agg_delivery_kpis.sql, which cannot produce BigQuery 503/500 errors; the 07:15 run after the sync succeeded end-to-end.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "+--  Hourly delivery KPIs consumed by the On-Time Delivery dashboard"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "task_id=dq_checks | run_id=scheduled__2026-12-15T07:15:00Z | try_number=1 | state=success"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A source data-quality problem makes dq_checks fail legitimately",
+      "verdict": "refuted",
+      "reason": "dq_checks never evaluated any data: its BigQuery jobs failed at the API layer with 503/500 and total_slot_ms=0, and ops.dq_results shows no failed check rows, only the absence of the 09:00 run.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "label=dq_checks | destination=ops.dq_results | reservation=prod-batch | total_slot_ms=0"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "dq | 2026-12-15 08:32:38 | 5"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.85,
+    "level": "high",
+    "rationale": "Provider status page, BigQuery job error records and Composer task logs all agree on the same 503/500 backendError/internalError in us-central1, the only recent change is a comment-only SQL edit, and the failure mechanism (query jobs erroring with zero slot time) is directly observed. Residual uncertainty is only about how far the unvalidated 09:00 KPI row has propagated to eta-api/Looker."
+  },
+  "missing_evidence": [
+    "No direct query of eta-api or Looker access logs to confirm whether the 09:00 KPI row was actually served to consumers before the DQ gate ran."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "wait",
+    "summary": "Do not change code: the shipment_marts failures are BigQuery us-central1 503/500 errors from an open Google Cloud incident. Wait for the notice to clear, then clear only dq_checks and publish_kpis for run scheduled__2026-12-15T09:15:00Z so the 09:00 hour gets its DQ rows.",
+    "rationale": "Every failed task is a BigQuery query job that returned 503 backendError or 500 internalError in us-central1 with total_slot_ms=0, i.e. the query never started, and the provider notice opened at 07:51Z is still ongoing with mitigation in progress and an explicit invitation to retry failed jobs. The only recent repository change is a comment-only whitespace edit to sql/agg_delivery_kpis.sql, and sql/dq_checks.sql is unchanged since the initial import, so no code, config or permission change removes the cause. The remaining damage is that ops.dq_results has no 09:00 entry while mart.delivery_kpis already holds the 09:00 row; re-running only the DQ gate and the view task after recovery closes that gap without touching the healthy upstream tasks.",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Elevated error rates for BigQuery jobs in us-central1"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "total_slot_ms=0 | error_result=Error 503: The service is currently unavailable. reason: backendError, location: us-central1"
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "dq | 2026-12-15 08:32:38 | 5"
+      }
+    ],
+    "component": "gcp/bigquery",
+    "changes": [],
+    "no_patch_reason": "The root cause is an ongoing Google Cloud BigQuery us-central1 incident, not repository code. The only recent commit is a comment-only whitespace change to sql/agg_delivery_kpis.sql and sql/dq_checks.sql is unchanged since the initial import, so there is no file to edit; the repair is a targeted re-run of the failed tasks once the provider recovers.",
+    "steps": [
+      "Confirm the BigQuery us-central1 notice is resolved, or that 503 backendError / 500 internalError rates for query jobs have stopped; do not edit code while it is open.",
+      "Confirm mart.delivery_kpis currently holds exactly one row for kpi_hour 2026-12-15 09:00:00 and that ops.dq_results has no row after 2026-12-15 08:32:38.",
+      "In Composer, clear only the dq_checks task instance (and the downstream publish_kpis instance) for run scheduled__2026-12-15T09:15:00Z; leave stg_scans, fct_shipments and agg_delivery_kpis in success.",
+      "Do not clear and re-run the whole run: sql/agg_delivery_kpis.sql is an INSERT INTO mart.delivery_kpis keyed on TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR) with no dedupe, so a full re-run would add a second row for the current hour and delivery_kpis_latest would break the tie arbitrarily.",
+      "After the cleared tasks succeed, verify ops.dq_results gained 5 rows with a fresh run_ts and that mart.delivery_kpis still has exactly one 09:00 row.",
+      "If the incident outlasts what eta-api and the On-Time Delivery dashboard can bear, or the notice stops covering the symptom, open a support case citing the failing job ids bqjob_202612150815_00354, bqjob_202612150923_00362 and bqjob_202612150926_00363."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "publish_kpis only creates mart.delivery_kpis_latest as a live view over mart.delivery_kpis, so it does not gate exposure: the 09:00 row was visible to eta-api and Looker before dq_checks ran. If the DQ gate is meant to block publication, make the view filter on ops.dq_results or publish via a copy step after DQ passes."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Make agg_delivery_kpis idempotent per hour (MERGE on kpi_hour, or delete-then-insert for the hour) so a task re-run cannot duplicate an hour in mart.delivery_kpis."
+      },
+      {
+        "action_type": "code_change",
+        "description": "sql/dq_checks.sql at HEAD contains only comments yet ops.dq_results receives 5 rows per hour; locate the DQ logic that actually executes and bring it under version control, and add an alert on missing ops.dq_results rows or a stale delivery_kpis_latest rather than only on task failure."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Clearing the whole scheduled__2026-12-15T09:15:00Z run instead of only dq_checks and publish_kpis re-executes the INSERT INTO mart.delivery_kpis and writes a duplicate row for the current hour.",
+        "likelihood": "medium",
+        "mitigation": "Clear only the dq_checks and publish_kpis task instances; leave stg_scans, fct_shipments and agg_delivery_kpis in success."
+      },
+      {
+        "risk": "The BigQuery incident continues or recurs, so the cleared dq_checks fails again on 503/500 and ops.dq_results still has no 09:00 entry.",
+        "likelihood": "medium",
+        "mitigation": "Wait for the notice to clear before clearing the task; if it fails again on a 5xx, wait and retry rather than editing code."
+      },
+      {
+        "risk": "The re-run DQ rows come back failing on real data rather than on a 503, meaning the already-published 09:00 KPI row is genuinely invalid.",
+        "likelihood": "low",
+        "mitigation": "Stop and escalate to #data-oncall; do not delete or patch the 09:00 row in mart.delivery_kpis on your own judgement."
+      },
+      {
+        "risk": "If the 10:15 run also fails at agg_delivery_kpis, no 10:00 row is written and consumers keep seeing the 09:00 snapshot.",
+        "likelihood": "medium",
+        "mitigation": "Accept the stale-but-correct snapshot while the incident is open and tell dashboard consumers; escalate if the outage outlasts what they can bear."
+      }
+    ],
+    "impacted_components": [
+      "gcp/bigquery",
+      "composer/shipment_marts",
+      "bq/ops.dq_results",
+      "bq/mart.delivery_kpis",
+      "cloudrun/eta-api",
+      "looker/ontime-dashboard"
+    ],
+    "impact": "No code, config or data is edited. Once the provider recovers, the 09:00 hour regains its 5 ops.dq_results rows and publish_kpis is marked success, so the KPI snapshot is validated again. Until then the 09:00 row in mart.delivery_kpis stays published without a DQ gate and further hourly runs may fail, leaving delivery_kpis_latest stale at 09:00.",
+    "validation": [
+      {
+        "check": "Before clearing: SELECT COUNT(*) FROM mart.delivery_kpis WHERE kpi_hour = '2026-12-15 09:00:00'",
+        "expected": "1"
+      },
+      {
+        "check": "Before clearing: SELECT MAX(run_ts) FROM ops.dq_results",
+        "expected": "2026-12-15 08:32:38, with no later row"
+      },
+      {
+        "check": "After the cleared tasks succeed: SELECT COUNT(*) FROM ops.dq_results WHERE run_ts > '2026-12-15 08:32:38'",
+        "expected": "5 rows with a fresh run_ts"
+      },
+      {
+        "check": "After the cleared tasks succeed: SELECT COUNT(*) FROM mart.delivery_kpis WHERE kpi_hour = '2026-12-15 09:00:00'",
+        "expected": "still 1 (no duplicate hour inserted)"
+      },
+      {
+        "check": "Composer task state for run scheduled__2026-12-15T09:15:00Z",
+        "expected": "dq_checks success and publish_kpis success"
+      }
+    ],
+    "rollback": {
+      "how": "Nothing is edited, so there is nothing to revert; if the re-run produces failing DQ rows or a duplicate 09:00 row, stop, leave the data as is and escalate to #data-oncall rather than deleting rows.",
+      "when": "The cleared dq_checks returns failing DQ rows on real data, or mart.delivery_kpis shows more than one row for kpi_hour 2026-12-15 09:00:00."
+    },
+    "alternatives": [
+      {
+        "option": "Change the DAG retries, retry_delay or location to work around the 503s.",
+        "why_not": "The queries never started (total_slot_ms=0) because of a provider incident; raising retries or moving region does not fix wrong or missing data and the notice says failed jobs may simply be retried."
+      },
+      {
+        "option": "Clear and re-run the whole scheduled__2026-12-15T09:15:00Z run.",
+        "why_not": "agg_delivery_kpis is an INSERT keyed on the current hour with no dedupe, so a full re-run would duplicate the current hour in mart.delivery_kpis and make delivery_kpis_latest ambiguous."
+      },
+      {
+        "option": "Delete the 09:00 row from mart.delivery_kpis until DQ passes.",
+        "why_not": "Destructive and unnecessary: the row was computed by a task that succeeded, and the gap is the missing DQ entry, which the targeted re-run fills."
+      }
+    ],
+    "urgency": "today",
+    "preconditions": [
+      "The BigQuery us-central1 notice is resolved or 503/500 error rates for query jobs have stopped.",
+      "mart.delivery_kpis holds exactly one row for kpi_hour 2026-12-15 09:00:00 and ops.dq_results has no row after 2026-12-15 08:32:38.",
+      "The engineer clears only dq_checks and publish_kpis for run scheduled__2026-12-15T09:15:00Z, not the whole run."
+    ],
+    "patch": "",
+    "owner": "vendor: Google Cloud",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.risks[3].risk: 10:15",
+        "recommendation.risks[3].risk: 10:00"
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "gcp_service",
+    "application_code_defect",
+    "data_quality_source"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263866.6154215,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Google Cloud BigQuery us-central1 degradation (backendError/internalError) is causing shipment_marts tasks to fail, including dq_checks",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Compare error onset with GCP status incident start; check which tasks/runs failed and whether data was left stale"
+        },
+        {
+          "id": "H2",
+          "statement": "The 07:10 Composer DAG sync (build 4480) introduced a code/SQL defect that makes dq_checks fail",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Inspect repo_log/repo_show for the synced commit and whether the failure mechanism is a code error rather than a BQ 5xx"
+        },
+        {
+          "id": "H3",
+          "statement": "Source data quality problem (late/missing/duplicate scan events) makes dq_checks fail legitimately",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "next_check": "Query ops.dq_results and mart tables for failed checks vs. infrastructure errors"
+        }
+      ]
+    },
+    {
+      "t": 1798263878.9219928,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E7",
+            "E11",
+            "E15",
+            "E5",
+            "E19"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H1",
+          "statement": "Google Cloud BigQuery us-central1 degradation (backendError/internalError) starting 07:51Z is causing shipment_marts task failures, including the alerting dq_checks failure",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E10",
+            "E12"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H2",
+          "statement": "The 07:10 Composer DAG sync (build 4480, commit 918d58f) introduced a code/SQL defect that makes dq_checks fail",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E19",
+            "E13"
+          ],
+          "failure_domain": "data_quality_source",
+          "id": "H3",
+          "statement": "Source data quality problem makes dq_checks fail legitimately",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 160.67,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-02-bq-outage",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

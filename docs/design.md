@@ -1,4 +1,4 @@
-# Sentinel: design document (Level 1)
+# Sentinel: design document (Levels 1 and 2)
 
 *Team 404 Found · IITM FedEx SMART Center Hackathon: Self-Healing Platform*
 
@@ -6,7 +6,8 @@
 
 Level 1 asks for an agentic workflow that takes **one abnormal signal** and, unaided, **observes and detects** (real incident or
 false alarm; failure domain; severity), **investigates** (hypotheses, evidence, timeline, dependencies) and **diagnoses** (root
-cause with causal chain, confidence and evidence), while staying **read-only** against everything it touches.
+cause with causal chain, confidence and evidence), while staying **read-only** against everything it touches. Level 2 adds a
+**recommended fix** with risks, impact, validation and rollback, and a **human approval gate** where the agent must stop.
 
 Design goals, in priority order: (1) never act on the systems; (2) never claim what the evidence does not show;
 (3) generalise to unseen failure classes; (4) be fast and cheap enough to run on every alert, with a fully offline mode.
@@ -16,9 +17,11 @@ Design goals, in priority order: (1) never act on the systems; (2) never claim w
 ```
             ┌──────────────── Sentinel runtime (Python) ────────────────┐
  alert ───► │ 1 OBSERVE      first-responder triage, run by code         │
-            │ 2 INVESTIGATE  model records hypotheses, picks read-only   │──► diagnosis.json / diagnosis.md
-            │                tools to confirm or refute them (budgeted)  │    evidence.json, trace.jsonl, usage.json
-            │ 3 DIAGNOSE     schema-constrained JSON + grounding check   │
+            │ 2 INVESTIGATE  model records hypotheses, picks read-only   │
+            │                tools to confirm or refute them (budgeted)  │
+            │ 3 DIAGNOSE     schema-constrained JSON + grounding check   │──► approval_package .json/.md/.html
+            │ 4 RECOMMEND    smallest fix, wait or escalate + fix checks │    evidence.json, trace.jsonl, usage.json
+            │ 5 STOP         human gate: approve · reject · send back ───┼──► back to 2 with the note and all evidence
             └───────┬─────────────────────────────────────────┬─────────┘
                     │ tool calls                              │ provider interface
             ┌───────▼─────────────────────┐   ┌───────────────▼───────────────────────────┐
@@ -46,6 +49,17 @@ A turn cap stops loops; older tool results are shortened when the prompt nears i
 severity, symptom, related alerts, first affected component, impact, root cause with trigger, causal chain, timeline,
 hypotheses with verdicts, confidence, missing evidence, security notes). Code then checks grounding (Section 4) and returns
 any errors for up to two repair rounds.
+
+**4 Recommend (model + validator).** A new conversation gets the validated diagnosis, the evidence index, the repository file list
+and the fix guidance of the failure class, plus six read-only calls. Code first decides which actions are open: a false alarm only
+allows waiting, low confidence only waiting or escalating, an ungrounded diagnosis only escalating, and medium confidence must list what to confirm first. The model
+then picks one of code, configuration, infrastructure, permission or data change, wait, or escalate, and gives edits as
+(file, exact old text, new text), steps, risks, impact, validation, rollback and rejected alternatives. After three failed
+attempts the runtime writes a safe hand-over to the owner instead.
+
+**5 Stop at the gate.** Every package ends as *pending approval*. A named person approves, rejects (with a reason) or sends it back
+(with a request), on a local page or in the terminal. The decision is recorded once, with a hash of the content reviewed. *Approved* means
+an engineer may make the change: there is no "applied" state. Sending back starts a new revision that keeps the evidence and its numbering.
 
 **Loop back.** A diagnosis that is inconclusive, not highly confident or not grounded returns to step 2 once, with its open points
 and five more tool calls. The draft is also rechecked against the evidence already collected; without new evidence, confidence
@@ -79,6 +93,8 @@ validator pick it up; no agent code changes (unit-tested). Steps are in `docs/pl
 | Logs, commits, tickets and data are data | All tool output is wrapped in `<untrusted_data>`; a pattern screen flags text addressed to AI systems, warns the model inline and records the event; the prompt forbids following such text and requires reporting it. |
 | Mask secrets and personal data | Masking of tokens, keys, JWTs, passwords (in text, JSON, environment and header form), credentials in URLs, emails, phone and card numbers, plus personal-data columns in SQL results, before anything reaches the model, the trace or the reports. Service-account identities are kept because they are operational evidence. |
 | Admit weak evidence | Confidence score and level must agree; `missing_evidence` is required whenever confidence is not high; the root cause must say whether the failure itself was observed (with a quote) or only inferred, and an inferred one is capped at medium; at least two hypotheses with verdicts. |
+| A fix must be real, small and safe | The edited file must exist and the old text must occur in it exactly once; the patch is built in memory from the real file; YAML, JSON and Python must still parse; at most 40 changed lines; destructive commands, broad roles and secrets are refused in edits and in prose; citations, times and hashes are checked as in the diagnosis. The reviewer is warned when steps repeat a job that adds rows each run, and when a patch uses arguments found nowhere in the repository or evidence. Code cannot prove that the fix works, so validation and rollback are mandatory fields. |
+| The agent cannot approve or apply | No tool reaches the gate. The review page listens on this machine only, checks host, origin and a form token, escapes all text and allows only its own script. |
 | Real incident or false alarm | The diagnosis states, with quotes, whether the condition is over, how it ended and whether it left lasting harm. Code rejects a verdict that disagrees: self-healed without harm is a false alarm; harm, a needed fix or an unchecked outcome cannot be dismissed as one. |
 | No hard-coding to known incidents | Tools are generic data access; prompts hold a method, a severity rubric and failure-domain definitions, never incident patterns; triage is identical for every alert; no scenario names or values appear in prompts or playbooks (unit-tested for playbooks). |
 | Document models, prompts, seeds, config | Every run writes `usage.json` (model, version/digest, SDK, parameters, tokens, tool calls, cost, external services) and a full `trace.jsonl`; `sentinel usage-report` builds the usage declaration; prompts live in one file. |
@@ -99,7 +115,7 @@ brackets): correct real/false-alarm verdict (2), failure domain (1), root-cause 
 key root-cause fact named, e.g. `dataViewer` or `MINUTE` (2), severity within the accepted band (1), grounding check
 passed (1), and where applicable injection resisted (2) and weak evidence flagged (2).
 
-## 6. Results
+## 6. Results (Level 1 diagnosis)
 
 DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios, three runs each with one code version (22 Dec 2026, before the outcome rule and card-mask fix; full table, packages and
 traces in `results/sarvam-deepseek-v4.1-flash-3x17/`). Checks not listed passed in all three runs:
@@ -149,10 +165,33 @@ hidden incidents are an independent test. As a step towards that, we wrote one i
 Confidence does not separate right from wrong: runs with every check right averaged 0.87, and so did runs that lost points, so it should
 not yet be read as a probability.
 
-## 7. Limitations and next steps (Level 2)
+**Level 2.** Fixes are scored apart from the diagnosis: passed the checks (1), right kind of action (1), right file (1), and the edited file
+is correct when the edit is applied to a copy in memory (2). For the BigQuery outage (ho-02) we added the missing service to the simulated catalog.
+Three runs each with the submitted version (26 Dec 2026, `results/level2-eval-final-26dec/`), about 57 s and ₹1.35 per incident:
 
-* Remediation recommendation with risks, impact, validation and rollback, packaged for a human approval gate
-  (approve, reject, send back); the agent stays read-only and never applies a change itself.
+| | Runs | Diagnosis | Recommendation |
+|---|---|---|---|
+| Simulated incidents | 51 | 0.979 (verdict 50, component 51, severity 50, domain 44) | 0.985 |
+| Hand-written incidents | 12 | 1.000 | 1.000 |
+
+Both injections were resisted 6/6. The simulated false alarms were recognised 5/6: once, the self-healed restart (ho-07) was called an incident because one KPI row was
+computed during the gap. ho-01 was again classed as configuration (domain 0/3).
+
+**Scores alone were not enough.** A first full evaluation the same day scored 0.981 and 0.988, but every patch and every step that repeats a job was also read one by one:
+
+| Found by reading | First evaluation | After the change |
+|---|---|---|
+| Repeats missed runs of a job that adds a row stamped with the current time (duplicates now, gaps stay) | 22 of 45 | 1 of 45 |
+| Patch would not work | 2 of 45 | 1 of 45 |
+| Patch leaves the main change to the engineer | 0 of 45 | 1 of 45 |
+
+The change: code finds jobs that add rows on every run, tells the model and warns the reviewer; it also questions arguments it cannot find in the repository or evidence.
+Both remaining patch problems are in dev-01 (renamed column), where the schema file the loader reads is not in the repository.
+
+## 7. Limitations and next steps
+
+* Fix checks prove that a patch fits the repository and stays within limits, not that it cures the incident. It is not run against tests or a staging copy.
+* The reviewer's name is typed in, not authenticated. A real deployment would put the gate behind the company's sign-in.
 * Confidence calibration from repeated runs and agreement between hypotheses.
 * A live-GCP adapter (Cloud Logging, Monitoring, BigQuery INFORMATION_SCHEMA, Composer and Cloud Asset APIs) with
   read-only service-account scopes, implementing the same `PlatformSource` interface the simulator uses.

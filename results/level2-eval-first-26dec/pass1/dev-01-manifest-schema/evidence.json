@@ -1,0 +1,280 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-15T02:40:00Z\nTelemetry available from 2026-12-12T02:40:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12150212-034\",\n  \"source\": \"Cloud Composer (Airflow on_failure_callback)\",\n  \"policy\": \"Composer task failure: partner_manifest_load.load_manifest\",\n  \"fired_at\": \"2026-12-15T02:12:43Z\",\n  \"resource\": \"composer/partner_manifest_load\",\n  \"metric\": \"composer.googleapis.com/workflow/task/run_count{state=failed}\",\n  \"condition\": \"task instance reached state 'failed' after all retries\",\n  \"observed_value\": 1,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Task load_manifest in DAG partner_manifest_load failed (run_id scheduled__2026-12-15T02:00:00Z).\"\n}",
+    "retrieved_at": 1798262386.7909636,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12150212-034. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12150136-713] 2026-12-15T01:36:43Z cloudrun/eta-api: TLS certificate expiry notice\n    36 min before the triggering alert; downstream of the triggering resource (4 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1798262386.79137,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "composer/partner_manifest_load",
+      "depth": 3
+    },
+    "content": "composer/partner_manifest_load\n  type: composer_dag\n  tier: 2\n  owner: data-eng\n  description: Daily 02:00Z: GCS manifest -> raw.customs_manifest\n  code/config: dags/partner_manifest_load.py, contracts/customs_manifest.yaml\nUPSTREAM (dependencies):\n- gcs/nw-partner-drops (tier 2, gcs_bucket)\nDOWNSTREAM (dependents / blast radius):\n- bq/raw.customs_manifest (tier 2, bigquery_table)\n  - composer/shipment_marts (tier 1, composer_dag)\n    - bq/mart.fct_shipments (tier 1, bigquery_table)\n    - bq/mart.delivery_kpis (tier 1, bigquery_table)\n    - bq/ops.dq_results (tier 2, bigquery_table)",
+    "retrieved_at": 1798262386.7917325,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T22:12:43Z",
+      "limit": 25
+    },
+    "content": "3 log entries in [2026-12-14T22:12:43Z, 2026-12-15T02:40:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/partner_manifest_load ERROR: Task partner_manifest_load.load_manifest (try <n>/<n>) failed: 400 Error while reading data, error message: CSV table references column position 2, but line sta  (first 2026-12-15T02:01:11Z, last 2026-12-15T02:11:43Z)\nENTRIES (newest 3):\n2026-12-15T02:01:11Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 1/3) failed: 400 Error while reading data, error message: CSV table references column position 2, but line starting at position:0 contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'. Provided Schema does not match Table nw-data-prod:raw.customs_manifest.  {\"run_id\": \"scheduled__2026-12-15T02:00:00Z\", \"task_id\": \"load_manifest\"}\n2026-12-15T02:06:26Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 2/3) failed: 400 Error while reading data, error message: CSV table references column position 2, but line starting at position:0 contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'. Provided Schema does not match Table nw-data-prod:raw.customs_manifest.  {\"run_id\": \"scheduled__2026-12-15T02:00:00Z\", \"task_id\": \"load_manifest\"}\n2026-12-15T02:11:43Z ERROR   composer/partner_manifest_load: Task partner_manifest_load.load_manifest (try 3/3) failed: 400 Error while reading data, error message: CSV table references column position 2, but line starting at position:0 contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'. Provided Schema does not match Table nw-data-prod:raw.customs_manifest.  {\"run_id\": \"scheduled__2026-12-15T02:00:00Z\", \"task_id\": \"load_manifest\"}",
+    "retrieved_at": 1798262386.807278,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T14:12:43Z",
+      "limit": 12
+    },
+    "content": "1 task instances in [2026-12-14T14:12:43Z, 2026-12-15T02:40:00Z]\nCOUNTS BY TASK/STATE:\n  partner_manifest_load.load_manifest failed: 1\nLATEST 1:\nstart=2026-12-15T02:11:26Z | end=2026-12-15T02:11:43Z | dag_id=partner_manifest_load | task_id=load_manifest | run_id=scheduled__2026-12-15T02:00:00Z | try_number=3 | state=failed | duration_s=17 | bq_job_id=bqjob_202612150211_00360 | error=google.api_core.exceptions.BadRequest: 400 Error while reading data, error message: CSV table references column position 2, but line starting at position:0 contains a header field 'hs_tariff_code' that does not match the provided schema field 'hs_code'. Provided Schema does not match Table nw-data-prod:raw.customs_manifest.",
+    "retrieved_at": 1798262386.825653,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T14:12:43Z"
+    },
+    "content": "3 change/audit events in [2026-12-13T14:12:43Z, 2026-12-15T02:40:00Z]:\n2026-12-14T04:52:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T15:40:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T22:50:40Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1798262386.8261824,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-14T02:12:43Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-14T02:12:43Z, 2026-12-15T02:40:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1798262386.8283887,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "list_storage_objects",
+    "args": {
+      "bucket": "nw-partner-drops"
+    },
+    "content": "10 object(s):\ngs://nw-partner-drops/customs/manifest_20261206.csv created=2026-12-06T01:27:52Z size=120B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country\ngs://nw-partner-drops/customs/manifest_20261207.csv created=2026-12-07T01:21:12Z size=120B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country\ngs://nw-partner-drops/customs/manifest_20261208.csv created=2026-12-08T01:20:33Z size=45240B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-08,NW9100000007,2028.96,367.17,MX,GB / 2026-12-08,NW9100000021,7678.16,337.02,GB,FR\ngs://nw-partner-drops/customs/manifest_20261209.csv created=2026-12-09T01:27:33Z size=44664B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-09,NW9100005747,9332.40,463.10,DE,US / 2026-12-09,NW9100005754,5602.77,265.20,GB,US\ngs://nw-partner-drops/customs/manifest_20261210.csv created=2026-12-10T01:35:37Z size=50808B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-10,NW9100011375,9740.35,762.92,US,DE / 2026-12-10,NW9100011382,4064.16,588.41,IN,MX\ngs://nw-partner-drops/customs/manifest_20261211.csv created=2026-12-11T01:34:44Z size=47352B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-11,NW9100017780,4554.50,851.90,FR,CN / 2026-12-11,NW9100017794,5736.99,193.21,CN,IN\ngs://nw-partner-drops/customs/manifest_20261212.csv created=2026-12-12T01:28:01Z size=47416B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-12,NW9100023863,5625.80,229.68,MX,IN / 2026-12-12,NW9100023870,8325.90,567.48,US,DE\ngs://nw-partner-drops/customs/manifest_20261213.csv created=2026-12-13T01:26:30Z size=47480B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-13,NW9100030030,2780.61,775.32,CN,US / 2026-12-13,NW9100030037,1123.78,422.18,DE,FR\ngs://nw-partner-drops/customs/manifest_20261214.csv created=2026-12-14T01:33:12Z size=46392B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_code,declared_value_usd,origin_country,dest_country / 2026-12-14,NW9100036022,9713.19,369.92,GB,US / 2026-12-14,NW9100036043,2680.90,310.65,FR,DE\ngs://nw-partner-drops/customs/manifest_20261215.csv created=2026-12-15T01:25:17Z size=47672B uploader=[MASKED:email] status=LIVE\n    preview: manifest_date,tracking_id,hs_tariff_code,declared_value_usd,origin_country,dest_country / 2026-12-15,NW9100042063,9963.25,203.03,GB,MX / 2026-12-15,NW9100042070,2360.62,348.90,US,GB",
+    "retrieved_at": 1798262390.4653652,
+    "masked": {
+      "email": 10
+    },
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.customs_manifest"
+    },
+    "content": "raw.customs_manifest: 5133 rows\ncolumns:\n  manifest_date DATE\n  tracking_id VARCHAR\n  hs_code VARCHAR\n  declared_value_usd DOUBLE\n  origin_country VARCHAR\n  dest_country VARCHAR\n  _load_ts TIMESTAMP\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1798262390.578332,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "repo_log",
+    "args": {
+      "path": "contracts/customs_manifest.yaml",
+      "since": "now-14d"
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1798262390.7594595,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "search_tickets",
+    "args": {
+      "query": "customs manifest hs_tariff_code schema",
+      "limit": 10
+    },
+    "content": "2 ticket(s) matched:\n[MAIL-8812] (email, new, created 2026-12-08T22:20:00Z) [GlobalCustoms] Manifest file format v2.1 - effective 2026-12-15\n    components: ['gcs/nw-partner-drops']\n    Dear partner, as part of our WCO alignment, from 2026-12-15 the column 'hs_code' in daily manifest files will be renamed to 'hs_tariff_code'. No other changes. Regards, GlobalCustoms Integration Team ([MASKED:email], [MASKED:phone])\n[INC-2304] (incident, closed, created 2026-11-23T02:40:00Z) partner_manifest_load late: partner SFTP outage\n    components: ['composer/partner_manifest_load', 'gcs/nw-partner-drops']\n    Partner SFTP gateway was down; manifest arrived at 05:10Z. No code change needed. Partner contact [MASKED:email].",
+    "retrieved_at": 1798262390.7619932,
+    "masked": {
+      "email": 2,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "start": "now-24h",
+      "limit": 15
+    },
+    "content": "120 task instances in [2026-12-14T02:40:00Z, 2026-12-15T02:40:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis success: 24\n  shipment_marts.dq_checks success: 24\n  shipment_marts.fct_shipments success: 24\n  shipment_marts.publish_kpis success: 24\n  shipment_marts.stg_scans success: 24\nLATEST 15:\nstart=2026-12-15T00:15:09Z | end=2026-12-15T00:19:10Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T00:15:00Z | try_number=1 | state=success | duration_s=241 | bq_job_id=bqjob_202612150015_00348\nstart=2026-12-15T00:19:27Z | end=2026-12-15T00:25:19Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T00:15:00Z | try_number=1 | state=success | duration_s=351 | bq_job_id=bqjob_202612150019_00349\nstart=2026-12-15T00:25:38Z | end=2026-12-15T00:27:23Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T00:15:00Z | try_number=1 | state=success | duration_s=104 | bq_job_id=bqjob_202612150025_00350\nstart=2026-12-15T00:27:33Z | end=2026-12-15T00:28:51Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T00:15:00Z | try_number=1 | state=success | duration_s=78 | bq_job_id=bqjob_202612150027_00351\nstart=2026-12-15T00:29:03Z | end=2026-12-15T00:29:36Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T00:15:00Z | try_number=1 | state=success | duration_s=32 | bq_job_id=bqjob_202612150029_00352\nstart=2026-12-15T01:15:27Z | end=2026-12-15T01:19:28Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T01:15:00Z | try_number=1 | state=success | duration_s=241 | bq_job_id=bqjob_202612150115_00353\nstart=2026-12-15T01:19:35Z | end=2026-12-15T01:24:56Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T01:15:00Z | try_number=1 | state=success | duration_s=320 | bq_job_id=bqjob_202612150119_00354\nstart=2026-12-15T01:25:12Z | end=2026-12-15T01:27:28Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T01:15:00Z | try_number=1 | state=success | duration_s=135 | bq_job_id=bqjob_202612150125_00355\nstart=2026-12-15T01:27:39Z | end=2026-12-15T01:29:30Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T01:15:00Z | try_number=1 | state=success | duration_s=110 | bq_job_id=bqjob_202612150127_00356\nstart=2026-12-15T01:29:38Z | end=2026-12-15T01:30:20Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T01:15:00Z | try_number=1 | state=success | duration_s=41 | bq_job_id=bqjob_202612150129_00357\nstart=2026-12-15T02:15:39Z | end=2026-12-15T02:18:39Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T02:15:00Z | try_number=1 | state=success | duration_s=180 | bq_job_id=bqjob_202612150215_00361\nstart=2026-12-15T02:18:46Z | end=2026-12-15T02:25:33Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T02:15:00Z | try_number=1 | state=success | duration_s=407 | bq_job_id=bqjob_202612150218_00362\nstart=2026-12-15T02:25:37Z | end=2026-12-15T02:27:48Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T02:15:00Z | try_number=1 | state=success | duration_s=130 | bq_job_id=bqjob_202612150225_00363\nstart=2026-12-15T02:27:59Z | end=2026-12-15T02:29:22Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T02:15:00Z | try_number=1 | state=success | duration_s=82 | bq_job_id=bqjob_202612150227_00364\nstart=2026-12-15T02:29:36Z | end=2026-12-15T02:30:12Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T02:15:00Z | try_number=1 | state=success | duration_s=35 | bq_job_id=bqjob_202612150229_00365",
+    "retrieved_at": 1798262392.682561,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'raw.customs_manifest' AS tbl, MAX(manifest_date) AS max_dt, COUNT(*) AS n FROM raw.customs_manifest UNION ALL SELECT 'mart.fct_shipments', MAX(shipment_date), COUNT(*) FROM mart.fct_shipments"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"shipment_date\" not found in FROM clause!\nCandidate bindings: \"updated_at\", \"on_time\", \"promised_delivery_ts\", \"tracking_id\", \"first_scan_ts\"\n\nLINE 1: ....customs_manifest UNION ALL SELECT 'mart.fct_shipments', MAX(shipment_date), COUNT(*) FROM mart.fct_shipments\n                                                                        ^^^^^^^^^^^^^",
+    "retrieved_at": 1798262392.6838925,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/partner_manifest_load.py"
+    },
+    "content": "\"\"\"Daily partner customs-manifest load (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.sensors.gcs import GCSObjectExistenceSensor\nfrom airflow.providers.google.cloud.transfers.gcs_to_bigquery import GCSToBigQueryOperator\n\nwith DAG(\n    dag_id=\"partner_manifest_load\",\n    schedule=\"0 2 * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n) as dag:\n    wait = GCSObjectExistenceSensor(\n        task_id=\"wait_for_manifest\",\n        bucket=\"nw-partner-drops\",\n        object=\"customs/manifest_{{ ds_nodash }}.csv\",\n        timeout=3 * 3600,\n    )\n    load = GCSToBigQueryOperator(\n        task_id=\"load_manifest\",\n        bucket=\"nw-partner-drops\",\n        source_objects=[\"customs/manifest_{{ ds_nodash }}.csv\"],\n        destination_project_dataset_table=\"raw.customs_manifest\",\n        schema_object=\"contracts/customs_manifest.schema.json\",\n        skip_leading_rows=1,\n        write_disposition=\"WRITE_APPEND\",\n        autodetect=False,\n    )\n    wait >> load\n",
+    "retrieved_at": 1798262392.821119,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'raw' AS src, CAST(manifest_date AS VARCHAR) AS dt, COUNT(*) AS n FROM raw.customs_manifest WHERE manifest_date >= DATE '2026-12-12' GROUP BY 1,2 ORDER BY 2"
+    },
+    "content": "3 row(s)\nsrc | dt | n\nraw | 2026-12-12 | 739\nraw | 2026-12-13 | 740\nraw | 2026-12-14 | 723",
+    "retrieved_at": 1798262394.7646601,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT CAST(first_scan_ts AS DATE) AS dt, COUNT(*) AS n FROM mart.fct_shipments WHERE first_scan_ts >= TIMESTAMP '2026-12-12 00:00:00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "4 row(s)\ndt | n\n2026-12-12 | 861\n2026-12-13 | 862\n2026-12-14 | 875\n2026-12-15 | 37",
+    "retrieved_at": 1798262394.7692227,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "contracts/customs_manifest.schema.json"
+    },
+    "content": "ERROR: ValueError: fatal: path 'contracts/customs_manifest.schema.json' does not exist in 'HEAD'",
+    "retrieved_at": 1798262394.8191006,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "hs_code|hs_tariff_code|customs_manifest"
+    },
+    "content": "HEAD:contracts/customs_manifest.yaml:3:table: customs_manifest\nHEAD:contracts/customs_manifest.yaml:9:  - {name: hs_code, type: STRING, required: true, description: \"Harmonized System tariff code\"}\nHEAD:dags/partner_manifest_load.py:24:        destination_project_dataset_table=\"raw.customs_manifest\",\nHEAD:dags/partner_manifest_load.py:25:        schema_object=\"contracts/customs_manifest.schema.json\",\nHEAD:sql/dq_checks.sql:3:-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\nHEAD:sql/fct_shipments.sql:23:  m.hs_code,\nHEAD:sql/fct_shipments.sql:27:LEFT JOIN raw.customs_manifest m USING (tracking_id)\n",
+    "retrieved_at": 1798262397.9779644,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT check_name, status, COUNT(*) AS n, MAX(run_ts) AS last_run FROM ops.dq_results WHERE run_ts >= TIMESTAMP '2026-12-14 00:00:00' GROUP BY 1,2 ORDER BY 1,2"
+    },
+    "content": "5 row(s)\ncheck_name | status | n | last_run\nfreshness_scans | PASS | 27 | 2026-12-15 02:29:22\nno_future_event_ts | PASS | 27 | 2026-12-15 02:29:22\nnot_null_hs_code | PASS | 27 | 2026-12-15 02:29:22\nrow_count_fct | PASS | 27 | 2026-12-15 02:29:22\nunique_event_id | PASS | 27 | 2026-12-15 02:29:22",
+    "retrieved_at": 1798262397.9857235,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "contracts/customs_manifest.yaml"
+    },
+    "content": "# Data contract: partner customs manifest (owner: partner-integrations)\ndataset: raw\ntable: customs_manifest\nproducer: GlobalCustoms Partner SFTP -> gs://nw-partner-drops/customs/\nversion: 2.0\ncolumns:\n  - {name: manifest_date, type: DATE, required: true}\n  - {name: tracking_id, type: STRING, required: true}\n  - {name: hs_code, type: STRING, required: true, description: \"Harmonized System tariff code\"}\n  - {name: declared_value_usd, type: FLOAT64, required: true}\n  - {name: origin_country, type: STRING, required: true}\n  - {name: dest_country, type: STRING, required: true}\nchange_policy: \"Producer must give 14 days notice for breaking changes (rename/remove/type change).\"\n",
+    "retrieved_at": 1798262423.5693898,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/fct_shipments.sql"
+    },
+    "content": "-- Fact table: one row per shipment\nCREATE OR REPLACE TABLE mart.fct_shipments AS\nWITH scans AS (\n  SELECT\n    tracking_id,\n    MIN(event_ts) AS first_scan_ts,\n    MAX(event_ts) AS last_scan_ts,\n    ARRAY_AGG(event_type ORDER BY event_ts DESC LIMIT 1)[OFFSET(0)] AS last_event_type,\n    MAX(IF(event_type = 'DELIVERED', event_ts, NULL)) AS delivered_ts\n  FROM staging.stg_scans\n  GROUP BY tracking_id\n)\nSELECT\n  o.tracking_id,\n  o.order_id,\n  o.service_level,\n  s.first_scan_ts,\n  s.last_scan_ts,\n  s.last_event_type,\n  s.delivered_ts,\n  o.promised_delivery_ts,\n  s.delivered_ts IS NOT NULL AND s.delivered_ts <= o.promised_delivery_ts AS on_time,\n  m.hs_code,\n  CURRENT_TIMESTAMP() AS updated_at\nFROM raw.orders o\nLEFT JOIN scans s USING (tracking_id)\nLEFT JOIN raw.customs_manifest m USING (tracking_id)\nWHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 HOUR);\n",
+    "retrieved_at": 1798262423.587445,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1798262423.6047347,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "schema_object|schema\\.json|contracts/"
+    },
+    "content": "HEAD:README.md:9:- `contracts/` \u2013 data contracts for inbound sources\nHEAD:dags/partner_manifest_load.py:25:        schema_object=\"contracts/customs_manifest.schema.json\",\n",
+    "retrieved_at": 1798262429.3236334,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "repo_log",
+    "args": {
+      "limit": 15
+    },
+    "content": "commit b047e4e5992dbaa2a36c65e57ec94b9d1f4c5359\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-13T09:16:00+00:00\n\n    terraform: extend logs archive retention to 400d\n\n\n terraform/storage.tf | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\ncommit b422c71f1ae3ada8c550f8b892863beaf2435820\nAuthor: Mei Chen <[MASKED:email]>\nDate: 2026-12-12T09:58:00+00:00\n\n    docs: add on-call escalation section\n\n\n README.md | 3 +++\n 1 file changed, 3 insertions(+)\ncommit 35faefe3206249cef942bef40ae8c8fdcb4d0f3a\nAuthor: Sara Lindqvist <[MASKED:email]>\nDate: 2026-12-02T19:11:55+00:00\n\n    terraform: analysts group read access to mart\n\ncommit eb7f71ca6b23c5f98a369de733f00c0f124e6bc9\nAuthor: Tom Okafor <[MASKED:email]>\nDate: 2026-11-27T18:54:35+00:00\n\n    docs: README overview of repo layout\n\ncommit 52a94e5fdb2ec9e5763fff8a4891797d11c3bb25\nAuthor: Mei Chen <[MASKED:email]>\nDate: 2026-11-21T00:18:12+00:00\n\n    contracts: document scan_events enum values\n\ncommit ba1e67710b1c84a97fbccfce790f795a8e08165f\nAuthor: Diego Alvarez <[MASKED:email]>\nDate: 2026-11-06T21:35:54+00:00\n\n    dags: add retries to shipment_marts tasks\n\ncommit ff4483afb9a37ecfb87ad3c2cc4a5a8eecac4596\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-11-02T02:40:00+00:00\n\n    Initial import of data-platform monorepo\n\n\n README.md                         | 11 +++++++++++\n config/ingestor.yaml              | 11 +++++++++++\n contracts/customs_manifest.yaml   | 13 +++++++++++++\n contracts/scan_events.yaml        | 12 ++++++++++++\n dags/partner_manifest_load.py     | 30 ++++++++++++++++++++++++++++++\n dags/shipment_marts.py            | 31 +++++++++++++++++++++++++++++++\n dataflow/scan_stream.yaml         | 11 +++++++++++\n ingestion/scan_ingestor/main.py   | 43 +++++++++++++++++++++++++++++++++++++++++++\n ingestion/scan_ingestor/parser.py | 20 ++++++++++++++++++++\n sql/agg_delivery_kpis.sql         | 10 ++++++++++\n sql/dq_checks.sql                 |  5 +++++\n sql/fct_shipments.sql             | 28 ++++++++++++++++++++++++++++\n sql/publish_kpis.sql              |  3 +++\n sql/stg_scans.sql                 | 11 +++++++++++\n terraform/bigquery.tf             | 11 +++++++++++\n terraform/iam.tf                  | 36 ++++++++++++++++++++++++++++++++++++\n terraform/pubsub.tf               |  9 +++++++++\n terraform/storage.tf              | 18 ++++++++++++++++++\n 18 files changed, 313 insertions(+)\n",
+    "retrieved_at": 1798262429.442541,
+    "masked": {
+      "email": 7
+    },
+    "flags": []
+  }
+]

@@ -1,0 +1,610 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "mart.delivery_kpis and mart.fct_shipments stopped refreshing: freshness rose past the 90-minute SLA (97.1 at 14:06Z, 182.13 at 15:30Z) because shipment_marts.fct_shipments fails with 403 Access Denied on mart.fct_shipments, leaving agg_delivery_kpis, dq_checks and publish_kpis upstream_failed.",
+    "why": "A Terraform IAM least-privilege change (SEC-482) downgraded sa-composer on dataset mart from roles/bigquery.dataEditor to roles/bigquery.dataViewer; the shipment_marts DAG runs as sa-composer, so its BigQuery write to mart.fct_shipments is refused with 403 updateData denied and the whole mart chain stalls.",
+    "what_to_change": "Restore sa-composer's write access on dataset mart by reverting the SEC-482 Terraform change from roles/bigquery.dataViewer back to roles/bigquery.dataEditor, then re-run the failed shipment_marts runs so mart.fct_shipments and mart.delivery_kpis refresh.",
+    "action_type": "permission_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.93
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12131405-511",
+    "policy": "mart.delivery_kpis freshness SLA",
+    "grouped_alerts": [
+      "ALR-12131325-275",
+      "ALR-12131406-479"
+    ],
+    "fired_at": "2026-12-13T14:06:00Z",
+    "world": "dev-03-iam",
+    "investigated_at_world_time": "2026-12-13T15:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The freshness metric is still climbing (182.13 min at 15:30Z), the 15:15Z run failed again with the same 403, and both mart tables remain frozen at their 12:25/12:27Z timestamps, so the SLA breach is ongoing and consumers are served stale data.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=182.13 at 2026-12-13T15:30:00Z"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "run_id=scheduled__2026-12-13T15:15:00Z | try_number=3 | state=failed"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "mart.delivery_kpis | 106 | 2026-12-13 12:27:52"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "Real, still-active failure: every hourly shipment_marts run since 13:15Z fails with 403 updateData denied on mart.fct_shipments, no run has succeeded since the 13:02-13:03Z IAM downgrade, and the tier-1 mart tables are ~3 hours stale against a 90-minute SLA.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "403 Access Denied: Table nw-data-prod:mart.fct_shipments: Permission bigquery.tables.updateData denied"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "removed roles/bigquery.dataEditor, added roles/bigquery.dataViewer for serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 9; first at 2026-12-13T14:50:00Z value=142.13"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "mart.delivery_kpis and mart.fct_shipments stopped refreshing: freshness rose past the 90-minute SLA (97.1 at 14:06Z, 182.13 at 15:30Z) because shipment_marts.fct_shipments fails with 403 Access Denied on mart.fct_shipments, leaving agg_delivery_kpis, dq_checks and publish_kpis upstream_failed.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Delivery KPI table not refreshed within its 90 minute SLA."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last=182.13 at 2026-12-13T15:30:00Z"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "shipment_marts.agg_delivery_kpis upstream_failed: 3"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12131325-275",
+      "relation": "same_incident",
+      "reason": "Composer task failure of shipment_marts.fct_shipments at 13:25:50Z is the direct cause of the stale mart tables."
+    },
+    {
+      "alert_id": "ALR-12131331-713",
+      "relation": "separate",
+      "reason": "eta-api TLS certificate expiry notice (20 days out, auto-renewing) is unrelated to the mart write failure."
+    },
+    {
+      "alert_id": "ALR-12131406-479",
+      "relation": "same_incident",
+      "reason": "mart.fct_shipments freshness breach at 14:06Z is the same stalled DAG run, one hop upstream of delivery_kpis."
+    }
+  ],
+  "first_affected_component": "composer/shipment_marts",
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 mart tables are ~3 hours stale against a 90-minute SLA with the tier-1 on-time dashboard downstream; no external customer impact, and data is stale rather than wrong.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "Hourly delivery KPIs (SLA: fresh within 90 min)"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "On-Time Delivery dashboard used by operations leadership"
+    },
+    {
+      "evidence_id": "E16",
+      "quote": "mart.fct_shipments | 3490 | 2026-12-13 12:25:44"
+    }
+  ],
+  "affected_components": [
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "looker/ontime-dashboard",
+    "iam/sa-composer"
+  ],
+  "impact": "mart.fct_shipments and mart.delivery_kpis have not been updated since 12:25:44Z / 12:27:52Z; the hourly runs at 13:15, 14:15 and 15:15Z failed and their downstream tasks are upstream_failed, so the on-time delivery dashboard serves ~3-hour-old KPIs. Without action the staleness grows every hour.",
+  "impact_citations": [
+    {
+      "evidence_id": "E16",
+      "quote": "mart.fct_shipments | 3490 | 2026-12-13 12:25:44"
+    },
+    {
+      "evidence_id": "E6",
+      "quote": "shipment_marts.fct_shipments failed: 3"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "On-Time Delivery dashboard used by operations leadership"
+    }
+  ],
+  "root_cause": {
+    "summary": "A Terraform IAM least-privilege change (SEC-482) downgraded sa-composer on dataset mart from roles/bigquery.dataEditor to roles/bigquery.dataViewer; the shipment_marts DAG runs as sa-composer, so its BigQuery write to mart.fct_shipments is refused with 403 updateData denied and the whole mart chain stalls.",
+    "component": "iam/sa-composer",
+    "trigger": "terraform apply at 2026-12-13T13:02:00Z of commit 04c6b87 (iam: least-privilege for sa-composer on mart (SEC-482))",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E5",
+        "quote": "403 Access Denied: Table nw-data-prod:mart.fct_shipments: Permission bigquery.tables.updateData denied"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "removed roles/bigquery.dataEditor, added roles/bigquery.dataViewer for serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E17",
+        "quote": "-  role       = \"roles/bigquery.dataEditor\"\n+  role       = \"roles/bigquery.dataViewer\""
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "role       = \"roles/bigquery.dataViewer\""
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Terraform apply sets sa-composer's role on dataset mart to bigquery.dataViewer, removing dataEditor.",
+      "at": "2026-12-13T13:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Apply: google_bigquery_dataset_iam_member.composer_mart_editor role roles/bigquery.dataEditor -> roles/bigquery.dataViewer"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "+  role       = \"roles/bigquery.dataViewer\""
+        }
+      ]
+    },
+    {
+      "step": "The 13:15Z shipment_marts run executes as sa-composer; fct_shipments fails all 3 tries with 403 updateData denied on mart.fct_shipments.",
+      "at": "2026-12-13T13:19:30Z",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "Task shipment_marts.fct_shipments (try 1/3) failed: 403 Access Denied: Table nw-data-prod:mart.fct_shipments"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer"
+        }
+      ]
+    },
+    {
+      "step": "agg_delivery_kpis, dq_checks and publish_kpis are upstream_failed, so mart.fct_shipments and mart.delivery_kpis are not rewritten.",
+      "at": "2026-12-13T13:24:50Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "shipment_marts.agg_delivery_kpis upstream_failed: 3"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "mart.delivery_kpis | 106 | 2026-12-13 12:27:52"
+        }
+      ]
+    },
+    {
+      "step": "Freshness of mart.delivery_kpis climbs past the 90-minute SLA and the alert fires; the breach continues through 15:30Z.",
+      "at": "2026-12-13T14:06:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "Delivery KPI table not refreshed within its 90 minute SLA."
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=182.13 at 2026-12-13T15:30:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T11:05:00Z",
+      "event": "Commit 04c6b87 changes sa-composer's mart role from dataEditor to dataViewer (SEC-482).",
+      "evidence_id": "E14",
+      "quote": "iam: least-privilege for sa-composer on mart (SEC-482)"
+    },
+    {
+      "at": "2026-12-13T13:02:00Z",
+      "event": "Terraform apply downgrades sa-composer on dataset mart to bigquery.dataViewer.",
+      "evidence_id": "E7",
+      "quote": "Apply: google_bigquery_dataset_iam_member.composer_mart_editor role roles/bigquery.dataEditor -> roles/bigquery.dataViewer"
+    },
+    {
+      "at": "2026-12-13T13:19:30Z",
+      "event": "First fct_shipments failure: 403 updateData denied on mart.fct_shipments.",
+      "evidence_id": "E5",
+      "quote": "Task shipment_marts.fct_shipments (try 1/3) failed: 403 Access Denied: Table nw-data-prod:mart.fct_shipments"
+    },
+    {
+      "at": "2026-12-13T14:06:00Z",
+      "event": "Freshness alert fires at 97.1 minutes; mart.fct_shipments freshness alert fires at 99.3.",
+      "evidence_id": "E1",
+      "quote": "\"observed_value\": 97.1"
+    },
+    {
+      "at": "2026-12-13T15:30:00Z",
+      "event": "Freshness reaches 182.13 minutes, still rising; 15:15Z run also failed.",
+      "evidence_id": "E4",
+      "quote": "last=182.13 at 2026-12-13T15:30:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Terraform IAM least-privilege change downgraded sa-composer on mart, causing 403 write failures and stale marts.",
+      "verdict": "supported",
+      "reason": "The role change precedes the first refusal by 16 minutes, the error names the exact permission and table, and the DAG runs as sa-composer.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "removed roles/bigquery.dataEditor, added roles/bigquery.dataViewer for serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "Permission bigquery.tables.updateData denied on table nw-data-prod:mart.fct_shipments"
+        }
+      ]
+    },
+    {
+      "hypothesis": "BigQuery platform degradation or prod-batch reservation capacity problem delayed the mart refresh.",
+      "verdict": "refuted",
+      "reason": "No provider incidents in the window, and the failures are permission errors rather than 5xx or slot contention.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-12T14:06:00Z, 2026-12-13T15:35:00Z]"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "error=google.api_core.exceptions: 403 Access Denied"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A code defect in the shipment_marts DAG or mart SQL caused the task failures.",
+      "verdict": "refuted",
+      "reason": "No code change to the DAG or SQL in the window; the failure is an accessDenied error, not a query or logic error.",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "stg_scans >> fct >> kpis >> dq >> publish"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "reason: accessDenied"
+        }
+      ]
+    },
+    {
+      "hypothesis": "False alarm: the freshness blip self-resolved with no lasting damage.",
+      "verdict": "refuted",
+      "reason": "The metric is still rising at 15:30Z and the 15:15Z run failed again; the mart tables remain frozen at 12:25/12:27Z.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=182.13 at 2026-12-13T15:30:00Z"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "mart.delivery_kpis | 106 | 2026-12-13 12:27:52"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.93,
+    "level": "high",
+    "rationale": "The IAM change, the exact denied permission, the identity the DAG runs as, and the frozen table timestamps all line up in time and mechanism; no competing cause is supported."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 2,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "permission_change",
+    "summary": "Restore sa-composer's write access on dataset mart by reverting the SEC-482 Terraform change from roles/bigquery.dataViewer back to roles/bigquery.dataEditor, then re-run the failed shipment_marts runs so mart.fct_shipments and mart.delivery_kpis refresh.",
+    "rationale": "The DAG's fct_shipments task runs as sa-composer and does CREATE OR REPLACE TABLE mart.fct_shipments, which needs bigquery.tables.updateData on dataset mart. The 13:02Z terraform apply downgraded that identity to dataViewer, so every hourly run since 13:15Z is refused with 403 updateData denied and the downstream tasks are upstream_failed. Restoring the exact role that worked before the change removes the refusal; nothing else in the chain is broken. The least-privilege intent of SEC-482 cannot be met by a viewer role for a writer identity, so the smallest correct role for this identity and dataset is dataEditor, and the narrower scoping question goes back to the security owner as a follow-up.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "403 Access Denied: Table nw-data-prod:mart.fct_shipments: Permission bigquery.tables.updateData denied"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "Apply: google_bigquery_dataset_iam_member.composer_mart_editor role roles/bigquery.dataEditor -> roles/bigquery.dataViewer"
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer"
+      }
+    ],
+    "component": "iam/sa-composer",
+    "changes": [
+      {
+        "path": "terraform/iam.tf",
+        "before": "resource \"google_bigquery_dataset_iam_member\" \"composer_mart_editor\" {\n  dataset_id = \"mart\"\n  role       = \"roles/bigquery.dataViewer\"\n  member     = \"serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com\"\n}",
+        "after": "resource \"google_bigquery_dataset_iam_member\" \"composer_mart_editor\" {\n  dataset_id = \"mart\"\n  role       = \"roles/bigquery.dataEditor\"\n  member     = \"serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com\"\n}",
+        "explanation": "Revert the SEC-482 role downgrade for sa-composer on dataset mart so the shipment_marts writes to mart.fct_shipments are permitted again. This restores the exact binding that was in place before the 13:02Z apply; the resource name composer_mart_editor already describes an editor binding."
+      }
+    ],
+    "no_patch_reason": "",
+    "steps": [
+      "Confirm with the SEC-482 owner (platform-infra / security) that sa-composer is expected to write mart.fct_shipments and mart.delivery_kpis; the DAG's fct_shipments task does CREATE OR REPLACE TABLE on mart, so a viewer role cannot satisfy it.",
+      "Review the one-line revert in terraform/iam.tf, then run terraform plan and confirm it shows exactly 1 to change (composer_mart_editor: dataViewer -> dataEditor) and 0 to add, 0 to destroy.",
+      "Apply the plan (terraform apply) and confirm the audit log records the iam_policy_change on bq/mart for sa-composer back to roles/bigquery.dataEditor.",
+      "Verify the permission directly: run a BigQuery dry run or a trivial CREATE OR REPLACE TABLE in dataset mart as sa-composer and confirm no 403 updateData denied.",
+      "Re-run the failed shipment_marts runs in dependency order (scheduled__2026-12-13T13:15:00Z, then 14:15Z, then 15:15Z), or trigger one fresh run and let the chain stg_scans >> fct_shipments >> agg_delivery_kpis >> dq_checks >> publish_kpis complete; do not clear or backfill out of order.",
+      "Confirm mart.fct_shipments and mart.delivery_kpis timestamps advance past 12:25:44Z / 12:27:52Z and that the freshness metric for bq/mart.delivery_kpis drops back under the 90-minute SLA."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "escalate",
+        "description": "Return SEC-482 to the security owner: sa-composer legitimately writes mart, so the least-privilege design needs a role that allows table writes on mart only (or a dedicated writer identity for the marts DAG) rather than a blanket dataViewer downgrade."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a pre-deploy check that any terraform change to a dataset IAM binding used by a DAG's gcp_conn_id is validated against the SQL that identity runs (e.g. CREATE OR REPLACE TABLE requires updateData), so a viewer downgrade fails in CI instead of in production."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Add an alert on shipment_marts task failures (403/accessDenied) so a permission regression pages within one run rather than being detected only when the 90-minute freshness SLA is breached."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Restoring dataEditor on dataset mart re-grants write access that SEC-482 deliberately removed, which the security owner may consider a regression.",
+        "likelihood": "medium",
+        "mitigation": "Get explicit sign-off from the SEC-482 owner before applying, and record that the DAG's fct_shipments task performs CREATE OR REPLACE TABLE on mart.fct_shipments so a read-only role cannot work; track the narrower design as a follow-up."
+      },
+      {
+        "risk": "The re-run of the three failed hourly runs could overlap with the next scheduled 16:15Z run and contend on mart.fct_shipments.",
+        "likelihood": "low",
+        "mitigation": "Re-run the failed runs in order and let them finish before the next schedule, or trigger a single fresh run instead of backfilling all three; the DAG has catchup=False and no cross-run dependency."
+      },
+      {
+        "risk": "Terraform state drift: if the binding was changed outside Terraform, the apply may not produce the expected 1-to-change plan.",
+        "likelihood": "low",
+        "mitigation": "Inspect terraform plan output before applying and confirm it targets only google_bigquery_dataset_iam_member.composer_mart_editor."
+      }
+    ],
+    "impacted_components": [
+      "iam/sa-composer",
+      "composer/shipment_marts",
+      "bq/mart.fct_shipments",
+      "bq/mart.delivery_kpis",
+      "looker/ontime-dashboard"
+    ],
+    "impact": "sa-composer regains write access to dataset mart, so the hourly shipment_marts chain can rewrite mart.fct_shipments and mart.delivery_kpis and the on-time delivery dashboard stops serving ~3-hour-old KPIs. Without the change every hourly run keeps failing with 403 and the freshness breach grows past the 90-minute SLA.",
+    "validation": [
+      {
+        "check": "terraform plan after the edit",
+        "expected": "1 to change, 0 to add, 0 to destroy, targeting google_bigquery_dataset_iam_member.composer_mart_editor (dataViewer -> dataEditor)"
+      },
+      {
+        "check": "Audit log / IAM policy on bq/mart for sa-composer after apply",
+        "expected": "roles/bigquery.dataEditor present for serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com"
+      },
+      {
+        "check": "shipment_marts.fct_shipments task log on the next run",
+        "expected": "state=success, no '403 Access Denied ... updateData denied' entry"
+      },
+      {
+        "check": "MAX(updated_at) on mart.fct_shipments and mart.delivery_kpis",
+        "expected": "timestamps advance past 2026-12-13 12:25:44 / 12:27:52 to the time of the re-run"
+      },
+      {
+        "check": "custom.googleapis.com/table/freshness_minutes for bq/mart.delivery_kpis",
+        "expected": "falls back below the 90-minute SLA after the successful run"
+      }
+    ],
+    "rollback": {
+      "how": "Revert the terraform/iam.tf line back to roles/bigquery.dataViewer and re-apply, restoring the SEC-482 state.",
+      "when": "The security owner rejects the re-grant, or the apply changes any binding other than composer_mart_editor, or the DAG still fails with 403 after the role is restored (which would mean a second, different cause)."
+    },
+    "alternatives": [
+      {
+        "option": "Grant a narrower custom role or a dedicated writer service account for the marts DAG instead of restoring dataEditor",
+        "why_not": "That is the right long-term design but needs a new identity, DAG connection change and security review; it cannot restore the hourly refresh now, so it belongs in follow-ups."
+      },
+      {
+        "option": "Change the DAG to write to a different dataset or table that sa-composer can still write",
+        "why_not": "It would move the mart tables away from their consumers (Looker dashboard, eta-api) and is a larger change than restoring the one binding that worked before 13:02Z."
+      },
+      {
+        "option": "Wait for the next scheduled run",
+        "why_not": "Every run since 13:15Z fails with the same 403; the permission will not fix itself and the freshness breach grows each hour."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm with the SEC-482 owner that sa-composer is intended to write mart.fct_shipments and mart.delivery_kpis (the DAG's fct_shipments task does CREATE OR REPLACE TABLE on mart).",
+      "Confirm terraform plan shows only the composer_mart_editor binding changing before applying."
+    ],
+    "patch": "--- a/terraform/iam.tf\n+++ b/terraform/iam.tf\n@@ -1,7 +1,7 @@\n # IAM bindings for data platform service accounts (managed by platform-infra)\n resource \"google_bigquery_dataset_iam_member\" \"composer_mart_editor\" {\n   dataset_id = \"mart\"\n-  role       = \"roles/bigquery.dataViewer\"\n+  role       = \"roles/bigquery.dataEditor\"\n   member     = \"serviceAccount:sa-composer@nw-data-prod.iam.gserviceaccount.com\"\n }\n \n",
+    "owner": "platform-infra",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.risks[1].risk: 16:15"
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "auth_permissions_connectivity",
+    "gcp_service",
+    "application_code_defect",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263580.902316,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Terraform IAM least-privilege change at 13:02-13:03Z downgraded sa-composer on dataset mart from bigquery.dataEditor to dataViewer, so shipment_marts.fct_shipments can no longer write mart.fct_shipments (403 updateData denied); mart.fct_shipments and downstream mart.delivery_kpis are stale and the SLA breach is ongoing.",
+          "status": "open",
+          "failure_domain": "auth_permissions_connectivity",
+          "next_check": "Confirm the terraform/IAM diff, ticket SEC-482 intent, and that no successful fct_shipments/delivery_kpis run has occurred since 13:03Z."
+        },
+        {
+          "id": "H2",
+          "statement": "The freshness breach is caused by a BigQuery platform/service problem or reservation capacity issue (prod-batch) delaying the mart refresh, independent of the 403 errors.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check BigQuery job history for the mart writes and reservation/slot metrics around 13:00-15:35Z; provider status page already shows no incidents."
+        },
+        {
+          "id": "H3",
+          "statement": "The failure is a code defect in the shipment_marts DAG or agg_delivery_kpis.sql introduced by a recent deploy, causing the task to fail.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Check repo_log for recent commits to the DAG/SQL and whether the error is a code error rather than an access error."
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm: the freshness blip self-resolved and left no damaged data.",
+          "status": "open",
+          "failure_domain": "other",
+          "next_check": "Check whether mart tables have been refreshed since 13:03Z and whether the alert condition is still met at 15:30Z."
+        }
+      ]
+    },
+    {
+      "t": 1798263595.3800092,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E7",
+            "E17",
+            "E13",
+            "E5",
+            "E6",
+            "E16",
+            "E10",
+            "E4"
+          ],
+          "failure_domain": "auth_permissions_connectivity",
+          "id": "H1",
+          "statement": "Terraform IAM least-privilege change (SEC-482, commit 04c6b87, applied 13:02-13:03Z) downgraded sa-composer on dataset mart from roles/bigquery.dataEditor to roles/bigquery.dataViewer; shipment_marts.fct_shipments can no longer write mart.fct_shipments (403 bigquery.tables.updateData denied), so fct_shipments and all downstream tasks (agg_delivery_kpis, dq_checks, publish_kpis) fail every hour and mart.delivery_kpis has been frozen at 12:27:52Z, breaching its 90-minute freshness SLA.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E8",
+            "E5",
+            "E10"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H2",
+          "statement": "BigQuery platform degradation or prod-batch reservation capacity problem delayed the mart refresh.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E5",
+            "E19",
+            "E14"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H3",
+          "statement": "A code defect in the shipment_marts DAG or mart SQL caused the task failures.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E4",
+            "E16",
+            "E6"
+          ],
+          "failure_domain": "other",
+          "id": "H4",
+          "statement": "False alarm: freshness blip self-resolved with no lasting damage.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 140.48,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/dev-03-iam",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

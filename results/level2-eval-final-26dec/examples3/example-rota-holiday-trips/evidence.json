@@ -1,0 +1,257 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-25T10:30:00Z\nTelemetry available from 2026-12-20T00:00:00Z\nPlatform: Rota Mobility trip platform\nALERT:\n{\n  \"alert_id\": \"TRP-1225-0900\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"trips per hour far below normal\",\n  \"fired_at\": \"2026-12-25T09:00:00Z\",\n  \"resource\": \"pubsub/trip-events\",\n  \"metric\": \"custom.googleapis.com/trips/per_hour\",\n  \"condition\": \"value < 40% of the same hour on previous days, for 1 hour\",\n  \"observed_value\": 2947,\n  \"description\": \"Trip events are about 70% below the previous days.\"\n}",
+    "retrieved_at": 1798267885.1279814,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "No other alerts were provided with this incident (only the triggering alert).",
+    "retrieved_at": 1798267885.1281078,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "pubsub/trip-events",
+      "depth": 3
+    },
+    "content": "pubsub/trip-events\n  type: pubsub_topic\n  tier: 1\n  owner: trips\n  description: Trip events\n  code/config: terraform/monitoring.tf\nUPSTREAM (dependencies):\n- cloudrun/trip-gateway (tier 1, cloud_run_service)\n  - app/rider-app (tier 1, mobile_app)\nDOWNSTREAM (dependents / blast radius):\n- dataflow/trips-stream (tier 1, dataflow_job)\n  - bq/mart.trips_daily (tier 2, bigquery_table)",
+    "retrieved_at": 1798267885.1283112,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/trips/per_hour",
+      "resource": "pubsub/trip-events",
+      "start": "2026-12-25T03:00:00Z"
+    },
+    "content": "custom.googleapis.com/trips/per_hour | pubsub/trip-events\nwindow [2026-12-25T03:00:00Z, 2026-12-25T10:30:00Z], 8 points (1 h resolution)\nbaseline (24h before window start): median=9560.50 MAD=3933.50 n=24\nin window: min=261.00 max=4117.00 mean=2075.50 last=2460.00 at 2026-12-25T10:00:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-25T03:00:00Z 261.00\n  2026-12-25T04:00:00Z 370.00\n  2026-12-25T05:00:00Z 812.00\n  2026-12-25T06:00:00Z 2101.00\n  2026-12-25T07:00:00Z 3536.00\n  2026-12-25T08:00:00Z 4117.00\n  2026-12-25T09:00:00Z 2947.00\n  2026-12-25T10:00:00Z 2460.00",
+    "retrieved_at": 1798267885.1287947,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-25T05:00:00Z",
+      "limit": 25
+    },
+    "content": "1 log entries in [2026-12-25T05:00:00Z, 2026-12-25T10:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    cloudrun/trip-gateway WARNING: Slow response from maps provider (<n> s), request completed  (first 2026-12-25T07:14:00Z, last 2026-12-25T07:14:00Z)\nENTRIES (newest 1):\n2026-12-25T07:14:00Z WARNING cloudrun/trip-gateway: Slow response from maps provider (1.9 s), request completed",
+    "retrieved_at": 1798267885.1321442,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-24T21:00:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-24T21:00:00Z, 2026-12-25T10:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798267885.1354535,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-23T21:00:00Z"
+    },
+    "content": "0 change/audit events in [2026-12-23T21:00:00Z, 2026-12-25T10:30:00Z]:\n",
+    "retrieved_at": 1798267885.1355734,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-24T09:00:00Z"
+    },
+    "content": "[RESOLVED] Maps status page / Maps provider (eu) 2026-12-25T06:50:00Z -> 2026-12-25T07:40:00Z: Slower route responses\n    updates: Requests were slower but succeeded.",
+    "retrieved_at": 1798267885.1372812,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/trips/per_hour",
+      "resource": "pubsub/trip-events",
+      "start": "2026-12-22T00:00:00Z",
+      "end": "2026-12-25T10:30:00Z"
+    },
+    "content": "custom.googleapis.com/trips/per_hour | pubsub/trip-events\nwindow [2026-12-22T00:00:00Z, 2026-12-25T10:30:00Z], 83 points (1 h resolution)\nbaseline (24h before window start): median=9196.50 MAD=3702.50 n=24\nin window: min=261.00 max=16618.00 mean=7551.70 last=2460.00 at 2026-12-25T10:00:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-22T00:00:00Z 2512.00\n  2026-12-22T02:00:00Z 1117.00\n  2026-12-22T04:00:00Z 1430.00\n  2026-12-22T06:00:00Z 7716.00\n  2026-12-22T08:00:00Z 15198.00\n  2026-12-22T10:00:00Z 8846.00\n  2026-12-22T12:00:00Z 10538.00\n  2026-12-22T14:00:00Z 9975.00\n  2026-12-22T16:00:00Z 13963.00\n  2026-12-22T18:00:00Z 14855.00\n  2026-12-22T20:00:00Z 9656.00\n  2026-12-22T22:00:00Z 6022.00\n  2026-12-23T00:00:00Z 2470.00\n  2026-12-23T02:00:00Z 1133.00\n  2026-12-23T04:00:00Z 1452.00\n  2026-12-23T06:00:00Z 8018.00\n  2026-12-23T08:00:00Z 15235.00\n  2026-12-23T10:00:00Z 8714.00\n  2026-12-23T12:00:00Z 10286.00\n  2026-12-23T14:00:00Z 10293.00\n  2026-12-23T16:00:00Z 13889.00\n  2026-12-23T18:00:00Z 14672.00\n  2026-12-23T20:00:00Z 9654.00\n  2026-12-23T22:00:00Z 6014.00\n  2026-12-24T00:00:00Z 2496.00\n  2026-12-24T02:00:00Z 1131.00\n  2026-12-24T04:00:00Z 1425.00\n  2026-12-24T06:00:00Z 7709.00\n  2026-12-24T08:00:00Z 15259.00\n  2026-12-24T10:00:00Z 8783.00\n  2026-12-24T12:00:00Z 10171.00\n  2026-12-24T14:00:00Z 9551.00\n  2026-12-24T16:00:00Z 13927.00\n  2026-12-24T18:00:00Z 14917.00\n  2026-12-24T20:00:00Z 9683.00\n  2026-12-24T22:00:00Z 5730.00\n  2026-12-25T00:00:00Z 713.00\n  2026-12-25T02:00:00Z 311.00\n  2026-12-25T04:00:00Z 370.00\n  2026-12-25T06:00:00Z 2101.00\n  2026-12-25T08:00:00Z 4117.00\n  2026-12-25T10:00:00Z 2460.00",
+    "retrieved_at": 1798267887.9371636,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "trip-gateway"
+    },
+    "content": "Available time series (metric | resource):\nrun.googleapis.com/request_error_ratio | cloudrun/trip-gateway",
+    "retrieved_at": 1798267887.9374435,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "cloudrun"
+    },
+    "content": "Available time series (metric | resource):\nrun.googleapis.com/request_error_ratio | cloudrun/trip-gateway",
+    "retrieved_at": 1798267891.4186432,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "get_metric",
+    "args": {
+      "metric": "run.googleapis.com/request_error_ratio",
+      "resource": "cloudrun/trip-gateway",
+      "start": "2026-12-24T18:00:00Z"
+    },
+    "content": "run.googleapis.com/request_error_ratio | cloudrun/trip-gateway\nwindow [2026-12-24T18:00:00Z, 2026-12-25T10:30:00Z], 17 points (1 h resolution)\nbaseline (24h before window start): median=0.0016 MAD=0.0004 n=24\nin window: min=0.001 max=0.0018 mean=0.001388 last=0.0017 at 2026-12-25T10:00:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-24T18:00:00Z 0.001\n  2026-12-24T19:00:00Z 0.0012\n  2026-12-24T20:00:00Z 0.0015\n  2026-12-24T21:00:00Z 0.001\n  2026-12-24T22:00:00Z 0.0017\n  2026-12-24T23:00:00Z 0.0015\n  2026-12-25T00:00:00Z 0.0018\n  2026-12-25T01:00:00Z 0.0015\n  2026-12-25T02:00:00Z 0.0011\n  2026-12-25T03:00:00Z 0.0017\n  2026-12-25T04:00:00Z 0.0012\n  2026-12-25T05:00:00Z 0.001\n  2026-12-25T06:00:00Z 0.0012\n  2026-12-25T07:00:00Z 0.0013\n  2026-12-25T08:00:00Z 0.0017\n  2026-12-25T09:00:00Z 0.0015\n  2026-12-25T10:00:00Z 0.0017",
+    "retrieved_at": 1798267892.330913,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "list_metrics",
+    "args": {},
+    "content": "Available time series (metric | resource):\ncustom.googleapis.com/trips/per_hour | pubsub/trip-events\npubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/trip-events\nrun.googleapis.com/request_error_ratio | cloudrun/trip-gateway",
+    "retrieved_at": 1798267892.3311615,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "get_metric",
+    "args": {
+      "metric": "pubsub.googleapis.com/subscription/oldest_unacked_message_age",
+      "resource": "pubsub/trip-events",
+      "start": "2026-12-24T18:00:00Z"
+    },
+    "content": "pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/trip-events\nwindow [2026-12-24T18:00:00Z, 2026-12-25T10:30:00Z], 17 points (1 h resolution)\nbaseline (24h before window start): median=3.00 MAD=1.00 n=24\nin window: min=1.00 max=5.00 mean=3.29 last=4.00 at 2026-12-25T10:00:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-24T18:00:00Z 3.00\n  2026-12-24T19:00:00Z 3.00\n  2026-12-24T20:00:00Z 5.00\n  2026-12-24T21:00:00Z 2.00\n  2026-12-24T22:00:00Z 1.00\n  2026-12-24T23:00:00Z 4.00\n  2026-12-25T00:00:00Z 3.00\n  2026-12-25T01:00:00Z 4.00\n  2026-12-25T02:00:00Z 3.00\n  2026-12-25T03:00:00Z 5.00\n  2026-12-25T04:00:00Z 3.00\n  2026-12-25T05:00:00Z 1.00\n  2026-12-25T06:00:00Z 5.00\n  2026-12-25T07:00:00Z 5.00\n  2026-12-25T08:00:00Z 4.00\n  2026-12-25T09:00:00Z 1.00\n  2026-12-25T10:00:00Z 4.00",
+    "retrieved_at": 1798267893.7659218,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT table_name FROM information_schema.tables ORDER BY table_name"
+    },
+    "content": "1 row(s)\ntable_name\ntrips_daily",
+    "retrieved_at": 1798267893.7907317,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT * FROM trips_daily ORDER BY 1 DESC LIMIT 20"
+    },
+    "content": "ERROR: CatalogException: Catalog Error: Table with name trips_daily does not exist!\nDid you mean \"mart.trips_daily\"?\n\nLINE 1: SELECT * FROM trips_daily ORDER BY 1 DESC LIMIT 20\n                      ^^^^^^^^^^^",
+    "retrieved_at": 1798267895.5018845,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "search_tickets",
+    "args": {
+      "query": "holiday Christmas low demand expected trips",
+      "limit": 10
+    },
+    "content": "2 ticket(s) matched:\n[OPS-640] (change, active, created 2026-12-18T10:00:00Z) Holiday staffing and expected demand\n    components: ['cloudrun/trip-gateway', 'pubsub/trip-events']\n    25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday, as in 2024 and 2025. Extra on-call is not needed.\n[INC-300] (postmortem, closed, created 2026-04-22T10:00:00Z) Trips down 60%: expired push certificate\n    components: ['cloudrun/trip-gateway']\n    Riders could not log in; gateway error ratio rose to 0.31 at the same time.",
+    "retrieved_at": 1798267895.5058935,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT trip_date, count(*) AS rows, count(DISTINCT trip_id) AS distinct_trips, sum(CASE WHEN trip_id IS NULL THEN 1 ELSE 0 END) AS null_ids FROM mart.trips_daily GROUP BY 1 ORDER BY 1 DESC LIMIT 12"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"trip_id\" not found in FROM clause!\nCandidate bindings: \"trip_date\", \"trips\", \"completed\"\n\nLINE 1: SELECT trip_date, count(*) AS rows, count(DISTINCT trip_id) AS distinct_trips, sum(CASE WHEN trip_id IS NULL...\n                                                           ^^^^^^^",
+    "retrieved_at": 1798267898.5024018,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "terraform/monitoring.tf"
+    },
+    "content": "resource \"google_monitoring_alert_policy\" \"trips_low\" {\n  display_name = \"trips per hour far below normal\"\n  # compares with the same hour on the previous four days; does not know public holidays\n  threshold    = 0.4\n  duration     = \"3600s\"\n}\n",
+    "retrieved_at": 1798267898.5229242,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT trip_date, count(*) AS rows, sum(trips) AS trips, sum(completed) AS completed, round(sum(completed)/nullif(sum(trips),0),3) AS completion_ratio FROM mart.trips_daily GROUP BY 1 ORDER BY 1 DESC LIMIT 10"
+    },
+    "content": "9 row(s)\ntrip_date | rows | trips | completed | completion_ratio\n2026-12-24 | 3 | 208101 | 200609 | 0.964\n2026-12-23 | 3 | 208208 | 200712 | 0.964\n2026-12-22 | 3 | 204686 | 197318 | 0.964\n2026-12-21 | 3 | 211814 | 204189 | 0.964\n2026-12-20 | 3 | 130403 | 125709 | 0.964\n2025-12-25 | 3 | 54600 | 52688 | 0.965\n2025-12-18 | 3 | 193050 | 185250 | 0.96\n2024-12-25 | 3 | 50700 | 48925 | 0.965\n2024-12-18 | 3 | 193050 | 185250 | 0.96",
+    "retrieved_at": 1798267899.7072136,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "now-24h"
+    },
+    "content": "0 task instances in [2026-12-24T10:30:00Z, 2026-12-25T10:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798267917.166353,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/trips/per_hour",
+      "resource": "pubsub/trip-events",
+      "start": "2026-12-25T00:00:00Z",
+      "end": "2026-12-25T10:30:00Z"
+    },
+    "content": "custom.googleapis.com/trips/per_hour | pubsub/trip-events\nwindow [2026-12-25T00:00:00Z, 2026-12-25T10:30:00Z], 11 points (1 h resolution)\nbaseline (24h before window start): median=9560.50 MAD=3933.50 n=24\nin window: min=261.00 max=4117.00 mean=1643.64 last=2460.00 at 2026-12-25T10:00:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-25T00:00:00Z 713.00\n  2026-12-25T01:00:00Z 452.00\n  2026-12-25T02:00:00Z 311.00\n  2026-12-25T03:00:00Z 261.00\n  2026-12-25T04:00:00Z 370.00\n  2026-12-25T05:00:00Z 812.00\n  2026-12-25T06:00:00Z 2101.00\n  2026-12-25T07:00:00Z 3536.00\n  2026-12-25T08:00:00Z 4117.00\n  2026-12-25T09:00:00Z 2947.00\n  2026-12-25T10:00:00Z 2460.00",
+    "retrieved_at": 1798267917.1668723,
+    "masked": {},
+    "flags": []
+  }
+]

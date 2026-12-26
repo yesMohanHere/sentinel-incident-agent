@@ -1,0 +1,574 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "Oldest unacked message age on the tier-1 scan-events subscription rose from 0 to 900s between 15:15 and 15:25 (alert fired 15:26), mirroring a Dataflow system_lag spike to 900s, while no rows were written to raw.scan_events between 15:10 and 15:29; the backlog drained by 15:30.",
+    "why": "A GCP host maintenance event on two Dataflow worker VMs (machine type without live migration) forced the scan-stream worker pool to be recreated; workers dropped to 0 at 15:10 and the job stopped consuming the scan-events subscription until it resumed at 15:30, so messages aged past the 600s threshold.",
+    "what_to_change": "No change is needed: a GCP host maintenance event recreated the scan-stream worker pool at 15:10, the job resumed consuming the scan-events subscription at 15:30, and the backlog drained with no lost or duplicated events. Confirm the 16:15 shipment_marts run covers the 44 caught-up events, then close the alert.",
+    "action_type": "wait",
+    "verdict": "false_alarm",
+    "severity": "SEV4",
+    "confidence": {
+      "level": "high",
+      "score": 0.8
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12141525-140",
+    "policy": "scan-events subscription backlog age",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-14T15:26:00Z",
+    "world": "ho-07-dataflow-blip-fa",
+    "investigated_at_world_time": "2026-12-14T16:25:00Z"
+  },
+  "is_incident": false,
+  "detection": {
+    "outcome": {
+      "state": "recovered",
+      "recovered_by": "automatic",
+      "lasting_harm": "none",
+      "explanation": "The Dataflow worker pool was recreated for a host maintenance event at 15:10 and resumed processing from the Pub/Sub subscription at 15:30; backlog age returned to 0 and stayed there, all 44 events with event_ts in the gap are present with no duplicate event_ids, and the downstream shipment_marts run succeeded including dq_checks.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "Worker pool recreated; resumed processing from Pub/Sub subscription."
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "in window: min=0.00 max=900.00 mean=21.69 last=0.00 at 2026-12-14T16:20:00Z"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "dup_event_ids | 0"
+        }
+      ]
+    },
+    "verdict": "false_alarm",
+    "rationale": "The metric genuinely crossed its threshold (900s at 15:25) because the scan-stream worker pool was recreated for a GCP host maintenance event and processed nothing for about 20 minutes, but it recovered by itself at 15:30, the backlog was fully drained, and row-level checks show no lost or duplicated events and no failed runs, so nothing is left damaged and no one needs to act.",
+    "citations": [
+      {
+        "evidence_id": "E9",
+        "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "events_event_ts_1510_1530 | 44"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "0 task instances in [2026-12-14T03:26:00Z, 2026-12-14T16:25:00Z]"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Oldest unacked message age on the tier-1 scan-events subscription rose from 0 to 900s between 15:15 and 15:25 (alert fired 15:26), mirroring a Dataflow system_lag spike to 900s, while no rows were written to raw.scan_events between 15:10 and 15:29; the backlog drained by 15:30.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 900.0"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 3; first at 2026-12-14T15:15:00Z value=300.00; last at 2026-12-14T15:25:00Z value=900.00"
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "2026-12-14T15:25:00Z 900.00"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12141440-713",
+      "relation": "separate",
+      "reason": "eta-api TLS certificate expiry notice (20 days remaining, auto-renewing, P4) on a component 5 hops downstream of scan-events; it has no causal link to the Dataflow worker-pool recreation and no errors were logged by eta-api."
+    }
+  ],
+  "first_affected_component": "dataflow/scan-stream",
+  "failure_domain": "gcp_service",
+  "severity": "SEV4",
+  "severity_rationale": "A tier-1 ingestion path was stalled for about 20 minutes, but the stall self-healed, the backlog was fully drained within minutes, no data was lost or duplicated, no pipeline run failed and the downstream marts completed normally, so there is no SLA breach or lasting business impact.",
+  "severity_citations": [
+    {
+      "evidence_id": "E9",
+      "quote": "Worker pool recreated; resumed processing from Pub/Sub subscription."
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "events_ingest_1510_1530 | 0"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "shipment_marts.dq_checks success: 2"
+    }
+  ],
+  "affected_components": [
+    "dataflow/scan-stream",
+    "pubsub/scan-events",
+    "bq/raw.scan_events"
+  ],
+  "impact": "About 44 scan events were delayed roughly 20 minutes before being ingested in the 15:30-15:34 catch-up burst; no events were lost or duplicated, no runs failed, and the 16:15 shipment_marts run completed successfully, so there is no residual impact on consumers.",
+  "impact_citations": [
+    {
+      "evidence_id": "E18",
+      "quote": "events_event_ts_1510_1530 | 44"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "2026-12-14 15:30:00 | 13 | 13"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "start=2026-12-14T16:15:16Z | end=2026-12-14T16:18:27Z | dag_id=shipment_marts | task_id=stg_scans"
+    }
+  ],
+  "root_cause": {
+    "summary": "A GCP host maintenance event on two Dataflow worker VMs (machine type without live migration) forced the scan-stream worker pool to be recreated; workers dropped to 0 at 15:10 and the job stopped consuming the scan-events subscription until it resumed at 15:30, so messages aged past the 600s threshold.",
+    "component": "dataflow/scan-stream",
+    "trigger": "GCP host maintenance event on 2 Dataflow worker VMs at 2026-12-14T15:10:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E9",
+        "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+      },
+      {
+        "evidence_id": "E20",
+        "quote": "2026-12-14T15:10:00Z 0.00"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "events_ingest_1510_1530 | 0"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E9",
+        "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+      },
+      {
+        "evidence_id": "E20",
+        "quote": "in window: min=0.00 max=10.00 mean=2.43 last=2.00 at 2026-12-14T16:20:00Z"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "No status-page incidents overlapping [2026-12-13T15:26:00Z, 2026-12-14T16:25:00Z]"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "A GCP host maintenance event on two Dataflow worker VMs (machine type not supporting live migration) forces the scan-stream worker pool to be recreated at 15:10.",
+      "at": "2026-12-14T15:10:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+        }
+      ]
+    },
+    {
+      "step": "The job's worker count falls to 0 and stays there through 15:25, so nothing is consumed from the scan-events subscription and no rows are written to raw.scan_events.",
+      "at": "2026-12-14T15:10:00Z",
+      "citations": [
+        {
+          "evidence_id": "E20",
+          "quote": "2026-12-14T15:15:00Z 0.00"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "events_ingest_1510_1530 | 0"
+        }
+      ]
+    },
+    {
+      "step": "Unacked messages accumulate, so oldest_unacked_message_age and Dataflow system_lag climb 300 -> 600 -> 900s and the alert fires at 15:26.",
+      "at": "2026-12-14T15:25:00Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "first at 2026-12-14T15:15:00Z value=300.00; last at 2026-12-14T15:25:00Z value=900.00"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "2026-12-14T15:25:00Z 900.00"
+        }
+      ]
+    },
+    {
+      "step": "The worker pool is recreated and processing resumes from the subscription at 15:30; workers scale to 10 and the backlog drains in a catch-up burst, with backlog age back to 0.",
+      "at": "2026-12-14T15:30:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "Worker pool recreated; resumed processing from Pub/Sub subscription."
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "2026-12-14 15:30:00 | 13 | 13"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=0.00 at 2026-12-14T16:20:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T15:00:00Z",
+      "event": "Ingestor poll healthy: fetched=7 published=7 cursor_lag_s=0; Dataflow at 2 workers.",
+      "evidence_id": "E9",
+      "quote": "Poll complete: fetched=7 published=7 cursor_lag_s=0"
+    },
+    {
+      "at": "2026-12-14T15:10:00Z",
+      "event": "Dataflow logs that the worker pool is being recreated for a host maintenance event on 2 VMs; worker count drops to 0.",
+      "evidence_id": "E9",
+      "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+    },
+    {
+      "at": "2026-12-14T15:15:00Z",
+      "event": "First anomalous backlog point: oldest unacked message age 300s, system_lag 300s.",
+      "evidence_id": "E4",
+      "quote": "first at 2026-12-14T15:15:00Z value=300.00"
+    },
+    {
+      "at": "2026-12-14T15:25:00Z",
+      "event": "Backlog age peaks at 900s; alert ALR-12141525-140 fires at 15:26.",
+      "evidence_id": "E14",
+      "quote": "2026-12-14T15:25:00Z 900.00"
+    },
+    {
+      "at": "2026-12-14T15:30:00Z",
+      "event": "Worker pool recreated and processing resumes from the Pub/Sub subscription; workers scale to 10 and 13 rows land in raw.scan_events.",
+      "evidence_id": "E9",
+      "quote": "Worker pool recreated; resumed processing from Pub/Sub subscription."
+    },
+    {
+      "at": "2026-12-14T15:42:00Z",
+      "event": "Single transient trackhub-api ReadTimeout, retried (attempt 1/3); ingestor poll at 16:00 is clean.",
+      "evidence_id": "E5",
+      "quote": "Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)"
+    },
+    {
+      "at": "2026-12-14T16:15:00Z",
+      "event": "shipment_marts run starts and completes all tasks including dq_checks successfully.",
+      "evidence_id": "E19",
+      "quote": "start=2026-12-14T16:15:16Z | end=2026-12-14T16:18:27Z | dag_id=shipment_marts | task_id=stg_scans"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "A GCP host maintenance event on the Dataflow worker VMs forced the scan-stream worker pool to be recreated, stalling consumption for about 20 minutes and causing the backlog-age spike.",
+      "verdict": "supported",
+      "reason": "The Dataflow log explicitly attributes the recreation to a host maintenance event, the worker-count metric shows 0 workers from 15:10 to 15:25 and 10 at 15:30, no rows were ingested in that window, and the backlog drained immediately after the pool was recreated.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "2026-12-14T15:10:00Z 0.00"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "Worker pool recreated; resumed processing from Pub/Sub subscription."
+        }
+      ]
+    },
+    {
+      "hypothesis": "Our own configuration or capacity change (e.g. max_num_workers lowered) caused the worker pool to scale to 0 and stall.",
+      "verdict": "refuted",
+      "reason": "scan_stream.yaml sets min_num_workers 2 and max_num_workers 10, no Dataflow change appears in the 48h audit trail, and the log attributes the recreation to a host maintenance event rather than a config change.",
+      "citations": [
+        {
+          "evidence_id": "E17",
+          "quote": "max_num_workers: 10"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "3 change/audit events in [2026-12-13T03:26:00Z, 2026-12-14T16:25:00Z]:"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Upstream trackhub-api degradation starved the ingestor and caused the backlog.",
+      "verdict": "refuted",
+      "reason": "The ingestor polled normally at 15:00 and 15:30 with cursor_lag_s=0, the only trackhub ReadTimeout is a single retried attempt at 15:42 after recovery, and no vendor status incident overlaps the window.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "Poll complete: fetched=10 published=10 cursor_lag_s=0"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)"
+        },
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-13T15:26:00Z, 2026-12-14T16:25:00Z]"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The stall left data lost, duplicated or downstream marts wrong.",
+      "verdict": "refuted",
+      "reason": "There are 0 duplicate event_ids, all 44 events with event_ts in the 15:10-15:30 gap are present (ingested in the catch-up burst), no pipeline runs failed, and shipment_marts tasks including dq_checks succeeded.",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "dup_event_ids | 0"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "events_event_ts_1510_1530 | 44"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "shipment_marts.dq_checks success: 2"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.8,
+    "level": "high",
+    "rationale": "The mechanism is directly evidenced: the Dataflow log names the host maintenance event, the worker-count metric shows 0 workers for the stall window, the backlog metric and row-level ingest counts agree, and the catch-up is verified with no loss or duplication. The only gap is that no GCP status-page incident was published for the maintenance, so the provider-side attribution rests on the job log alone."
+  },
+  "missing_evidence": [
+    "A GCP status-page or maintenance notice for the host event on the two Dataflow VMs would confirm the provider-side attribution independently of the job log.",
+    "The 15:10 log line reads 'capped by max_num_workers=0' while scan_stream.yaml sets max_num_workers: 10; the job's effective autoscaling configuration at that moment was not retrievable and would explain that discrepancy."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "wait",
+    "summary": "No change is needed: a GCP host maintenance event recreated the scan-stream worker pool at 15:10, the job resumed consuming the scan-events subscription at 15:30, and the backlog drained with no lost or duplicated events. Confirm the 16:15 shipment_marts run covers the 44 caught-up events, then close the alert.",
+    "rationale": "The stall was caused by the provider recreating the worker pool (host maintenance on 2 VMs, no live migration), not by our code, config or data. The job resumed on its own, current_num_workers returned to 2-3, oldest_unacked_message_age and system_lag are back at baseline, and row-level checks show 44 events with event_ts in the gap, 0 duplicates and 0 rows ingested during the gap, so the backlog was fully replayed from Pub/Sub. Editing scan_stream.yaml or the pipeline would not remove a provider-side event and would risk breaking a healthy job.",
+    "citations": [
+      {
+        "evidence_id": "E9",
+        "quote": "Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically."
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "events_event_ts_1510_1530 | 44"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "in window: min=0.00 max=900.00 mean=21.69 last=0.00 at 2026-12-14T16:20:00Z"
+      }
+    ],
+    "component": "dataflow/scan-stream",
+    "changes": [],
+    "no_patch_reason": "The root cause is a GCP host maintenance event on the Dataflow worker VMs; the job recovered by itself and no repository file, config value or permission is wrong. dataflow/scan_stream.yaml still has min_num_workers: 2 and max_num_workers: 10, matching the observed scaling back to 10 workers at 15:30.",
+    "steps": [
+      "Confirm the alert has cleared: pubsub/scan-events oldest_unacked_message_age and dataflow/scan-stream system_lag are back at baseline (0 and ~17s) and current_num_workers is 2-3.",
+      "Wait for the 16:15 shipment_marts run to finish and check that stg_scans/fct_shipments include the 44 events with event_ts between 15:10 and 15:30; if those tasks read an incremental watermark rather than a lookback window, re-run stg_scans, fct_shipments, agg_delivery_kpis, dq_checks and publish_kpis for the 15:15 run so the gap is not skipped.",
+      "Verify raw.scan_events still has 0 duplicate event_ids and that the 15:10-15:30 event_ts bucket holds 44 rows.",
+      "Close the alert as a provider maintenance event and note the 15:10-15:30 window; optionally open a GCP support case with job scan-stream to confirm the host maintenance and the 'capped by max_num_workers=0' log line, since no status-page incident was published."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Add a note to the scan-stream runbook: a worker-pool recreation on this machine type (no live migration) can stall consumption for ~20 minutes; check current_num_workers and the job log before acting, and verify the next shipment_marts run covers the gap."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Review the backlog-age alert threshold or 'for' duration so a ~20-minute provider maintenance does not page, and evaluate a machine type that supports live migration for the scan-stream workers."
+      },
+      {
+        "action_type": "escalate",
+        "description": "Open a GCP support case with job scan-stream and the 15:10-15:30 window to confirm the host maintenance event and explain the 'capped by max_num_workers=0' autoscaler log line."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The 15:15 shipment_marts run finished before the 15:30 catch-up burst, so its marts may exclude the 44 delayed events if the SQL uses an incremental watermark.",
+        "likelihood": "medium",
+        "mitigation": "Check the 16:15 run's stg_scans/fct_shipments row counts for event_ts 15:10-15:30; if the gap is missing, re-run the 15:15 run's tasks in order."
+      },
+      {
+        "risk": "A second host maintenance event could stall consumption again and push oldest_unacked_message_age past the 600s threshold.",
+        "likelihood": "low",
+        "mitigation": "Watch current_num_workers and the Dataflow job log; the job resumes automatically from the subscription, so no manual intervention is needed unless the stall outlasts consumer tolerance."
+      }
+    ],
+    "impacted_components": [
+      "dataflow/scan-stream",
+      "pubsub/scan-events",
+      "bq/raw.scan_events",
+      "composer/shipment_marts"
+    ],
+    "impact": "No change to any component. Consumers saw about 44 scan events delayed roughly 20 minutes and delivered in the 15:30-15:34 catch-up; no events were lost or duplicated and no runs failed. Acting on the job config would risk breaking a healthy pipeline for a provider-side event that has already ended.",
+    "validation": [
+      {
+        "check": "pubsub/scan-events oldest_unacked_message_age and dataflow/scan-stream system_lag over the last 30 minutes",
+        "expected": "0s and ~17s respectively, no points above the 600s threshold"
+      },
+      {
+        "check": "dataflow/scan-stream current_num_workers",
+        "expected": "2-3 workers, not 0"
+      },
+      {
+        "check": "raw.scan_events duplicate event_id count and event_ts 15:10-15:30 count",
+        "expected": "0 duplicates and 44 rows"
+      },
+      {
+        "check": "shipment_marts 16:15 run task states and stg_scans/fct_shipments coverage of event_ts 15:10-15:30",
+        "expected": "all tasks success and the 44 events present in the marts"
+      }
+    ],
+    "rollback": {
+      "how": "Nothing is changed, so no rollback is needed; if any edit were made to dataflow/scan_stream.yaml, revert it to the committed version.",
+      "when": "If oldest_unacked_message_age rises above 600s again with current_num_workers at 0 and no maintenance log line, or if the 16:15 shipment_marts run fails or is missing the 44 events, escalate instead of waiting."
+    },
+    "alternatives": [
+      {
+        "option": "Raise max_num_workers or change the machine type in dataflow/scan_stream.yaml",
+        "why_not": "The job was not capacity-limited; the workers were recreated by a provider maintenance event and the job scaled back to 10 on its own. A config edit would not prevent the event and would change a healthy job."
+      },
+      {
+        "option": "Re-run the 15:15 shipment_marts run immediately",
+        "why_not": "The 16:15 run is still in progress and may already cover the gap; re-running before checking would duplicate work and could race with the running DAG."
+      }
+    ],
+    "urgency": "none",
+    "preconditions": [
+      "Confirm the 16:15 shipment_marts run completed successfully and that stg_scans/fct_shipments include the 44 events with event_ts between 15:10 and 15:30; if they do not, re-run the 15:15 run's tasks in order before closing."
+    ],
+    "patch": "",
+    "owner": "ingestion",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the alert is a false alarm: nothing needs fixing",
+      "cut_off": false,
+      "unverified_figures": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "gcp_service"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263242.5776951,
+      "phase": "investigate",
+      "is_real_incident": "no",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "GCP host maintenance event on 2 Dataflow VMs (machine type without live migration) forced the scan-stream worker pool to be recreated; workers dropped to 0 at 15:10 and processing resumed at 15:30, producing the 15:15-15:25 backlog-age spike. Self-healed, all events caught up, no loss or duplication.",
+          "status": "supported",
+          "failure_domain": "gcp_service",
+          "evidence_ids": [
+            "E9",
+            "E14",
+            "E18",
+            "E20",
+            "E4"
+          ],
+          "next_check": "none - mechanism confirmed by worker-count metric (0 at 15:10-15:25, 10 at 15:30), Dataflow maintenance log line, and full catch-up of the 44 events with event_ts in the gap"
+        },
+        {
+          "id": "H2",
+          "statement": "Our own config/capacity change (e.g. max_num_workers lowered) caused the worker pool to scale to 0 and stall.",
+          "status": "refuted",
+          "failure_domain": "infra_config_change",
+          "evidence_ids": [
+            "E17",
+            "E7",
+            "E9"
+          ],
+          "next_check": "none - scan_stream.yaml has min_num_workers 2 / max_num_workers 10 and no dataflow change appears in the 48h audit trail; the 15:10 log explicitly attributes the recreation to a host maintenance event"
+        },
+        {
+          "id": "H3",
+          "statement": "Upstream trackhub-api degradation starved the ingestor and caused the backlog.",
+          "status": "refuted",
+          "failure_domain": "api_dependency",
+          "evidence_ids": [
+            "E5",
+            "E9",
+            "E8"
+          ],
+          "next_check": "none - ingestor polled normally at 15:00 (fetched=7 published=7 cursor_lag_s=0) and 15:30 (fetched=10 published=10 cursor_lag_s=0); the only trackhub ReadTimeout is a single retried attempt at 15:42, after recovery, and no vendor status incident exists"
+        },
+        {
+          "id": "H4",
+          "statement": "The 13:02 eta-api deploy or the 14:40 eta-api TLS expiry notice is the cause.",
+          "status": "refuted",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E7",
+            "E2",
+            "E3"
+          ],
+          "next_check": "none - eta-api is 5 hops downstream of scan-events, has no errors, and the cert notice is an auto-renewing P4 with 20 days remaining"
+        },
+        {
+          "id": "H5",
+          "statement": "The stall left data lost, duplicated or downstream marts wrong.",
+          "status": "refuted",
+          "failure_domain": "data_quality_source",
+          "evidence_ids": [
+            "E18",
+            "E19"
+          ],
+          "next_check": "none - 0 duplicate event_ids, all 44 events with event_ts in 15:10-15:30 are present (ingested in the 15:30-15:34 catch-up burst), and shipment_marts tasks all succeeded including dq_checks"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 126.87,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-07-dataflow-blip-fa",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

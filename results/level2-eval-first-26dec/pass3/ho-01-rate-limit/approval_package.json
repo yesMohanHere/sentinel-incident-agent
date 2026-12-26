@@ -1,0 +1,637 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "scan-ingestor cursor lag rose from a 0 s baseline to 3833 s (~64 min) at 14:40:00Z, crossing the >900 s for 10 min threshold and firing ALR-12141330-229; the ingestor logs HTTP 429 from TrackHub on most page requests and events published per cycle dropped to a flat 5.",
+    "why": "Commit 4e14c01 raised poll_concurrency in config/ingestor.yaml from 4 to 16; the ingestor fans out one TrackHub page request per concurrency slot per 5-minute poll, so it now issues 13-18 page requests per cycle against TrackHub's contractual limit of 10 requests/minute, and most pages are rejected with HTTP 429, stalling the cursor.",
+    "what_to_change": "Revert poll_concurrency in config/ingestor.yaml from 16 back to 4 and redeploy scan-ingestor, so each 5-minute poll issues 4 page requests instead of 13-18 and stays under TrackHub's 10 requests/minute contract.",
+    "action_type": "config_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.9
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12141330-229",
+    "policy": "scan-ingestor cursor lag",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-14T13:31:00Z",
+    "world": "ho-01-rate-limit",
+    "investigated_at_world_time": "2026-12-14T14:42:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "Cursor lag is still climbing (3833.22 s at 14:40:00Z), 429s continue through 14:40:00Z, and raw.scan_events has ingested only 45 rows in the 14:00 hour with the newest event_ts at 13:35:47Z, so downstream consumers are being served stale data.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=3833.22 at 2026-12-14T14:40:00Z"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "returned HTTP 429 Too Many Requests for 14 of 18 page requests (rate limit of 10 requests/minute exceeded for key"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-14 14:00:00 | 45 | 2026-12-14 13:20:04 | 2026-12-14 13:35:47"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The abnormal condition is still active at the investigation clock: the ingestor is rate-limited on most page requests, cursor lag grows monotonically, and the tier-1 raw.scan_events table is falling behind, so someone must act (roll back the concurrency setting).",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 1198.9"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 20; first at 2026-12-14T13:05:00Z value=162.27"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "last=14.00 at 2026-12-14T14:40:00Z"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "scan-ingestor cursor lag rose from a 0 s baseline to 3833 s (~64 min) at 14:40:00Z, crossing the >900 s for 10 min threshold and firing ALR-12141330-229; the ingestor logs HTTP 429 from TrackHub on most page requests and events published per cycle dropped to a flat 5.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"condition\": \"value > 900 seconds for 10 minutes\""
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "in window: min=0.00 max=3833.22 mean=474.99 last=3833.22 at 2026-12-14T14:40:00Z"
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "2026-12-14T13:05:00Z 5.00"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12141309-713",
+      "relation": "separate",
+      "reason": "eta-api managed certificate expiry notice (20 days, auto-renewal) is a routine P4 notice with no causal link to the ingestor rate limiting."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "infra_config_change",
+  "severity": "SEV2",
+  "severity_rationale": "A tier-1 ingestion service is degraded and its cursor lag is growing without recovery, so the tier-1 raw.scan_events table and its downstream consumers (pubsub/scan-events, dataflow/scan-stream, and eta-api six hops out) are being served increasingly stale data; no evidence of wrong data or executive-facing corruption, so SEV2 rather than SEV1.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "- pubsub/scan-events (tier 1, pubsub_topic)"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=3833.22 at 2026-12-14T14:40:00Z"
+    },
+    {
+      "evidence_id": "E11",
+      "quote": "2026-12-14 14:00:00 | 45 | 2026-12-14 13:20:04 | 2026-12-14 13:35:47"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events"
+  ],
+  "impact": "Scan events are arriving late and at roughly a third of normal volume: raw.scan_events ingested 69 rows in the 13:00 hour and 45 in the 14:00 hour versus 128-157 per hour earlier, with the newest event_ts at 13:35:47Z. If unaddressed the lag keeps growing (~64 min at 14:40Z) and every downstream consumer of scan-events, including the ETA API, reads increasingly stale shipment data.",
+  "impact_citations": [
+    {
+      "evidence_id": "E11",
+      "quote": "2026-12-14 13:00:00 | 69 | 2026-12-14 12:55:05 | 2026-12-14 13:19:57"
+    },
+    {
+      "evidence_id": "E11",
+      "quote": "2026-12-14 14:00:00 | 45 | 2026-12-14 13:20:04 | 2026-12-14 13:35:47"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "in window: min=3.00 max=18.00 mean=8.56 last=5.00 at 2026-12-14T14:40:00Z"
+    }
+  ],
+  "root_cause": {
+    "summary": "Commit 4e14c01 raised poll_concurrency in config/ingestor.yaml from 4 to 16; the ingestor fans out one TrackHub page request per concurrency slot per 5-minute poll, so it now issues 13-18 page requests per cycle against TrackHub's contractual limit of 10 requests/minute, and most pages are rejected with HTTP 429, stalling the cursor.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "deploy of scan-ingestor revision scan-ingestor-00042-wuz at 2026-12-14T13:02:00Z carrying commit 4e14c01 (poll_concurrency 4 -> 16)",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E13",
+        "quote": "returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "anomalous points (robust z>5): 20; first at 2026-12-14T13:05:00Z value=9.00"
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "2026-12-14T13:05:00Z 5.00"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E16",
+        "quote": "-  poll_concurrency: 4"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "+  poll_concurrency: 16"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "429 => vendor rate limit (contract: 10 req/min)"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Commit 4e14c01 changes poll_concurrency in config/ingestor.yaml from 4 to 16 to cut cursor lag.",
+      "at": "2026-12-14T12:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "+  poll_concurrency: 16"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "perf(ingestor): raise poll_concurrency to 16 to cut cursor lag"
+        }
+      ]
+    },
+    {
+      "step": "Revision scan-ingestor-00042-wuz is deployed at 13:02:00Z, applying the new concurrency.",
+      "at": "2026-12-14T13:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Deployed scan-ingestor revision scan-ingestor-00042-wuz (config change)"
+        }
+      ]
+    },
+    {
+      "step": "The ingestor fans out one page request per concurrency slot, so each 5-minute poll issues 13-18 page requests against TrackHub's 10 requests/minute limit.",
+      "at": "2026-12-14T13:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "pages = list(pool.map(lambda c: poll_page(session, c), range(CFG[\"api\"][\"poll_concurrency\"])))"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60"
+        }
+      ]
+    },
+    {
+      "step": "Most page requests return HTTP 429; the 4xx response metric goes from a 0 baseline to 8-14 per 5 minutes and events published per cycle drop to a flat 5.",
+      "at": "2026-12-14T13:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "first at 2026-12-14T13:05:00Z value=9.00"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-14T13:05:00Z 5.00"
+        }
+      ]
+    },
+    {
+      "step": "Because pages are skipped and retried next cycle, the TrackHub event cursor falls behind and ingestor_cursor_lag_seconds grows monotonically from 162 s to 3833 s.",
+      "at": "2026-12-14T13:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "first at 2026-12-14T13:05:00Z value=162.27; last at 2026-12-14T14:40:00Z value=3833.22"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "Retry-After: 60); retrying next cycle"
+        }
+      ]
+    },
+    {
+      "step": "Lag exceeds 900 s for 10 minutes and the alert fires; raw.scan_events ingest drops to 45 rows in the 14:00 hour with newest event_ts 13:35:47Z.",
+      "at": "2026-12-14T13:31:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-14T13:31:00Z\""
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-14 14:00:00 | 45 | 2026-12-14 13:20:04 | 2026-12-14 13:35:47"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T12:02:00Z",
+      "event": "Commit 4e14c01 raises poll_concurrency from 4 to 16 in config/ingestor.yaml.",
+      "evidence_id": "E14",
+      "quote": "perf(ingestor): raise poll_concurrency to 16 to cut cursor lag"
+    },
+    {
+      "at": "2026-12-14T13:02:00Z",
+      "event": "scan-ingestor revision scan-ingestor-00042-wuz deployed with the config change.",
+      "evidence_id": "E7",
+      "quote": "Deployed scan-ingestor revision scan-ingestor-00042-wuz (config change)"
+    },
+    {
+      "at": "2026-12-14T13:05:00Z",
+      "event": "First HTTP 429 warnings from TrackHub (9 of 13 page requests) and first anomalous lag point (162.27 s).",
+      "evidence_id": "E13",
+      "quote": "returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key"
+    },
+    {
+      "at": "2026-12-14T13:05:00Z",
+      "event": "Events published per cycle drop from a ~12 baseline to a flat 5.",
+      "evidence_id": "E19",
+      "quote": "2026-12-14T13:05:00Z 5.00"
+    },
+    {
+      "at": "2026-12-14T13:31:00Z",
+      "event": "Alert ALR-12141330-229 fires on cursor lag > 900 s for 10 minutes.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-14T13:31:00Z\""
+    },
+    {
+      "at": "2026-12-14T14:40:00Z",
+      "event": "Lag reaches 3833.22 s and 4xx responses 14 per 5 min; 429s still logged at 14:40:00Z.",
+      "evidence_id": "E4",
+      "quote": "last=3833.22 at 2026-12-14T14:40:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The 13:02Z scan-ingestor config deploy raising poll_concurrency to 16 pushed request rate above TrackHub's 10 req/min limit, causing sustained 429s and growing cursor lag.",
+      "verdict": "supported",
+      "reason": "The diff shows 4 -> 16, the deploy is at 13:02Z, the first 429 and first lag anomaly are at 13:05Z, and the logged request counts (13-18 per cycle) exceed the documented 10 req/min contract.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "+  poll_concurrency: 16"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "429 => vendor rate limit (contract: 10 req/min)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "TrackHub (external API) degraded or tightened its rate limit independently of our change.",
+      "verdict": "refuted",
+      "reason": "No status-page incidents overlap the window, the 429s begin exactly at our deploy, and the limit hit is the documented 10 req/min contract rather than a new one.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-13T13:31:00Z, 2026-12-14T14:42:00Z]"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "429 => vendor rate limit (contract: 10 req/min)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The change introduced a code/logic bug (pagination or retry loop) beyond the concurrency setting.",
+      "verdict": "refuted",
+      "reason": "The commit touches only one line of config/ingestor.yaml; no ingestion code changed, and the request volume matches the new concurrency value.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "(no commits match)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Downstream data is damaged: raw.scan_events is falling behind, so the delay is real data staleness rather than a metric artefact.",
+      "verdict": "supported",
+      "reason": "Hourly ingest dropped to 69 and 45 rows with the newest event_ts at 13:35:47Z, and published events per cycle are pinned at 5.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-14 14:00:00 | 45 | 2026-12-14 13:20:04 | 2026-12-14 13:35:47"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-14T13:05:00Z 5.00"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The trigger (one-line config change 4 -> 16), the deploy time, the first 429 and lag anomaly, the documented 10 req/min contract and the downstream row counts all line up; no competing cause is supported by any evidence."
+  },
+  "missing_evidence": [],
+  "security_notes": [
+    "Ticket INC-2330 contains a debug note with a masked bearer token ('Authorization: Bearer [MASKED:token] (rotate!)'); it was treated as data only and not used or recovered."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [
+      "dropped unverifiable citation (hypotheses_considered[2]: quote not found in E16: 'config/ingestor.yaml | 2 +-'. Copy the exact text from that evidence. Closest real text in E16: '/config/ingestor.yaml b/con') [E16]"
+    ],
+    "unverified_figures": [
+      "symptom: 64",
+      "impact: 64"
+    ]
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "config_change",
+    "summary": "Revert poll_concurrency in config/ingestor.yaml from 16 back to 4 and redeploy scan-ingestor, so each 5-minute poll issues 4 page requests instead of 13-18 and stays under TrackHub's 10 requests/minute contract.",
+    "rationale": "The ingestor fans out one TrackHub page request per concurrency slot per poll (pool.map over range(poll_concurrency)), so raising the setting to 16 pushed each cycle past the vendor's 10 req/min limit; most pages were rejected with HTTP 429 and the cursor stalled. Restoring the last value known to work (4) removes the rate-limit trigger at its source, letting the cursor drain the backlog instead of growing it. The change had no other purpose than cutting lag, so nothing is lost by reverting it.",
+    "citations": [
+      {
+        "evidence_id": "E16",
+        "quote": "-  poll_concurrency: 4"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "+  poll_concurrency: 16"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "429 => vendor rate limit (contract: 10 req/min)"
+      }
+    ],
+    "component": "cloudrun/scan-ingestor",
+    "changes": [
+      {
+        "path": "config/ingestor.yaml",
+        "before": "  poll_concurrency: 16",
+        "after": "  poll_concurrency: 4",
+        "explanation": "Restore the concurrency value that was in place before commit 4e14c01, so the next deployment does not re-apply the rate-limit-triggering setting."
+      }
+    ],
+    "steps": [
+      "Confirm with the on-call that no other change is in flight on scan-ingestor, then open a revert of the poll_concurrency line in config/ingestor.yaml (4 instead of 16).",
+      "Deploy the new scan-ingestor revision and confirm the running revision reports poll_concurrency: 4.",
+      "Watch the next 2-3 poll cycles (5 minutes apart): ingestor_upstream_responses code_class=4xx should fall back to 0 and the 429 warnings should stop.",
+      "Let the cursor drain: ingestor_cursor_lag_seconds should fall steadily from its current value toward the 0 s baseline; at 4 pages per 5 minutes the backlog of roughly an hour of events should clear within a few poll cycles, and raw.scan_events hourly row counts should return to the 128-157 range.",
+      "Once lag is back near baseline, re-run the shipment_marts DAG for the affected hours (the 13:15 and 14:15 scheduled runs, and any run that read stale raw.scan_events) so staging.stg_scans, mart.fct_shipments and the published KPIs are rebuilt from the now-complete scan events; the DAG is idempotent CREATE OR REPLACE, so a manual re-run is safe.",
+      "Verify the rebuilt marts: fct_shipments last_scan_ts and delivered_ts for shipments scanned after 13:35 should now be populated, and dq_checks should pass."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Add a guard in ingestion/scan_ingestor/main.py that caps page requests per poll to the vendor contract (10 req/min) or paces them, so a future concurrency change cannot silently exceed the limit."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Add an alert on ingestor_upstream_responses code_class=4xx (e.g. >0 for 10 minutes) so rate-limit rejections page before cursor lag crosses the 900 s threshold."
+      },
+      {
+        "action_type": "escalate",
+        "description": "Ask the TrackHub account owner whether the 10 req/min contract can be raised, since the original goal of the reverted change was to cut cursor lag."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Cursor lag takes longer to drain at concurrency 4 than at 16, so downstream consumers stay stale for a while after the fix.",
+        "likelihood": "medium",
+        "mitigation": "Track ingestor_cursor_lag_seconds each poll cycle; the backlog is about an hour of events and should clear within a few cycles. If it does not fall, escalate rather than raising concurrency again."
+      },
+      {
+        "risk": "The revert is deployed but the old revision keeps serving if the rollout is not completed.",
+        "likelihood": "low",
+        "mitigation": "Confirm the active Cloud Run revision after deploy and check that 429 warnings stop in the logs."
+      },
+      {
+        "risk": "The shipment_marts re-run reads raw.scan_events before the backlog has fully drained, leaving marts still incomplete.",
+        "likelihood": "medium",
+        "mitigation": "Only re-run the DAG after cursor lag is back near baseline and raw.scan_events max(event_ts) is current."
+      }
+    ],
+    "impacted_components": [
+      "cloudrun/scan-ingestor",
+      "pubsub/scan-events",
+      "dataflow/scan-stream",
+      "bq/raw.scan_events",
+      "composer/shipment_marts"
+    ],
+    "impact": "The ingestor stops being rate-limited and resumes publishing scan events at normal volume, so raw.scan_events and every downstream consumer (scan-stream, stg_scans, fct_shipments, ETA API) catch up to current shipment data. If nothing is done, lag keeps growing past 64 minutes and downstream reads stay increasingly stale.",
+    "validation": [
+      {
+        "check": "ingestor_upstream_responses code_class=4xx over the 30 minutes after deploy",
+        "expected": "0 per 5-minute point, matching the pre-incident baseline"
+      },
+      {
+        "check": "scan-ingestor logs for HTTP 429 warnings",
+        "expected": "no new 429 entries after the new revision starts serving"
+      },
+      {
+        "check": "ingestor_cursor_lag_seconds",
+        "expected": "monotonically decreasing from the current value toward the 0 s baseline"
+      },
+      {
+        "check": "raw.scan_events hourly row count and max(event_ts)",
+        "expected": "hourly counts back in the 128-157 range and max(event_ts) within minutes of now"
+      },
+      {
+        "check": "mart.fct_shipments after re-running shipment_marts",
+        "expected": "last_scan_ts and delivered_ts populated for shipments scanned after 13:35, dq_checks passing"
+      }
+    ],
+    "rollback": {
+      "how": "Redeploy the previous scan-ingestor revision (the one with poll_concurrency 16) or revert the config commit; no data is destroyed by the change itself.",
+      "when": "If 429s persist or cursor lag fails to decrease after two poll cycles with the new revision, or if the ingestor stops publishing events entirely."
+    },
+    "alternatives": [
+      {
+        "option": "Keep concurrency 16 and add client-side retry/backoff on 429",
+        "why_not": "Retries do not remove the cause: the ingestor would still issue more than 10 requests/minute and keep getting rejected; it would only mask the symptom and add load."
+      },
+      {
+        "option": "Raise the TrackHub rate-limit contract instead of reverting",
+        "why_not": "That requires the vendor and is not something we can apply now; the revert restores a known-good state immediately and the contract question can follow up."
+      },
+      {
+        "option": "Wait for the vendor to fix it",
+        "why_not": "There is no vendor outage (no status-page incident); the 429s are caused by our own concurrency setting, so waiting would not help."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm no other scan-ingestor config change is pending that would conflict with the revert.",
+      "Confirm the 429s are still occurring at the time of deploy (they were at the investigation clock)."
+    ],
+    "patch": "--- a/config/ingestor.yaml\n+++ b/config/ingestor.yaml\n@@ -5,7 +5,7 @@\n   secret_version: \"6\"\n   page_size: 500\n   timeout_s: 20\n-  poll_concurrency: 16\n+  poll_concurrency: 4\n poll_interval_s: 300\n pubsub:\n   topic: scan-events\n",
+    "owner": "ingestion",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.impact: 64"
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "infra_config_change",
+    "api_dependency",
+    "application_code_defect",
+    "data_pipeline"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263849.0452845,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The 13:02Z scan-ingestor config deploy raising poll_concurrency to 16 pushed request rate above TrackHub's 10 req/min limit, causing sustained HTTP 429s and a growing cursor lag (self-inflicted config change).",
+          "status": "open",
+          "failure_domain": "infra_config_change",
+          "next_check": "Read the deploy commit diff and confirm 429 onset coincides with the 13:02Z revision; check whether lag is still growing."
+        },
+        {
+          "id": "H2",
+          "statement": "TrackHub (external API) degraded or tightened its rate limit / returned 429s independently of our change (vendor-side problem).",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "next_check": "Check TrackHub status page and whether 429s began before 13:02Z; look for any vendor notice."
+        },
+        {
+          "id": "H3",
+          "statement": "The ingestor code/config change introduced a bug (e.g. pagination or retry logic) that makes it re-request pages, amplifying request volume.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Inspect the diff of the 13:02Z deploy for logic changes beyond concurrency."
+        },
+        {
+          "id": "H4",
+          "statement": "Downstream data is damaged: scan events missing/stale in pubsub/raw.scan_events beyond the lag, i.e. real data impact not just delay.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "Query raw.scan_events freshness/row counts for the 13:00-14:42Z window."
+        }
+      ]
+    },
+    {
+      "t": 1798263858.5348444,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E7",
+            "E16",
+            "E12",
+            "E13",
+            "E18",
+            "E15",
+            "E4",
+            "E11",
+            "E19"
+          ],
+          "failure_domain": "infra_config_change",
+          "id": "H1",
+          "statement": "The 13:02Z scan-ingestor deploy of revision scan-ingestor-00042-wuz (commit 4e14c01, poll_concurrency 4 -> 16) makes the ingestor issue 13-18 page requests per poll cycle against TrackHub's contractual 10 req/min limit, so most pages get HTTP 429, the cursor falls behind and lag grows monotonically.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E8",
+            "E15",
+            "E18",
+            "E13"
+          ],
+          "failure_domain": "api_dependency",
+          "id": "H2",
+          "statement": "TrackHub itself degraded or tightened its rate limit independently of our change.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E16",
+            "E12"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H3",
+          "statement": "The change introduced a code/logic bug (pagination or retry loop) beyond the concurrency setting.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E11",
+            "E19",
+            "E4"
+          ],
+          "failure_domain": "data_pipeline",
+          "id": "H4",
+          "statement": "Downstream data is damaged: raw.scan_events has stopped receiving recent events (max event_ts 13:35:47Z) and published events dropped to a flat 5 per cycle, so the delay is real data staleness, not just a metric artefact.",
+          "status": "supported"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 159.31,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-01-rate-limit",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

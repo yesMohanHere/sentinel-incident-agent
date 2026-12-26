@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-uWMpUQBP1NoQuZqv9xirGTANhcHhifH7UuyJa0QE/tE=&#x27;; form-action &#x27;self&#x27;; base-uri &#x27;none&#x27;"><title>Waiting for a decision: scan-events subscription backlog age</title><style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2321;--soft:#5a6663;--line:#d9ddd6;--accent:#0b5c58;--add:#e2f2e4;--addink:#14532d;--del:#fbe6e3;--delink:#8a1f11;
+--warn:#8a5300;--warnbg:#fdf1d8;--mark:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1c2320;--ink:#e6ebe7;--soft:#9fada7;--line:#323c37;--accent:#6fc7bf;--add:#173322;--addink:#a9e3ba;
+--del:#3d1f1b;--delink:#f5b5aa;--warn:#f0c26b;--warnbg:#352a14;--mark:#6b5514}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 80px}a{color:var(--accent)}h1{font-size:21px;line-height:1.3;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;max-width:78ch}.soft{color:var(--soft)}.small{font-size:13px}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:12.5px}code{overflow-wrap:anywhere}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.status{font-weight:650;padding:5px 12px;border-radius:4px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+.status.approved{background:var(--add);color:var(--addink)}.status.rejected{background:var(--del);color:var(--delink)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:10px 0 14px;padding:0}.facts div{display:flex;gap:7px}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:600}
+.three{display:grid;grid-template-columns:1fr 1fr 1.15fr;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.three>section{padding:14px 18px 16px}.three>section+section{border-left:1px solid var(--line)}.three h2{color:var(--accent);font-size:15px}.three p{margin:0}
+@media (max-width:820px){.three{grid-template-columns:1fr}.three>section+section{border-left:0;border-top:1px solid var(--line)}}
+.label{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:3px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:14px 0}
+pre{margin:0;overflow-x:auto;line-height:1.5}.diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}.diff{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:6px 0}
+.a{background:var(--add);color:var(--addink)}.d{background:var(--del);color:var(--delink)}.h{color:var(--soft)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:11px 2px;font-weight:600}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details>div{padding:0 2px 16px}.ev{font-weight:400}.ev pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);padding:10px 12px;border-radius:4px}
+.ev:target>summary{background:var(--mark)}mark{background:var(--mark);color:inherit}blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{min-width:130px}ol,ul{margin:0 0 10px;padding-left:22px;max-width:80ch}li{margin:3px 0}.cite{font:12px ui-monospace,Consolas,monospace;text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap}
+form label{display:block;font-weight:600;margin:0 0 4px}input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.formgrid{display:grid;grid-template-columns:240px 1fr;gap:12px}@media (max-width:640px){.formgrid{grid-template-columns:1fr}}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:650;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}button.go{background:var(--accent);color:var(--card)}
+.error{background:var(--del);color:var(--delink);padding:9px 12px;border-radius:4px;margin:12px 0}
+</style></head><body><main><div class="top"><div><h1>scan-events subscription backlog age</h1><div class="soft small">Alert ALR-12141155-140, fired 2026-12-14T11:56:00Z. Revision 1. Nothing has been changed by this investigation.</div></div><div class="status pending_approval">Waiting for a decision</div></div><dl class="facts"><div><dt>Verdict</dt><dd>Real incident</dd></div><div><dt>Severity</dt><dd>SEV2</dd></div><div><dt>Confidence</dt><dd>high (0.9)</dd></div><div><dt>Owner</dt><dd>ingestion</dd></div><div><dt>Urgency</dt><dd>now</dd></div><div><dt>Evidence check</dt><dd>passed</dd></div><div><dt>Fix check</dt><dd>passed</dd></div></dl><div class="three"><section><h2>What broke</h2><p>Oldest unacked message age on the scan-events-dataflow subscription rose from 0 s to 6300 s (105 min) between 11:15Z and 14:25Z, with undelivered messages growing to 274 and Dataflow scan-stream system lag tracking the same curve; the alert fired at 11:56Z and the condition is still worsening.<a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E13">E13</a></p></section><section><h2>Why</h2><p>An in-place Dataflow update at 11:00Z applied commit 162a452 (&#x27;finops: cap scan-stream autoscaling (Q4 cost review)&#x27;), which changed dataflow/scan_stream.yaml autoscaling from min_num_workers 2 / max_num_workers 10 to min_num_workers 1 / max_num_workers 1. The job was pinned to a single worker, its throughput fell below the unchanged ingest rate, and the scan-events subscription backlog and system lag have grown linearly ever since.<a class="cite" href="#E11">E11</a><a class="cite" href="#E7">E7</a></p></section><section><h2>What to change</h2><p><strong>Configuration change.</strong> Restore dataflow/scan_stream.yaml autoscaling to min_num_workers 2 / max_num_workers 10 (the values before commit 162a452) and re-apply it as an in-place update of the scan-stream job, so the job stops being pinned to one worker and the scan-events backlog can drain.<a class="cite" href="#E11">E11</a><a class="cite" href="#E7">E7</a><a class="cite" href="#E12">E12</a></p><span class="label">Proposed, not applied</span></section></div><div class="box"><p style="margin:0">Waiting for an engineer. Nothing has been changed. To decide, run <code>sentinel review</code> or <code>sentinel decide</code>.</p></div><h2 style="margin-top:26px">The recommendation</h2><details open><summary>The fix</summary><div><p>The 11:00Z in-place Dataflow update applied commit 162a452, which changed autoscaling from 2/10 to 1/1. current_num_workers dropped to exactly 1 and stayed at the new ceiling, throughput fell below the unchanged ingest rate, and the subscription backlog and system lag grew linearly. Restoring the last known-good autoscaling values in the file that manages the job removes the cause; the file edit alone does nothing until the same pipeline applies it in place to the running job.</p><h3>Proposed patch, not applied</h3><pre class="diff"><span class="h">--- a/dataflow/scan_stream.yaml</span><span class="h">+++ b/dataflow/scan_stream.yaml</span><span class="h">@@ -6,6 +6,6 @@</span><span class=""> dead_letter_table: nw-data-prod:raw.scan_events_dlq</span><span class=""> autoscaling:</span><span class="">   algorithm: THROUGHPUT_BASED</span><span class="d">-  min_num_workers: 1</span><span class="d">-  max_num_workers: 1</span><span class="a">+  min_num_workers: 2</span><span class="a">+  max_num_workers: 10</span><span class=""> machine_type: n2-standard-4</span></pre><ul><li><code>dataflow/scan_stream.yaml</code>: Restore the autoscaling bounds that ran for the 24h baseline (median 2 workers, peak 3) before commit 162a452 pinned the job to a single worker.</li></ul><h3>Confirm first</h3><ul><li>Confirm the revert diff touches only the two autoscaling lines in dataflow/scan_stream.yaml.</li><li>Confirm the cloudbuild pipeline will apply the change as an in-place update of scan-stream (update=true), not a new job or a drain.</li></ul><h3>Check by hand</h3><ul><li>The steps repeat a run. Not every job is safe to repeat: sql/agg_delivery_kpis.sql adds rows to mart.delivery_kpis each time it runs, and uses the current time. Check for rows of the same period before and after.</li></ul><h3>Steps for the engineer</h3><ol><li>Review the revert commit: it must touch only the two autoscaling lines in dataflow/scan_stream.yaml and nothing else.</li><li>Merge the revert and let the same cloudbuild pipeline apply it as an in-place update of scan-stream (update=true), not a new job and not a drain.</li><li>Confirm within ~10 minutes that dataflow/scan-stream current_num_workers is back to 2-3 and that oldest_unacked_message_age and system_lag have stopped climbing.</li><li>Watch the backlog drain: oldest_unacked_message_age on pubsub/scan-events should fall from 6300 s toward 0 and num_undelivered_messages from 274 toward 0; expect a few hours (roughly 2-4 h) since throughput is only modestly above ingest.</li><li>Once the backlog is clear, let the next scheduled shipment_marts run (or one manual run) refresh stg_scans, fct_shipments, dq_checks and publish_kpis so mart.delivery_kpis_latest reflects complete scan data. Do not re-run the DAG repeatedly: agg_delivery_kpis.sql appends a row stamped with the current hour each time.</li><li>Hand the stale mart.delivery_kpis rows for the hours between 11:00Z and the drain hour to the mart owner as a gap to backfill with explicit kpi_hour values; that backfill is a separate decision.</li></ol></div></details><details open><summary>Risks and impact</summary><div><div class="scroll"><table><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr><tr><td>The revert commit is merged but the running scan-stream job is not updated in place, so the backlog keeps growing.</td><td>medium</td><td>Check the pipeline log for an in-place update of scan-stream and confirm current_num_workers rises above 1 within ~10 minutes; if not, escalate to the streaming owner.</td></tr><tr><td>Cost rises back to the pre-change level (2-10 workers) that the Q4 review was trying to cut.</td><td>high</td><td>Accept the cost for the duration of the incident and settle a demand-sized cap (e.g. max_num_workers 4) with finops afterwards; do not leave the job pinned at 1.</td></tr><tr><td>Re-running shipment_marts to catch up writes duplicate mart.delivery_kpis rows for the current hour and none for the missed hours.</td><td>medium</td><td>Run the DAG once after the backlog clears; treat the missed hours as a gap for a separate explicit backfill.</td></tr><tr><td>The backlog takes longer to drain than estimated because per-worker throughput is unknown.</td><td>medium</td><td>Watch the oldest_unacked_message_age and system_lag curves; if lag is not falling within an hour of the update, escalate.</td></tr></table></div><h3>Impact of the change</h3><p>scan-stream regains 2-3 workers and can consume the scan-events subscription faster than ingest, so the ~105-minute backlog drains and raw.scan_events returns to ~102-117 rows/hour from 72. shipment_marts then publishes fresh KPIs and eta-api/Looker stop serving stale scan data. If nothing is done the lag keeps growing linearly and the freshness breach widens; no records are lost, only delayed.</p><p>Components touched: <code>dataflow/scan-stream</code>, <code>pubsub/scan-events</code>, <code>bq/raw.scan_events</code>, <code>composer/shipment_marts</code>, <code>cloudrun/eta-api</code></p></div></details><details open><summary>Validation and rollback</summary><div><div class="scroll"><table><tr><th>Check</th><th>Expected</th></tr><tr><td>dataflow/scan-stream current_num_workers after the in-place update</td><td>2-3 within ~10 minutes, not pinned at 1</td></tr><tr><td>pubsub/scan-events oldest_unacked_message_age and dataflow/scan-stream system_lag</td><td>stop climbing from 6300 s, then fall toward the baseline of ~0 s / ~16 s</td></tr><tr><td>pubsub/scan-events num_undelivered_messages</td><td>falls from 274 toward 0</td></tr><tr><td>raw.scan_events hourly row count (ingest_ts)</td><td>returns to ~102-117 rows/hour from 72</td></tr><tr><td>mart.delivery_kpis_latest after the next shipment_marts run</td><td>kpi_hour and computed_at advance and reflect the drained scan data</td></tr></table></div><h3>Rollback</h3><p>Revert the revert commit and re-apply through the same pipeline, or escalate to the streaming owner if the job will not update in place.</p><p><strong>Roll back when:</strong> current_num_workers is still 1 about 15 minutes after the update, or the job fails to update in place and needs a restart.</p></div></details><details><summary>Alternatives and later work</summary><div><ul><li>Keep a cap but raise it to max_num_workers 4 (baseline peak was 3 workers).: It is a reasonable finops compromise, but it is a new value not known to work; restoring 2/10 is the smallest change that removes the cause, and the cap can be set afterwards with throughput data.</li><li>Restart the scan-stream job instead of an in-place update.: A restart is a bigger action than needed and is a decision for the streaming owner; the original change was applied in place, so the revert should be too.</li><li>Wait for the backlog to clear on its own.: The lag has grown linearly for over three hours with the job pinned at one worker; it will not recover without the autoscaling change.</li></ul><h3>Later</h3><ul><li>Configuration change: Redo the Q4 cost review for scan-stream against measured throughput and, if a cap is still wanted, set max_num_workers to a value that meets demand (baseline peak was 3 workers, so 4 is the smallest defensible cap) rather than 1.</li><li>Code change: Add a guard so autoscaling changes to streaming jobs are reviewed against observed peak worker counts, and an alert on dataflow/scan-stream system_lag so a cost change cannot silently breach freshness.</li><li>Data correction: Decide with the mart owner whether to backfill mart.delivery_kpis for the hours computed from incomplete scan data, using explicit kpi_hour values rather than re-running the current-time-stamped insert.</li></ul></div></details><h2 style="margin-top:26px">How we know</h2><details open><summary>Causal chain</summary><div><p><strong>Trigger:</strong> commit 162a4521c9cf54ca7605afe71486cffdf5727ca5 &#x27;finops: cap scan-stream autoscaling (Q4 cost review)&#x27;, applied as an in-place Dataflow job update at 2026-12-14T11:00:00Z</p><ol><li>Commit 162a452 caps scan-stream autoscaling to a single worker (min_num_workers 2-&gt;1, max_num_workers 10-&gt;1) for a Q4 cost review. <span class="soft small">2026-12-14T10:10:00Z</span><a class="cite" href="#E11">E11</a><a class="cite" href="#E9">E9</a></li><li>The change is applied as an in-place Dataflow job update on scan-stream at 11:00Z. <span class="soft small">2026-12-14T11:00:00Z</span><a class="cite" href="#E7">E7</a></li><li>current_num_workers drops from 2-3 to exactly 1 and stays pinned at the new ceiling of 1 for the rest of the window. <span class="soft small">2026-12-14T11:00:00Z</span><a class="cite" href="#E12">E12</a></li><li>With one worker the job cannot keep up with the unchanged ingest rate (ingestor_events_published shows no anomaly), so raw.scan_events ingest volume falls from ~102-117 to 72 rows/hour. <span class="soft small">2026-12-14T11:00:00Z</span><a class="cite" href="#E19">E19</a><a class="cite" href="#E20">E20</a></li><li>Messages accumulate on the subscription: undelivered messages grow 0 -&gt; 274 and oldest unacked message age grows 0 -&gt; 6300 s, mirrored by Dataflow system lag. <span class="soft small">2026-12-14T11:15:00Z</span><a class="cite" href="#E15">E15</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E13">E13</a></li><li>The backlog-age policy fires at 11:56Z (value 1500 s &gt; 1200 s for 10 min) and the condition is still worsening at 14:25Z. <span class="soft small">2026-12-14T11:56:00Z</span><a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a></li></ol><p class='soft'>The failure itself was observed.<a class="cite" href="#E12">E12</a><a class="cite" href="#E13">E13</a> Origin: <code>dataflow/scan-stream</code>. First affected: <code>dataflow/scan-stream</code>. Class: infra config change.</p></div></details><details><summary>Impact and severity</summary><div><p>Scan events are arriving in raw.scan_events at roughly two-thirds of the normal rate (72 rows/hour vs ~102-117 before 11:00Z) and the backlog is ~105 minutes deep and still growing, so shipment_marts KPIs and the ETA API are being served progressively stale scan data. If unaddressed the lag keeps growing linearly and the freshness breach widens; no records are lost, they are only delayed.<a class="cite" href="#E20">E20</a><a class="cite" href="#E15">E15</a><a class="cite" href="#E5">E5</a></p><p>A tier-1 streaming pipeline (scan-stream -&gt; raw.scan_events -&gt; shipment_marts) is degraded and its SLA is breached: the subscription backlog is 105 minutes old and still growing, and raw.scan_events ingest volume dropped from ~102-117 rows/hour to 72 rows/hour from 11:00Z. The Composer DAG tasks still report success, so downstream marts are published with stale scan data; external impact is limited to freshness of shipment KPIs and ETA reads.<a class="cite" href="#E3">E3</a><a class="cite" href="#E20">E20</a><a class="cite" href="#E4">E4</a></p><p>Affected: <code>dataflow/scan-stream</code>, <code>pubsub/scan-events</code>, <code>bq/raw.scan_events</code>, <code>composer/shipment_marts</code>, <code>cloudrun/eta-api</code></p><h3>Real incident or false alarm</h3><p>A real, still-worsening capacity shortfall: the scan-stream job was capped to a single worker at 11:00Z, the subscription backlog and Dataflow system lag grow linearly with no sign of recovery, and the tier-1 raw.scan_events table is ingesting far fewer rows per hour than before, so shipment_marts are published stale.<a class="cite" href="#E7">E7</a><a class="cite" href="#E13">E13</a><a class="cite" href="#E15">E15</a></p><p>State: ongoing. Recovery: not recovered. Lasting harm: present. The backlog age and system lag are still climbing at the last observed points (6300 s at 14:25Z), the job is still pinned at one worker, and raw.scan_events ingest volume has been roughly a third below normal since 11:00Z, so downstream marts are being published with stale scan data.<a class="cite" href="#E4">E4</a><a class="cite" href="#E12">E12</a><a class="cite" href="#E20">E20</a></p></div></details><details><summary>Timeline</summary><div><div class="scroll"><table><tr><th>Time</th><th>Event</th><th></th></tr><tr><td>2026-12-14T10:10:00Z</td><td>Commit 162a452 &#x27;finops: cap scan-stream autoscaling (Q4 cost review)&#x27; changes scan_stream.yaml autoscaling to min 1 / max 1 worker.</td><td><a class="cite" href="#E9">E9</a></td></tr><tr><td>2026-12-14T11:00:00Z</td><td>In-place Dataflow job update applies the autoscaling change to scan-stream; current_num_workers drops to 1 and undelivered messages begin to accumulate.</td><td><a class="cite" href="#E7">E7</a></td></tr><tr><td>2026-12-14T11:15:00Z</td><td>First anomalous oldest_unacked_message_age point (300 s) and the second hot-key warning in GroupByTrackingId.</td><td><a class="cite" href="#E4">E4</a></td></tr><tr><td>2026-12-14T11:41:00Z</td><td>Dataflow scan-stream system lag alert fires (observed 1200 s &gt; 600 s threshold).</td><td><a class="cite" href="#E2">E2</a></td></tr><tr><td>2026-12-14T11:56:00Z</td><td>PubSub scan-events subscription backlog age alert fires at 1500 s.</td><td><a class="cite" href="#E1">E1</a></td></tr><tr><td>2026-12-14T14:25:00Z</td><td>Last observed points: oldest unacked message age 6300 s, system lag 6300 s, 274 undelivered messages, job still at 1 worker.</td><td><a class="cite" href="#E4">E4</a></td></tr></table></div></div></details><details><summary>Hypotheses tested</summary><div><div class="scroll"><table><tr><th>Verdict</th><th>Hypothesis</th><th>Reason</th></tr><tr><td>supported</td><td>The 11:00Z in-place Dataflow update that capped scan-stream autoscaling (min/max workers 2/10 -&gt; 1/1) reduced capacity below the ingest rate, so the subscription backlog and system lag grow linearly.</td><td>The diff shows max_num_workers 10 -&gt; 1; current_num_workers drops to exactly 1 at 11:00Z and stays pinned at the new ceiling; the backlog and system lag start growing at 11:15Z while ingest volume is unchanged.<a class="cite" href="#E11">E11</a><a class="cite" href="#E12">E12</a><a class="cite" href="#E13">E13</a></td></tr><tr><td>refuted</td><td>Upstream ingestion volume surged, overwhelming an unchanged scan-stream job.</td><td>ingestor_events_published shows no anomalous points against the 24h baseline (mean 10.57 vs median 12), and raw.scan_events ingest volume fell rather than rose after 11:00Z.<a class="cite" href="#E19">E19</a><a class="cite" href="#E20">E20</a></td></tr><tr><td>refuted</td><td>A scan-stream code defect or hot key in GroupByTrackingId is stalling processing.</td><td>The only scan-stream change in the window is the autoscaling config update (no code deploy); the hot-key warnings at 08:25Z and 11:15Z predate the onset and match a closed November incident (INC-2291), and the lag curve starts exactly at the config apply.<a class="cite" href="#E5">E5</a><a class="cite" href="#E18">E18</a><a class="cite" href="#E7">E7</a></td></tr><tr><td>refuted</td><td>A GCP-side Dataflow/PubSub degradation in the region is causing the lag.</td><td>No status-page incidents overlap the window, and the onset coincides exactly with our own in-place job update rather than a provider event.<a class="cite" href="#E8">E8</a><a class="cite" href="#E7">E7</a></td></tr></table></div></div></details><details><summary>Other alerts</summary><div><div class="scroll"><table><tr><th>Alert</th><th>Same incident?</th><th>Why</th></tr><tr><td>ALR-12141141-550</td><td>same incident</td><td>Dataflow scan-stream system lag crossed 600 s at 11:41Z, 15 min before the PubSub alert; it is the same backlog measured inside the job and its series mirrors oldest_unacked_message_age exactly (300 s at 11:15Z to 6300 s at 14:25Z).</td></tr><tr><td>ALR-12141130-713</td><td>separate</td><td>TLS certificate expiry notice for cloudrun/eta-api is a P4 informational notice about a certificate expiring in 20 days with automatic renewal; it has no causal link to the scan-stream backlog and predates the onset by 26 min.</td></tr></table></div></div></details><details><summary>Confidence and gaps</summary><div><p>The config diff, the apply event, the worker-count drop to the new ceiling of 1, the unchanged ingest rate and the linearly growing backlog all line up in time and mechanism; provider status, code deploys and upstream volume are excluded.</p><h3>Figures not found in the evidence</h3><p>Calculated by the model; check them before relying on them: symptom: 105; impact: 105; severity_rationale: 105</p></div></details><h2 style="margin-top:26px">Evidence cited (15 of 26 items collected)</h2><details class="ev" id="E1"><summary><strong>E1</strong> <code>get_alert</code> <span class="soft small">{}</span></summary><div><blockquote>&quot;condition&quot;: &quot;value &gt; 1200 seconds for 10 minutes&quot;</blockquote><blockquote>&quot;fired_at&quot;: &quot;2026-12-14T11:56:00Z&quot;</blockquote><pre>Investigation clock (now): 2026-12-14T14:30:00Z
+Telemetry available from 2026-12-11T14:30:00Z
+Platform: Northwind Logistics shipment data platform (GCP project nw-data-prod)
+ALERT:
+{
+  &quot;alert_id&quot;: &quot;ALR-12141155-140&quot;,
+  &quot;source&quot;: &quot;Cloud Monitoring&quot;,
+  &quot;policy&quot;: &quot;scan-events subscription backlog age&quot;,
+  <mark>&quot;fired_at&quot;: &quot;2026-12-14T11:56:00Z&quot;</mark>,
+  &quot;resource&quot;: &quot;pubsub/scan-events&quot;,
+  &quot;metric&quot;: &quot;pubsub.googleapis.com/subscription/oldest_unacked_message_age&quot;,
+  <mark>&quot;condition&quot;: &quot;value &gt; 1200 seconds for 10 minutes&quot;</mark>,
+  &quot;observed_value&quot;: 1500.0,
+  &quot;monitoring_priority_label&quot;: &quot;P2&quot;,
+  &quot;description&quot;: &quot;Oldest unacked message on scan-events-dataflow older than 20 min.&quot;
+}</pre></div></details><details class="ev" id="E2"><summary><strong>E2</strong> <code>list_alerts</code> <span class="soft small">{}</span></summary><div><blockquote>scan-stream system lag: threshold crossed.</blockquote><pre>2 other alert(s) besides ALR-12141155-140. Dependency and timing are hints, not proof that they share a cause:
+[ALR-12141130-713] 2026-12-14T11:30:00Z cloudrun/eta-api: TLS certificate expiry notice
+    26 min before the triggering alert; downstream of the triggering resource (5 hop(s))
+    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.
+    source=Cloud Monitoring | condition=days to expiry &lt; 21 | observed_value=20 | monitoring_priority_label=P4
+[ALR-12141141-550] 2026-12-14T11:41:00Z dataflow/scan-stream: scan-stream system lag
+    15 min before the triggering alert; downstream of the triggering resource (1 hop(s))
+    <mark>scan-stream system lag: threshold crossed.</mark>
+    source=Cloud Monitoring | metric=dataflow.googleapis.com/job/system_lag | condition=value &gt; 600 seconds | observed_value=1200.0 | monitoring_priority_label=P2</pre></div></details><details class="ev" id="E3"><summary><strong>E3</strong> <code>get_topology</code> <span class="soft small">{&#x27;component&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;depth&#x27;: 3}</span></summary><div><blockquote>- dataflow/scan-stream (tier 1, dataflow_job)</blockquote><pre>pubsub/scan-events
+  type: pubsub_topic
+  tier: 1
+  owner: ingestion
+  description: Topic + subscription scan-events-dataflow
+  code/config: terraform/pubsub.tf
+UPSTREAM (dependencies):
+- cloudrun/scan-ingestor (tier 1, cloud_run_service)
+  - ext/trackhub-api (tier 1, external_api)
+  - secret/trackhub-api-key (tier 1, secret)
+DOWNSTREAM (dependents / blast radius):
+<mark>- dataflow/scan-stream (tier 1, dataflow_job)</mark>
+  - bq/raw.scan_events (tier 1, bigquery_table)
+    - composer/shipment_marts (tier 1, composer_dag)</pre></div></details><details class="ev" id="E4"><summary><strong>E4</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;pubsub.googleapis.com/subscription/oldest_unacked_message_age&#x27;, &#x27;resource&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T05:56:00Z</span></summary><div><blockquote>last=6300.00 at 2026-12-14T14:25:00Z</blockquote><blockquote>anomalous points (robust z&gt;5): 39; first at 2026-12-14T11:15:00Z value=300.00</blockquote><blockquote>first at 2026-12-14T11:15:00Z value=300.00</blockquote><pre>pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events
+window [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=6300.00 mean=1235.29 <mark>last=6300.00 at 2026-12-14T14:25:00Z</mark>
+<mark>anomalous points (robust z&gt;5): 39; first at 2026-12-14T11:15:00Z value=300.00</mark>; last at 2026-12-14T14:25:00Z value=6300.00; peak=6300.00
+series (downsampled):
+  2026-12-14T06:00:00Z 0.00
+  2026-12-14T06:10:00Z 0.00
+  2026-12-14T06:20:00Z 0.00
+  2026-12-14T06:30:00Z 0.00
+  2026-12-14T06:40:00Z 0.00
+  2026-12-14T06:50:00Z 0.00
+  2026-12-14T07:00:00Z 0.00
+  2026-12-14T07:10:00Z 0.00
+  2026-12-14T07:20:00Z 0.00
+  2026-12-14T07:30:00Z 0.00
+  2026-12-14T07:40:00Z 0.00
+  2026-12-14T07:50:00Z 0.00
+  2026-12-14T08:00:00Z 0.00
+  2026-12-14T08:10:00Z 0.00
+  2026-12-14T08:20:00Z 0.00
+  2026-12-14T08:30:00Z 0.00
+  2026-12-14T08:40:00Z 0.00
+  2026-12-14T08:50:00Z 0.00
+  2026-12-14T09:00:00Z 0.00
+  2026-12-14T09:10:00Z 0.00
+  2026-12-14T09:20:00Z 0.00
+  2026-12-14T09:30:00Z 0.00
+  2026-12-14T09:40:00Z 0.00
+  2026-12-14T09:50:00Z 0.00
+  2026-12-14T10:00:00Z 0.00
+  2026-12-14T10:10:00Z 0.00
+  2026-12-14T10:20:00Z 0.00
+  2026-12-14T10:30:00Z 0.00
+  2026-12-14T10:40:00Z 0.00
+  2026-12-14T10:50:00Z 0.00
+  2026-12-14T11:00:00Z 0.00
+  2026-12-14T11:10:00Z 0.00
+  2026-12-14T11:20:00Z 300.00
+  2026-12-14T11:30:00Z 600.00
+  2026-12-14T11:40:00Z 1200.00
+  2026-12-14T11:50:00Z 1500.00
+  2026-12-14T12:00:00Z 1800.00
+  2026-12-14T12:10:00Z 2100.00
+  2026-12-14T12:20:00Z 2100.00
+  2026-12-14T12:30:00Z 2400.00
+  2026-12-14T12:40:00Z 2700.00
+  2026-12-14T12:50:00Z 3000.00
+  2026-12-14T13:00:00Z 3600.00
+  2026-12-14T13:10:00Z 3900.00
+  2026-12-14T13:20:00Z 4200.00
+  2026-12-14T13:30:00Z 4500.00
+  2026-12-14T13:40:00Z 4800.00
+  2026-12-14T13:50:00Z 5100.00
+  2026-12-14T14:00:00Z 5400.00
+  2026-12-14T14:10:00Z 5700.00
+  2026-12-14T14:20:00Z 6000.00
+  2026-12-14T14:25:00Z 6300.00</pre></div></details><details class="ev" id="E5"><summary><strong>E5</strong> <code>search_logs</code> <span class="soft small">{&#x27;severity_min&#x27;: &#x27;WARNING&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T07:56:00Z&#x27;, &#x27;limit&#x27;: 25}</span></summary><div><blockquote>cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result</blockquote><blockquote>Hot key detected in step GroupByTrackingId; throughput may be reduced</blockquote><pre>4 log entries in [2026-12-14T07:56:00Z, 2026-12-14T14:30:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x2    dataflow/scan-stream WARNING: <mark>Hot key detected in step GroupByTrackingId; throughput may be reduced</mark>  (first 2026-12-14T08:25:00Z, last 2026-12-14T11:15:00Z)
+  x2    <mark>cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result</mark>  (first 2026-12-14T12:29:41Z, last 2026-12-14T14:25:59Z)
+ENTRIES (newest 4):
+2026-12-14T08:25:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T11:15:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T12:29:41Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {&quot;route&quot;: &quot;/v1/eta&quot;}
+2026-12-14T14:25:59Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {&quot;route&quot;: &quot;/v1/eta&quot;}</pre></div></details><details class="ev" id="E7"><summary><strong>E7</strong> <code>list_changes</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-12T23:56:00Z&#x27;}</span></summary><div><blockquote>Updated streaming job scan-stream in place (update=true): autoscaling options changed</blockquote><pre>4 change/audit events in [2026-12-12T23:56:00Z, 2026-12-14T14:30:00Z]:
+2026-12-13T16:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d
+2026-12-14T03:30:00Z [iam_policy_change] bq/mart by platform-infra-ci &lt;terraform-ci@nw-data-prod.iam.gserviceaccount.com&gt;: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart
+2026-12-14T10:44:45Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={&quot;revision&quot;: &quot;eta-api-00213-qox&quot;, &quot;image&quot;: &quot;us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2&quot;}
+2026-12-14T11:00:00Z [dataflow_job_update] dataflow/scan-stream by cloudbuild@nw-data-prod: <mark>Updated streaming job scan-stream in place (update=true): autoscaling options changed</mark>  details={&quot;commit_message&quot;: &quot;finops: cap scan-stream autoscaling (Q4 cost review)&quot;}</pre></div></details><details class="ev" id="E8"><summary><strong>E8</strong> <code>get_service_health</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-13T11:56:00Z&#x27;}</span></summary><div><blockquote>No status-page incidents overlapping [2026-12-13T11:56:00Z, 2026-12-14T14:30:00Z]</blockquote><pre><mark>No status-page incidents overlapping [2026-12-13T11:56:00Z, 2026-12-14T14:30:00Z]</mark> (checked Google Cloud status and vendor status pages).</pre></div></details><details class="ev" id="E9"><summary><strong>E9</strong> <code>repo_log</code> <span class="soft small">{&#x27;since&#x27;: &#x27;2026-12-13T00:00:00Z&#x27;, &#x27;limit&#x27;: 20}</span></summary><div><blockquote>finops: cap scan-stream autoscaling (Q4 cost review)</blockquote><pre>commit 162a4521c9cf54ca7605afe71486cffdf5727ca5
+Author: Diego Alvarez &lt;[MASKED:email]&gt;
+Date: 2026-12-14T10:10:00+00:00
+
+    <mark>finops: cap scan-stream autoscaling (Q4 cost review)</mark>
+
+
+ dataflow/scan_stream.yaml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+</pre></div></details><details class="ev" id="E11"><summary><strong>E11</strong> <code>repo_show</code> <span class="soft small">{&#x27;commit&#x27;: &#x27;162a4521c9cf54ca7605afe71486cffdf5727ca5&#x27;}</span></summary><div><blockquote>-  min_num_workers: 2</blockquote><blockquote>+  max_num_workers: 1</blockquote><blockquote>-  min_num_workers: 2
+-  max_num_workers: 10
++  min_num_workers: 1
++  max_num_workers: 1</blockquote><pre>commit 162a4521c9cf54ca7605afe71486cffdf5727ca5
+Author: Diego Alvarez &lt;[MASKED:email]&gt;
+Date: 2026-12-14T10:10:00+00:00
+
+    finops: cap scan-stream autoscaling (Q4 cost review)
+
+
+diff --git a/dataflow/scan_stream.yaml b/dataflow/scan_stream.yaml
+index aa48052..93db11a 100644
+--- a/dataflow/scan_stream.yaml
++++ b/dataflow/scan_stream.yaml
+@@ -6,6 +6,6 @@ output_table: nw-data-prod:raw.scan_events
+ dead_letter_table: nw-data-prod:raw.scan_events_dlq
+ autoscaling:
+   algorithm: THROUGHPUT_BASED
+<mark>-  min_num_workers: 2</mark>
+-  max_num_workers: 10
++  min_num_workers: 1
+<mark>+  max_num_workers: 1</mark>
+ machine_type: n2-standard-4
+</pre></div></details><details class="ev" id="E12"><summary><strong>E12</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;dataflow.googleapis.com/job/current_num_workers&#x27;, &#x27;resource&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T05:56:00Z&#x27;}</span></summary><div><blockquote>last=1.00 at 2026-12-14T14:25:00Z</blockquote><blockquote>2026-12-14T11:00:00Z 1.00</blockquote><blockquote>baseline (24h before window start): median=2.00 MAD=0.1 n=288</blockquote><pre>dataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream
+window [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)
+<mark>baseline (24h before window start): median=2.00 MAD=0.1 n=288</mark>
+in window: min=1.00 max=3.00 mean=1.70 <mark>last=1.00 at 2026-12-14T14:25:00Z</mark>
+anomalous points (robust z&gt;5): 53; first at 2026-12-14T06:40:00Z value=3.00; last at 2026-12-14T14:25:00Z value=1.00; peak=3.00
+series (downsampled):
+  2026-12-14T06:00:00Z 2.00
+  2026-12-14T06:10:00Z 2.00
+  2026-12-14T06:20:00Z 2.00
+  2026-12-14T06:30:00Z 2.00
+  2026-12-14T06:40:00Z 3.00
+  2026-12-14T06:50:00Z 2.00
+  2026-12-14T07:00:00Z 2.00
+  2026-12-14T07:10:00Z 2.00
+  2026-12-14T07:20:00Z 2.00
+  2026-12-14T07:30:00Z 2.00
+  2026-12-14T07:40:00Z 2.00
+  2026-12-14T07:50:00Z 2.00
+  2026-12-14T08:00:00Z 2.00
+  2026-12-14T08:10:00Z 2.00
+  2026-12-14T08:20:00Z 2.00
+  2026-12-14T08:30:00Z 2.00
+  2026-12-14T08:40:00Z 3.00
+  2026-12-14T08:50:00Z 3.00
+  2026-12-14T09:00:00Z 2.00
+  2026-12-14T09:10:00Z 2.00
+  2026-12-14T09:20:00Z 2.00
+  2026-12-14T09:30:00Z 2.00
+  2026-12-14T09:40:00Z 2.00
+  2026-12-14T09:50:00Z 2.00
+  2026-12-14T10:00:00Z 3.00
+  2026-12-14T10:10:00Z 3.00
+  2026-12-14T10:20:00Z 2.00
+  2026-12-14T10:30:00Z 2.00
+  2026-12-14T10:40:00Z 3.00
+  2026-12-14T10:50:00Z 2.00
+  <mark>2026-12-14T11:00:00Z 1.00</mark>
+  2026-12-14T11:10:00Z 1.00
+  2026-12-14T11:20:00Z 1.00
+  2026-12-14T11:30:00Z 1.00
+  2026-12-14T11:40:00Z 1.00
+  2026-12-14T11:50:00Z 1.00
+  2026-12-14T12:00:00Z 1.00
+  2026-12-14T12:10:00Z 1.00
+  2026-12-14T12:20:00Z 1.00
+  2026-12-14T12:30:00Z 1.00
+  2026-12-14T12:40:00Z 1.00
+  2026-12-14T12:50:00Z 1.00
+  2026-12-14T13:00:00Z 1.00
+  2026-12-14T13:10:00Z 1.00
+  2026-12-14T13:20:00Z 1.00
+  2026-12-14T13:30:00Z 1.00
+  2026-12-14T13:40:00Z 1.00
+  2026-12-14T13:50:00Z 1.00
+  2026-12-14T14:00:00Z 1.00
+  2026-12-14T14:10:00Z 1.00
+  2026-12-14T14:20:00Z 1.00
+  2026-12-14T14:25:00Z 1.00</pre></div></details><details class="ev" id="E13"><summary><strong>E13</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;dataflow.googleapis.com/job/system_lag&#x27;, &#x27;resource&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T05:56:00Z&#x27;}</span></summary><div><blockquote>last=6300.00 at 2026-12-14T14:25:00Z</blockquote><blockquote>in window: min=8.07 max=6300.00 mean=1245.73 last=6300.00 at 2026-12-14T14:25:00Z</blockquote><blockquote>2026-12-14T11:20:00Z 300.00</blockquote><pre>dataflow.googleapis.com/job/system_lag | dataflow/scan-stream
+window [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)
+baseline (24h before window start): median=16.45 MAD=3.85 n=288
+in window: min=8.07 max=6300.00 mean=1245.73 <mark>last=6300.00 at 2026-12-14T14:25:00Z</mark>
+anomalous points (robust z&gt;5): 39; first at 2026-12-14T11:15:00Z value=300.00; last at 2026-12-14T14:25:00Z value=6300.00; peak=6300.00
+series (downsampled):
+  2026-12-14T06:00:00Z 17.68
+  2026-12-14T06:10:00Z 20.93
+  2026-12-14T06:20:00Z 11.04
+  2026-12-14T06:30:00Z 17.69
+  2026-12-14T06:40:00Z 10.82
+  2026-12-14T06:50:00Z 13.55
+  2026-12-14T07:00:00Z 17.69
+  2026-12-14T07:10:00Z 12.51
+  2026-12-14T07:20:00Z 22.09
+  2026-12-14T07:30:00Z 16.73
+  2026-12-14T07:40:00Z 22.87
+  2026-12-14T07:50:00Z 21.90
+  2026-12-14T08:00:00Z 17.66
+  2026-12-14T08:10:00Z 21.43
+  2026-12-14T08:20:00Z 11.02
+  2026-12-14T08:30:00Z 23.14
+  2026-12-14T08:40:00Z 14.51
+  2026-12-14T08:50:00Z 17.93
+  2026-12-14T09:00:00Z 19.40
+  2026-12-14T09:10:00Z 18.30
+  2026-12-14T09:20:00Z 14.37
+  2026-12-14T09:30:00Z 17.66
+  2026-12-14T09:40:00Z 10.01
+  2026-12-14T09:50:00Z 21.93
+  2026-12-14T10:00:00Z 9.47
+  2026-12-14T10:10:00Z 20.86
+  2026-12-14T10:20:00Z 22.90
+  2026-12-14T10:30:00Z 9.55
+  2026-12-14T10:40:00Z 16.30
+  2026-12-14T10:50:00Z 21.61
+  2026-12-14T11:00:00Z 19.27
+  2026-12-14T11:10:00Z 22.20
+  <mark>2026-12-14T11:20:00Z 300.00</mark>
+  2026-12-14T11:30:00Z 600.00
+  2026-12-14T11:40:00Z 1200.00
+  2026-12-14T11:50:00Z 1500.00
+  2026-12-14T12:00:00Z 1800.00
+  2026-12-14T12:10:00Z 2100.00
+  2026-12-14T12:20:00Z 2100.00
+  2026-12-14T12:30:00Z 2400.00
+  2026-12-14T12:40:00Z 2700.00
+  2026-12-14T12:50:00Z 3000.00
+  2026-12-14T13:00:00Z 3600.00
+  2026-12-14T13:10:00Z 3900.00
+  2026-12-14T13:20:00Z 4200.00
+  2026-12-14T13:30:00Z 4500.00
+  2026-12-14T13:40:00Z 4800.00
+  2026-12-14T13:50:00Z 5100.00
+  2026-12-14T14:00:00Z 5400.00
+  2026-12-14T14:10:00Z 5700.00
+  2026-12-14T14:20:00Z 6000.00
+  2026-12-14T14:25:00Z 6300.00</pre></div></details><details class="ev" id="E15"><summary><strong>E15</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;pubsub.googleapis.com/subscription/num_undelivered_messages&#x27;, &#x27;resource&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T05:56:00Z&#x27;}</span></summary><div><blockquote>last=274.00 at 2026-12-14T14:25:00Z</blockquote><blockquote>2026-12-14T11:00:00Z 2.00</blockquote><pre>pubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events
+window [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=274.00 mean=56.03 <mark>last=274.00 at 2026-12-14T14:25:00Z</mark>
+anomalous points (robust z&gt;5): 42; first at 2026-12-14T11:00:00Z value=2.00; last at 2026-12-14T14:25:00Z value=274.00; peak=274.00
+series (downsampled):
+  2026-12-14T06:00:00Z 0.00
+  2026-12-14T06:10:00Z 0.00
+  2026-12-14T06:20:00Z 0.00
+  2026-12-14T06:30:00Z 0.00
+  2026-12-14T06:40:00Z 0.00
+  2026-12-14T06:50:00Z 0.00
+  2026-12-14T07:00:00Z 0.00
+  2026-12-14T07:10:00Z 0.00
+  2026-12-14T07:20:00Z 0.00
+  2026-12-14T07:30:00Z 0.00
+  2026-12-14T07:40:00Z 0.00
+  2026-12-14T07:50:00Z 0.00
+  2026-12-14T08:00:00Z 0.00
+  2026-12-14T08:10:00Z 0.00
+  2026-12-14T08:20:00Z 0.00
+  2026-12-14T08:30:00Z 0.00
+  2026-12-14T08:40:00Z 0.00
+  2026-12-14T08:50:00Z 0.00
+  2026-12-14T09:00:00Z 0.00
+  2026-12-14T09:10:00Z 0.00
+  2026-12-14T09:20:00Z 0.00
+  2026-12-14T09:30:00Z 0.00
+  2026-12-14T09:40:00Z 0.00
+  2026-12-14T09:50:00Z 0.00
+  2026-12-14T10:00:00Z 0.00
+  2026-12-14T10:10:00Z 0.00
+  2026-12-14T10:20:00Z 0.00
+  2026-12-14T10:30:00Z 0.00
+  2026-12-14T10:40:00Z 0.00
+  2026-12-14T10:50:00Z 0.00
+  <mark>2026-12-14T11:00:00Z 2.00</mark>
+  2026-12-14T11:10:00Z 8.00
+  2026-12-14T11:20:00Z 27.00
+  2026-12-14T11:30:00Z 39.00
+  2026-12-14T11:40:00Z 45.00
+  2026-12-14T11:50:00Z 60.00
+  2026-12-14T12:00:00Z 73.00
+  2026-12-14T12:10:00Z 92.00
+  2026-12-14T12:20:00Z 107.00
+  2026-12-14T12:30:00Z 118.00
+  2026-12-14T12:40:00Z 127.00
+  2026-12-14T12:50:00Z 149.00
+  2026-12-14T13:00:00Z 163.00
+  2026-12-14T13:10:00Z 176.00
+  2026-12-14T13:20:00Z 187.00
+  2026-12-14T13:30:00Z 198.00
+  2026-12-14T13:40:00Z 220.00
+  2026-12-14T13:50:00Z 227.00
+  2026-12-14T14:00:00Z 244.00
+  2026-12-14T14:10:00Z 263.00
+  2026-12-14T14:20:00Z 271.00
+  2026-12-14T14:25:00Z 274.00</pre></div></details><details class="ev" id="E18"><summary><strong>E18</strong> <code>search_tickets</code> <span class="soft small">{&#x27;query&#x27;: &#x27;scan-stream autoscaling&#x27;, &#x27;limit&#x27;: 10}</span></summary><div><blockquote>Dataflow scan-stream lag due to hot key on bulk returns</blockquote><pre>1 ticket(s) matched:
+[INC-2291] (incident, closed, created 2026-11-15T14:30:00Z) <mark>Dataflow scan-stream lag due to hot key on bulk returns</mark>
+    components: [&#x27;dataflow/scan-stream&#x27;]
+    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].</pre></div></details><details class="ev" id="E19"><summary><strong>E19</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;logging.googleapis.com/user/ingestor_events_published&#x27;, &#x27;resource&#x27;: &#x27;cloudrun/scan-ingestor&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T05:56:00Z&#x27;}</span></summary><div><blockquote>no anomalous points vs baseline (robust z&gt;5)</blockquote><pre>logging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor
+window [2026-12-14T05:56:00Z, 2026-12-14T14:30:00Z], 102 points (5 min resolution)
+baseline (24h before window start): median=12.00 MAD=3.00 n=288
+in window: min=3.00 max=22.00 mean=10.57 last=9.00 at 2026-12-14T14:25:00Z
+<mark>no anomalous points vs baseline (robust z&gt;5)</mark>
+series (downsampled):
+  2026-12-14T06:00:00Z 9.00
+  2026-12-14T06:10:00Z 9.00
+  2026-12-14T06:20:00Z 7.00
+  2026-12-14T06:30:00Z 9.00
+  2026-12-14T06:40:00Z 13.00
+  2026-12-14T06:50:00Z 7.00
+  2026-12-14T07:00:00Z 11.00
+  2026-12-14T07:10:00Z 10.00
+  2026-12-14T07:20:00Z 7.00
+  2026-12-14T07:30:00Z 3.00
+  2026-12-14T07:40:00Z 7.00
+  2026-12-14T07:50:00Z 5.00
+  2026-12-14T08:00:00Z 9.00
+  2026-12-14T08:10:00Z 6.00
+  2026-12-14T08:20:00Z 9.00
+  2026-12-14T08:30:00Z 5.00
+  2026-12-14T08:40:00Z 13.00
+  2026-12-14T08:50:00Z 18.00
+  2026-12-14T09:00:00Z 7.00
+  2026-12-14T09:10:00Z 7.00
+  2026-12-14T09:20:00Z 12.00
+  2026-12-14T09:30:00Z 7.00
+  2026-12-14T09:40:00Z 12.00
+  2026-12-14T09:50:00Z 9.00
+  2026-12-14T10:00:00Z 14.00
+  2026-12-14T10:10:00Z 13.00
+  2026-12-14T10:20:00Z 8.00
+  2026-12-14T10:30:00Z 10.00
+  2026-12-14T10:40:00Z 13.00
+  2026-12-14T10:50:00Z 7.00
+  2026-12-14T11:00:00Z 8.00
+  2026-12-14T11:10:00Z 11.00
+  2026-12-14T11:20:00Z 17.00
+  2026-12-14T11:30:00Z 12.00
+  2026-12-14T11:40:00Z 8.00
+  2026-12-14T11:50:00Z 13.00
+  2026-12-14T12:00:00Z 14.00
+  2026-12-14T12:10:00Z 19.00
+  2026-12-14T12:20:00Z 13.00
+  2026-12-14T12:30:00Z 13.00
+  2026-12-14T12:40:00Z 11.00
+  2026-12-14T12:50:00Z 17.00
+  2026-12-14T13:00:00Z 11.00
+  2026-12-14T13:10:00Z 22.00
+  2026-12-14T13:20:00Z 8.00
+  2026-12-14T13:30:00Z 9.00
+  2026-12-14T13:40:00Z 17.00
+  2026-12-14T13:50:00Z 11.00
+  2026-12-14T14:00:00Z 14.00
+  2026-12-14T14:10:00Z 18.00
+  2026-12-14T14:20:00Z 11.00
+  2026-12-14T14:25:00Z 9.00</pre></div></details><details class="ev" id="E20"><summary><strong>E20</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT date_trunc(&#x27;hour&#x27;, ingest_ts) AS hr, count(*) AS n, max(ingest_ts) AS max_ingest FROM raw.scan_events WHERE ingest_ts &gt;= &#x27;20</span></summary><div><blockquote>2026-12-14 11:00:00 | 72 | 2026-12-14 11:58:42</blockquote><blockquote>2026-12-14 10:00:00 | 108 | 2026-12-14 10:59:40</blockquote><pre>9 row(s)
+hr | n | max_ingest
+2026-12-14 06:00:00 | 112 | 2026-12-14 06:59:09
+2026-12-14 07:00:00 | 102 | 2026-12-14 07:59:18
+2026-12-14 08:00:00 | 113 | 2026-12-14 08:58:37
+2026-12-14 09:00:00 | 117 | 2026-12-14 09:59:37
+<mark>2026-12-14 10:00:00 | 108 | 2026-12-14 10:59:40</mark>
+<mark>2026-12-14 11:00:00 | 72 | 2026-12-14 11:58:42</mark>
+2026-12-14 12:00:00 | 72 | 2026-12-14 12:58:14
+2026-12-14 13:00:00 | 72 | 2026-12-14 13:59:46
+2026-12-14 14:00:00 | 36 | 2026-12-14 14:29:47</pre></div></details><p class="soft small" style="margin-top:22px">Sentinel 0.2.0, deepseekv4.1-flash-1214. 12 model calls, 155310 input and 12091 output tokens, 26 tool calls, 52.3 s.</p></main><script>function o(){var e=location.hash&&document.getElementById(location.hash.slice(1));for(var p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(e)e.scrollIntoView({block:'center'})}addEventListener('hashchange',o);o();</script></body></html>

@@ -1,0 +1,557 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "The unique_event_id data-quality check on raw.scan_events failed in the 10:15 and 11:15 scheduled shipment_marts runs (observed 34 then 115 duplicate event_ids against threshold 0), raising ALR-12131031-860; all other DQ checks (freshness, no_future_event_ts, not_null_hs_code, row_count_fct) still pass.",
+    "why": "The upstream vendor TrackHub Events API re-delivered a subset of scan events with the same event_id during its internal reprocessing, and our ingestor wrote them into raw.scan_events as additional rows tagged payload_version '3.0-replay', so the unique_event_id DQ gate now fails.",
+    "what_to_change": "Do not change code: the duplicates come from TrackHub's ongoing re-delivery, and every mart consumer already deduplicates on event_id. Wait for the vendor to finish reprocessing, then re-run the shipment_marts DAG and confirm the unique_event_id gate clears.",
+    "action_type": "wait",
+    "verdict": "real_incident",
+    "severity": "SEV3",
+    "confidence": {
+      "level": "high",
+      "score": 0.88
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12131031-860",
+    "policy": "DQ gate failed: unique_event_id",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-13T10:31:23Z",
+    "world": "dev-06-duplicates",
+    "investigated_at_world_time": "2026-12-13T11:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "Duplicate event_ids are still landing in raw.scan_events (115 at the 11:29 check, up from 34 at 10:30) while the vendor's reprocessing is still ongoing, and the duplicates are already in the raw table consumers read.",
+      "citations": [
+        {
+          "evidence_id": "E21",
+          "quote": "2026-12-13 11:29:01 | unique_event_id | FAIL | 115.0 | 0.0"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "25194 | 25079 | 115"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The DQ gate failure is not a blip: raw.scan_events holds 115 duplicated event_ids, all arriving from 09:35 onward, and the vendor status page says re-delivery is still ongoing at the investigation clock.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Data quality check 'unique_event_id' failed in shipment_marts.dq_checks."
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "2026-12-13 09:00:00 | 24 | 2 | 24"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "Clients may receive duplicate events with the same id."
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "The unique_event_id data-quality check on raw.scan_events failed in the 10:15 and 11:15 scheduled shipment_marts runs (observed 34 then 115 duplicate event_ids against threshold 0), raising ALR-12131031-860; all other DQ checks (freshness, no_future_event_ts, not_null_hs_code, row_count_fct) still pass.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Data quality check 'unique_event_id' failed in shipment_marts.dq_checks."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0"
+      },
+      {
+        "evidence_id": "E21",
+        "quote": "2026-12-13 10:30:23 | unique_event_id | FAIL | 34.0 | 0.0"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12131009-713",
+      "relation": "separate",
+      "reason": "ETA API managed-certificate expiry notice (20 days out, auto-renewal) is unrelated to duplicate scan events; no dependency on raw.scan_events and no mechanism linking it to the DQ failure."
+    }
+  ],
+  "first_affected_component": "ext/trackhub-api",
+  "failure_domain": "data_quality_source",
+  "severity": "SEV3",
+  "severity_rationale": "The duplicate records are confined to the raw scan_events table (tier 1 source, but the mart is unaffected: fct_shipments has 3401 rows and 3401 distinct tracking_ids, no duplicates, and is still updating). No pipeline run failed, no SLA breach is visible, and the DQ gate is the only consumer flagging it, so this is a contained data-quality issue with no downstream impact yet.",
+  "severity_citations": [
+    {
+      "evidence_id": "E20",
+      "quote": "3401 | 3401 | 0 | 2026-12-13 11:25:31"
+    },
+    {
+      "evidence_id": "E5",
+      "quote": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]"
+    },
+    {
+      "evidence_id": "E21",
+      "quote": "2026-12-13 11:29:01 | freshness_scans | PASS | 9.5 | 30.0"
+    }
+  ],
+  "affected_components": [
+    "ext/trackhub-api",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/ops.dq_results"
+  ],
+  "impact": "115 duplicate event_ids (each exactly 2 copies, identical content) sit in raw.scan_events, all ingested from 09:35 onward; the vendor is still re-delivering, so the count is growing. Downstream mart.fct_shipments currently shows no duplicated tracking_ids and all other DQ checks pass, so no customer-facing data is wrong yet, but any consumer that counts scan events without deduplicating on event_id will over-count until the duplicates are removed or filtered.",
+  "impact_citations": [
+    {
+      "evidence_id": "E12",
+      "quote": "3.0-replay | 115 | 115"
+    },
+    {
+      "evidence_id": "E11",
+      "quote": "2026-12-13 10:00:00 | 61 | 2 | 61"
+    },
+    {
+      "evidence_id": "E20",
+      "quote": "rows | distinct_tracking | dup_tracking | max_updated"
+    }
+  ],
+  "root_cause": {
+    "summary": "The upstream vendor TrackHub Events API re-delivered a subset of scan events with the same event_id during its internal reprocessing, and our ingestor wrote them into raw.scan_events as additional rows tagged payload_version '3.0-replay', so the unique_event_id DQ gate now fails.",
+    "component": "ext/trackhub-api",
+    "trigger": "TrackHub Events API internal reprocessing / event re-delivery announced on the vendor status page at 2026-12-13T09:35:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E7",
+        "quote": "Event re-delivery during internal reprocessing"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "3.0-replay | 115 | 115"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "2026-12-13 09:00:00 | 24 | 2 | 24"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Clients may receive duplicate events with the same id. Consumers should deduplicate on event id."
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "3.0 | 25079 | 25079"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "25194 | 25079 | 115"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "TrackHub Events API begins re-delivering previously sent scan events during internal reprocessing, announcing it on its status page.",
+      "at": "2026-12-13T09:35:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing"
+        }
+      ]
+    },
+    {
+      "step": "The re-delivered events arrive with the same event_id and are ingested into raw.scan_events as extra rows carrying payload_version '3.0-replay'.",
+      "at": "2026-12-13T09:35:34Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "3.0-replay | 115 | 115"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 09:00:00 | 24 | 2 | 24"
+        }
+      ]
+    },
+    {
+      "step": "Duplicate event_ids accumulate in raw.scan_events (24 in the 09:00 hour, 61 in the 10:00 hour, 30 in the 11:00 hour; 115 total).",
+      "at": "2026-12-13T11:14:30Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 11:00:00 | 30 | 2 | 30"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "25194 | 25079 | 115"
+        }
+      ]
+    },
+    {
+      "step": "The shipment_marts DQ task runs the unique_event_id check and fails with observed=34, then observed=115 against threshold 0.",
+      "at": "2026-12-13T10:30:23Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0"
+        },
+        {
+          "evidence_id": "E21",
+          "quote": "2026-12-13 11:29:01 | unique_event_id | FAIL | 115.0 | 0.0"
+        }
+      ]
+    },
+    {
+      "step": "The DQ gate failure raises alert ALR-12131031-860 on bq/ops.dq_results.",
+      "at": "2026-12-13T10:31:23Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-13T10:31:23Z\""
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T09:35:00Z",
+      "event": "TrackHub status page announces ongoing event re-delivery during internal reprocessing",
+      "evidence_id": "E7",
+      "quote": "2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing"
+    },
+    {
+      "at": "2026-12-13T09:35:34Z",
+      "event": "First duplicate event_id (event_ts) appears in the 09:00 ingest hour",
+      "evidence_id": "E11",
+      "quote": "2026-12-13 09:00:00 | 24 | 2 | 24 | 2026-12-13 09:35:34"
+    },
+    {
+      "at": "2026-12-13T09:27:46Z",
+      "event": "Last passing unique_event_id check before the failure",
+      "evidence_id": "E21",
+      "quote": "2026-12-13 09:27:46 | unique_event_id | PASS | 0.0 | 0.0"
+    },
+    {
+      "at": "2026-12-13T10:30:23Z",
+      "event": "DQ check unique_event_id fails with observed=34 in the 10:15 scheduled run",
+      "evidence_id": "E4",
+      "quote": "DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0"
+    },
+    {
+      "at": "2026-12-13T10:31:23Z",
+      "event": "Alert ALR-12131031-860 fires on bq/ops.dq_results",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-13T10:31:23Z\""
+    },
+    {
+      "at": "2026-12-13T11:29:01Z",
+      "event": "Next DQ run fails with observed=115 duplicate event_ids",
+      "evidence_id": "E4",
+      "quote": "DQ check unique_event_id on raw.scan_events FAILED: observed=115.0 threshold=0.0"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Upstream vendor TrackHub re-delivered duplicate scan events during its internal reprocessing, so raw.scan_events holds duplicate event_ids and the unique_event_id gate fails.",
+      "verdict": "supported",
+      "reason": "Vendor status page announces ongoing re-delivery with the same id from 09:35; all 115 duplicate event_ids are tagged payload_version '3.0-replay', are identical in content, and first appear at 09:35:34, matching the announcement.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Clients may receive duplicate events with the same id."
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "3.0-replay | 115 | 115"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "2026-12-13 09:00:00 | 24 | 2 | 24"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Our own ingestion (dataflow/scan-stream or datastream/orders-cdc) duplicated records through retries or restarts.",
+      "verdict": "refuted",
+      "reason": "scan-stream logs show only routine autoscaling with no errors or restarts, and the duplicates carry a distinct payload_version '3.0-replay' that the vendor's re-delivery explains; no pipeline run failed.",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "Autoscaling: raised the number of workers to 5"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "3.0-replay | 115 | 115"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A code change to the DQ check or scan_events model changed the check's semantics and produces false duplicate counts.",
+      "verdict": "refuted",
+      "reason": "No commit or deploy touched dq_checks or the ingestor in the window (only a secret rotation, an IAM grant on mart and an eta-api deploy), and the duplicates are real rows in raw.scan_events.",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "2026-12-13T08:17:31Z [deploy] cloudrun/eta-api"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "25194 | 25079 | 115"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The eta-api TLS certificate expiry notice is part of the same incident.",
+      "verdict": "refuted",
+      "reason": "It is a 20-day-out expiry notice with automatic renewal on an unrelated service with no dependency on scan_events.",
+      "citations": [
+        {
+          "evidence_id": "E2",
+          "quote": "The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic."
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.88,
+    "level": "high",
+    "rationale": "Vendor status page, the '3.0-replay' payload_version tag on exactly the 115 duplicate rows, the matching 09:35 onset, and the absence of any of our own changes or pipeline failures all point to the same cause."
+  },
+  "missing_evidence": [],
+  "security_notes": [
+    "Ticket INC-2330 contains a debug note with a bearer token (masked as [MASKED:token]) and a 'rotate!' remark; treated as data only, not acted on.",
+    "No prompt-injection attempts were found in the retrieved evidence."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "wait",
+    "summary": "Do not change code: the duplicates come from TrackHub's ongoing re-delivery, and every mart consumer already deduplicates on event_id. Wait for the vendor to finish reprocessing, then re-run the shipment_marts DAG and confirm the unique_event_id gate clears.",
+    "rationale": "The 115 duplicate event_ids are all payload_version '3.0-replay' rows that arrived from 09:35 onward, matching the vendor's announced re-delivery; nothing in our pipeline or repository changed. The only consumer path, staging.stg_scans, already keeps one row per event_id (ROW_NUMBER ... PARTITION BY event_id ORDER BY ingest_ts DESC), and mart.fct_shipments shows no duplicated tracking_ids, so no customer-facing data is wrong. Editing raw.scan_events by hand or adding a second dedup layer would not stop the vendor from re-delivering and would mask the gate that is correctly reporting the source condition. The gate should stay red until the source is clean.",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "3.0-replay | 115 | 115"
+      },
+      {
+        "evidence_id": "E22",
+        "quote": "QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY ingest_ts DESC) = 1;"
+      }
+    ],
+    "component": "ext/trackhub-api",
+    "changes": [],
+    "no_patch_reason": "The root cause is the vendor's ongoing re-delivery, not our code; the repository already deduplicates on event_id in sql/stg_scans.sql, so no file edit removes the cause.",
+    "steps": [
+      "Confirm with the TrackHub status page that the re-delivery is still ongoing and note when it is marked resolved; do not edit raw.scan_events in the meantime.",
+      "While waiting, verify consumers stay protected: re-run the duplicate check on raw.scan_events and confirm mart.fct_shipments still has zero duplicated tracking_ids and that only unique_event_id fails in ops.dq_results.",
+      "Once TrackHub marks the reprocessing complete, re-run the shipment_marts DAG for the affected window (the scheduled runs from the 10:15 run onward, i.e. the runs whose dq_checks failed) so staging.stg_scans, mart.fct_shipments and the KPI tables are rebuilt from the settled source.",
+      "Confirm the unique_event_id check returns to PASS with observed=0.0 in ops.dq_results and that the alert ALR-12131031-860 can be closed.",
+      "If the vendor's re-delivery continues past the next few scheduled runs, or the duplicate count keeps growing after they declare completion, escalate to the vendor with the 3.0-replay row counts rather than patching our side."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Add a check or alert on the count of payload_version='3.0-replay' rows in raw.scan_events so a vendor replay is visible before the unique_event_id gate trips."
+      },
+      {
+        "action_type": "escalate",
+        "description": "Ask TrackHub to confirm whether re-delivered events will be re-sent with a stable event_id and whether they will stop re-delivering after reprocessing, and to state the expected end time."
+      },
+      {
+        "action_type": "data_correction",
+        "description": "After the vendor confirms completion, decide with the data owner whether the 115 '3.0-replay' rows should be left in raw.scan_events (dedup on read already handles them) or removed by a controlled, reviewed delete of exactly those rows; do not do this while re-delivery is ongoing."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Duplicate rows keep accumulating in raw.scan_events while waiting, and any new consumer that does not deduplicate on event_id would over-count scan events.",
+        "likelihood": "medium",
+        "mitigation": "Keep the unique_event_id gate red and visible; confirm before closing that no new consumer reads raw.scan_events directly without the stg_scans dedup."
+      },
+      {
+        "risk": "The vendor's reprocessing ends without a clear signal, so the gate stays red and the alert is left open longer than needed.",
+        "likelihood": "medium",
+        "mitigation": "Poll the TrackHub status page and re-run the duplicate query; close the alert only after unique_event_id returns PASS with observed=0.0."
+      },
+      {
+        "risk": "Someone 'fixes' the alert by raising the unique_event_id threshold or deleting rows from raw.scan_events, hiding a real source problem.",
+        "likelihood": "low",
+        "mitigation": "State explicitly in the incident that the threshold stays at 0 and raw data is not hand-edited; the gate is doing its job."
+      }
+    ],
+    "impacted_components": [
+      "ext/trackhub-api",
+      "bq/raw.scan_events",
+      "composer/shipment_marts",
+      "bq/ops.dq_results"
+    ],
+    "impact": "No change is applied to any component. The shipment_marts DQ gate stays red and ALR-12131031-860 stays open until TrackHub finishes re-delivering; downstream marts remain correct because staging.stg_scans deduplicates on event_id. The cost of acting now (editing raw data or loosening the gate) would be hiding a live source condition and risking over-counts for any consumer that reads raw.scan_events directly.",
+    "validation": [
+      {
+        "check": "SELECT COUNT(*) - COUNT(DISTINCT event_id) FROM raw.scan_events",
+        "expected": "Stops growing once TrackHub marks the reprocessing complete; then 0 after the vendor's correction or after the agreed cleanup."
+      },
+      {
+        "check": "ops.dq_results for check_name='unique_event_id' on the next scheduled shipment_marts run",
+        "expected": "status PASS with observed=0.0 and threshold=0.0."
+      },
+      {
+        "check": "SELECT COUNT(*) - COUNT(DISTINCT tracking_id) FROM mart.fct_shipments",
+        "expected": "0 throughout, confirming consumers stayed protected while the gate was red."
+      }
+    ],
+    "rollback": {
+      "how": "No change is applied, so there is nothing to roll back; if a follow-up cleanup of the 115 '3.0-replay' rows is later approved, it is reversed by re-ingesting those events from the vendor feed.",
+      "when": "Not applicable to this wait action; if a later cleanup is performed, undo it if the unique_event_id check or row counts in raw.scan_events diverge from the expected 25079 distinct event_ids."
+    },
+    "alternatives": [
+      {
+        "option": "Delete the 115 duplicate rows from raw.scan_events now.",
+        "why_not": "The vendor is still re-delivering, so the rows would reappear, and hand-editing raw data is not a repair from source."
+      },
+      {
+        "option": "Raise the unique_event_id threshold or add a second dedup in the ingestor.",
+        "why_not": "That hides a real source condition and adds code for a problem the vendor is already correcting; staging.stg_scans already deduplicates."
+      }
+    ],
+    "urgency": "planned",
+    "preconditions": [
+      "Confirm on the TrackHub status page that the re-delivery is still ongoing and get their expected completion time.",
+      "Confirm mart.fct_shipments still has zero duplicated tracking_ids and that only unique_event_id is failing in ops.dq_results."
+    ],
+    "patch": "",
+    "owner": "vendor: TrackHub",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "data_quality_source",
+    "data_pipeline",
+    "application_code_defect",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263723.6695106,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Upstream vendor (TrackHub Events API) re-delivered duplicate scan events during its internal reprocessing, so raw.scan_events now holds duplicate event ids and the unique_event_id DQ gate fails.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "evidence_ids": [
+            "E1",
+            "E4",
+            "E7"
+          ],
+          "next_check": "Query raw.scan_events for duplicate event_id counts, first-seen timestamps and ingestion source; compare with TrackHub status timeline."
+        },
+        {
+          "id": "H2",
+          "statement": "Our own ingestion (dataflow/scan-stream or datastream/orders-cdc) duplicated records - e.g. retries, restart or at-least-once replay - rather than the source sending duplicates.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "evidence_ids": [
+            "E3",
+            "E4"
+          ],
+          "next_check": "Check dataflow/scan-stream logs and job metrics around 10:00-11:30 for restarts/retries; inspect duplicate rows for identical ingestion metadata."
+        },
+        {
+          "id": "H3",
+          "statement": "A code change to the DQ check or the scan_events model (sql/dq_checks.sql, recent commits) changed the check's semantics and produces false duplicate counts.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E3",
+            "E4",
+            "E6"
+          ],
+          "next_check": "Review sql/dq_checks.sql and recent repo commits touching dq_checks or scan_events."
+        },
+        {
+          "id": "H4",
+          "statement": "The eta-api TLS certificate expiry notice is part of the same incident.",
+          "status": "open",
+          "failure_domain": "other",
+          "evidence_ids": [
+            "E2"
+          ],
+          "next_check": "Confirm cert expiry is 20 days out with automatic renewal and no dependency on scan_events."
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 150.29,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/dev-06-duplicates",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

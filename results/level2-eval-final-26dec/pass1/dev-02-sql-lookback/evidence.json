@@ -1,0 +1,309 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-14T12:35:00Z\nTelemetry available from 2026-12-11T12:35:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12141030-125\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: row_count_fct\",\n  \"fired_at\": \"2026-12-14T10:30:10Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=row_count_fct}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Data quality check 'row_count_fct' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1798266629.7618682,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12141030-125. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12141019-713] 2026-12-14T10:19:10Z cloudrun/eta-api: TLS certificate expiry notice\n    11 min before the triggering alert; no direct dependency; shares upstream composer/shipment_marts, bq/raw.orders, iam/sa-composer\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1798266629.7622573,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n  - gcp/bigquery (tier 1, managed_service)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1798266629.76265,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T06:30:10Z",
+      "limit": 25
+    },
+    "content": "4 log entries in [2026-12-14T06:30:10Z, 2026-12-14T12:35:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/shipment_marts WARNING: DQ check row_count_fct on mart.fct_shipments FAILED: observed=<n> threshold=<n>  (first 2026-12-14T10:29:10Z, last 2026-12-14T12:28:11Z)\n  x1    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-14T08:55:00Z, last 2026-12-14T08:55:00Z)\nENTRIES (newest 4):\n2026-12-14T08:55:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {\"job\": \"scan-stream\"}\n2026-12-14T10:29:10Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=48.0 threshold=3470  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-14T11:29:42Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=67.0 threshold=3469  {\"run_id\": \"scheduled__2026-12-14T11:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-14T12:28:11Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=79.0 threshold=3466  {\"run_id\": \"scheduled__2026-12-14T12:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1798266629.7722452,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-13T22:30:10Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-13T22:30:10Z, 2026-12-14T12:35:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798266629.77946,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-12T22:30:10Z"
+    },
+    "content": "5 change/audit events in [2026-12-12T22:30:10Z, 2026-12-14T12:35:00Z]:\n2026-12-13T14:47:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T01:35:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T09:31:00Z [commit_merged] repo/data-platform by Tom Okafor <[MASKED:email]>: perf(fct_shipments): parameterise lookback window to cut bytes scanned  details={\"pr\": \"#1187\", \"commit\": \"3e23fb9445f2\"}\n2026-12-14T09:44:29Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-14T10:05:00Z [composer_dags_sync] composer/shipment_marts by cloudbuild@nw-data-prod: Synced dags/ and sql/ to Composer environment bucket (build 4471, commit HEAD of main)",
+    "retrieved_at": 1798266629.7800682,
+    "masked": {
+      "kv_secret": 1,
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-13T10:30:10Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-13T10:30:10Z, 2026-12-14T12:35:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1798266629.7820244,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "repo_show",
+    "args": {
+      "commit": "3e23fb9445f2"
+    },
+    "content": "commit 3e23fb9445f2cf4c3a14a54512063c29b3b1f310\nAuthor: Tom Okafor <[MASKED:email]>\nDate: 2026-12-14T09:30:00+00:00\n\n    perf(fct_shipments): parameterise lookback window to cut bytes scanned\n\n\ndiff --git a/sql/fct_shipments.sql b/sql/fct_shipments.sql\nindex 2fa4d01..591536c 100644\n--- a/sql/fct_shipments.sql\n+++ b/sql/fct_shipments.sql\n@@ -25,4 +25,5 @@ SELECT\n FROM raw.orders o\n LEFT JOIN scans s USING (tracking_id)\n LEFT JOIN raw.customs_manifest m USING (tracking_id)\n-WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 HOUR);\n+-- lookback window (hours) shared with stg_scans\n+WHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 MINUTE);\n",
+    "retrieved_at": 1798266629.8260098,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "path": "sql",
+      "since": "now-72h",
+      "limit": 20
+    },
+    "content": "commit 3e23fb9445f2cf4c3a14a54512063c29b3b1f310\nAuthor: Tom Okafor <[MASKED:email]>\nDate: 2026-12-14T09:30:00+00:00\n\n    perf(fct_shipments): parameterise lookback window to cut bytes scanned\n\n\n sql/fct_shipments.sql | 3 ++-\n 1 file changed, 2 insertions(+), 1 deletion(-)\n",
+    "retrieved_at": 1798266634.524977,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/fct_shipments.sql"
+    },
+    "content": "-- Fact table: one row per shipment\nCREATE OR REPLACE TABLE mart.fct_shipments AS\nWITH scans AS (\n  SELECT\n    tracking_id,\n    MIN(event_ts) AS first_scan_ts,\n    MAX(event_ts) AS last_scan_ts,\n    ARRAY_AGG(event_type ORDER BY event_ts DESC LIMIT 1)[OFFSET(0)] AS last_event_type,\n    MAX(IF(event_type = 'DELIVERED', event_ts, NULL)) AS delivered_ts\n  FROM staging.stg_scans\n  GROUP BY tracking_id\n)\nSELECT\n  o.tracking_id,\n  o.order_id,\n  o.service_level,\n  s.first_scan_ts,\n  s.last_scan_ts,\n  s.last_event_type,\n  s.delivered_ts,\n  o.promised_delivery_ts,\n  s.delivered_ts IS NOT NULL AND s.delivered_ts <= o.promised_delivery_ts AS on_time,\n  m.hs_code,\n  CURRENT_TIMESTAMP() AS updated_at\nFROM raw.orders o\nLEFT JOIN scans s USING (tracking_id)\nLEFT JOIN raw.customs_manifest m USING (tracking_id)\n-- lookback window (hours) shared with stg_scans\nWHERE o.created_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 96 MINUTE);\n",
+    "retrieved_at": 1798266634.5448284,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "get_topology",
+    "args": {
+      "component": "mart.fct_shipments",
+      "depth": 2
+    },
+    "content": "Unknown component 'mart.fct_shipments'. Close matches: ['bq/mart.fct_shipments']",
+    "retrieved_at": 1798266634.5450222,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/stg_scans.sql"
+    },
+    "content": "-- Staging: deduplicated scan events for the last 72h\nCREATE OR REPLACE TABLE staging.stg_scans AS\nSELECT\n  event_id,\n  tracking_id,\n  event_type,\n  event_ts,\n  facility\nFROM raw.scan_events\nWHERE event_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 72 HOUR)\nQUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY ingest_ts DESC) = 1;\n",
+    "retrieved_at": 1798266636.5387166,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/mart.fct_shipments",
+      "depth": 2
+    },
+    "content": "bq/mart.fct_shipments\n  type: bigquery_table\n  tier: 1\n  owner: data-eng\n  description: One row per shipment\n  code/config: sql/fct_shipments.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n  - gcp/bigquery (tier 1, managed_service)\nDOWNSTREAM (dependents / blast radius):\n- cloudrun/eta-api (tier 1, cloud_run_service)",
+    "retrieved_at": 1798266636.539086,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'fct_shipments' AS tbl, COUNT(*) AS rows, MIN(updated_at) AS min_upd, MAX(updated_at) AS max_upd FROM mart.fct_shipments\nUNION ALL SELECT 'raw_orders_24h', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP '2026-12-13T12:00:00Z'\nUNION ALL SELECT 'raw_orders_last96min', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP_SUB(TIMESTAMP '2026-12-14T12:35:00Z', INTERVAL 96 MINUTE)\nUNION ALL SELECT 'raw_orders_last96h', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP_SUB(TIMESTAMP '2026-12-14T12:35:00Z', INTERVAL 96 HOUR)"
+    },
+    "content": "ERROR: CatalogException: Catalog Error: Scalar Function with name timestamp_sub does not exist!\nDid you mean \"to_timestamp\"?\n\nLINE 3: ...', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP_SUB(TIMESTAMP '2026-12-14T12:35:00Z', INTERVAL...\n                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "retrieved_at": 1798266636.5640187,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'fct_shipments' AS tbl, COUNT(*) AS rows, CAST(MIN(updated_at) AS VARCHAR) AS min_upd, CAST(MAX(updated_at) AS VARCHAR) AS max_upd FROM mart.fct_shipments\nUNION ALL SELECT 'raw_orders_24h', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP '2026-12-13 12:00:00'\nUNION ALL SELECT 'raw_orders_last96min', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP '2026-12-14 12:35:00' - INTERVAL 96 MINUTE\nUNION ALL SELECT 'raw_orders_last96h', COUNT(*), NULL, NULL FROM raw.orders WHERE created_ts >= TIMESTAMP '2026-12-14 12:35:00' - INTERVAL 96 HOUR"
+    },
+    "content": "4 row(s)\ntbl | rows | min_upd | max_upd\nfct_shipments | 83 | 2026-12-14 12:24:40 | 2026-12-14 12:24:40\nraw_orders_24h | 880 | None | None\nraw_orders_last96min | 88 | None | None\nraw_orders_last96h | 3459 | None | None",
+    "retrieved_at": 1798266638.5650895,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT check_name, status, CAST(checked_at AS VARCHAR) AS checked_at, CAST(observed_value AS VARCHAR) AS observed, CAST(threshold AS VARCHAR) AS threshold, run_id\nFROM ops.dq_results\nWHERE check_name = 'row_count_fct' AND checked_at >= TIMESTAMP '2026-12-13 00:00:00'\nORDER BY checked_at",
+      "max_rows": 40
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"checked_at\" not found in FROM clause!\nCandidate bindings: \"check_name\", \"observed\", \"threshold\", \"table_name\"\n\nLINE 1: SELECT check_name, status, CAST(checked_at AS VARCHAR) AS checked_at, CAST(observed_value...\n                                        ^^^^^^^^^^",
+    "retrieved_at": 1798266638.5657647,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "describe_table",
+    "args": {
+      "table": "ops.dq_results"
+    },
+    "content": "ops.dq_results: 360 rows\ncolumns:\n  run_ts TIMESTAMP\n  check_name VARCHAR\n  table_name VARCHAR\n  status VARCHAR\n  observed DOUBLE\n  threshold DOUBLE\n  dag_run_id VARCHAR\nschema change history:\n  (none recorded)",
+    "retrieved_at": 1798266639.566427,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "search_logs",
+    "args": {
+      "component": "cloudrun/eta-api",
+      "start": "now-6h",
+      "limit": 15
+    },
+    "content": "0 log entries in [2026-12-14T06:35:00Z, 2026-12-14T12:35:00Z] matching filters. (Unfiltered entries in window: 36; for this component: 0.)",
+    "retrieved_at": 1798266639.5728495,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT CAST(run_ts AS VARCHAR) AS run_ts, status, observed, threshold, dag_run_id\nFROM ops.dq_results\nWHERE check_name = 'row_count_fct' AND run_ts >= TIMESTAMP '2026-12-13 12:00:00'\nORDER BY run_ts",
+      "max_rows": 40
+    },
+    "content": "25 row(s)\nrun_ts | status | observed | threshold | dag_run_id\n2026-12-13 12:28:27 | PASS | 3487.0 | 3486.0 | scheduled__2026-12-13T12:15:00Z\n2026-12-13 13:29:45 | PASS | 3466.0 | 3487.0 | scheduled__2026-12-13T13:15:00Z\n2026-12-13 14:28:43 | PASS | 3458.0 | 3487.0 | scheduled__2026-12-13T14:15:00Z\n2026-12-13 15:30:16 | PASS | 3449.0 | 3487.0 | scheduled__2026-12-13T15:15:00Z\n2026-12-13 16:29:14 | PASS | 3430.0 | 3487.0 | scheduled__2026-12-13T16:15:00Z\n2026-12-13 17:29:25 | PASS | 3431.0 | 3487.0 | scheduled__2026-12-13T17:15:00Z\n2026-12-13 18:28:02 | PASS | 3415.0 | 3487.0 | scheduled__2026-12-13T18:15:00Z\n2026-12-13 19:29:04 | PASS | 3424.0 | 3487.0 | scheduled__2026-12-13T19:15:00Z\n2026-12-13 20:29:48 | PASS | 3435.0 | 3487.0 | scheduled__2026-12-13T20:15:00Z\n2026-12-13 21:28:54 | PASS | 3425.0 | 3487.0 | scheduled__2026-12-13T21:15:00Z\n2026-12-13 22:28:22 | PASS | 3431.0 | 3487.0 | scheduled__2026-12-13T22:15:00Z\n2026-12-13 23:28:12 | PASS | 3428.0 | 3487.0 | scheduled__2026-12-13T23:15:00Z\n2026-12-14 00:28:51 | PASS | 3433.0 | 3487.0 | scheduled__2026-12-14T00:15:00Z\n2026-12-14 01:29:20 | PASS | 3428.0 | 3480.0 | scheduled__2026-12-14T01:15:00Z\n2026-12-14 02:29:18 | PASS | 3428.0 | 3479.0 | scheduled__2026-12-14T02:15:00Z\n2026-12-14 03:28:12 | PASS | 3437.0 | 3478.0 | scheduled__2026-12-14T03:15:00Z\n2026-12-14 04:27:12 | PASS | 3443.0 | 3477.0 | scheduled__2026-12-14T04:15:00Z\n2026-12-14 05:28:31 | PASS | 3444.0 | 3475.0 | scheduled__2026-12-14T05:15:00Z\n2026-12-14 06:28:13 | PASS | 3437.0 | 3475.0 | scheduled__2026-12-14T06:15:00Z\n2026-12-14 07:29:09 | PASS | 3441.0 | 3474.0 | scheduled__2026-12-14T07:15:00Z\n2026-12-14 08:28:16 | PASS | 3449.0 | 3474.0 | scheduled__2026-12-14T08:15:00Z\n2026-12-14 09:30:13 | PASS | 3465.0 | 3471.0 | scheduled__2026-12-14T09:15:00Z\n2026-12-14 10:29:10 | FAIL | 48.0 | 3470.0 | scheduled__2026-12-14T10:15:00Z\n2026-12-14 11:29:42 | FAIL | 67.0 | 3469.0 | scheduled__2026-12-14T11:15:00Z\n2026-12-14 12:28:11 | FAIL | 79.0 | 3466.0 | scheduled__2026-12-14T12:15:00Z",
+    "retrieved_at": 1798266641.3430629,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "search_logs",
+    "args": {
+      "contains": "eta|shipment|not found|404",
+      "start": "now-6h",
+      "limit": 15
+    },
+    "content": "3 log entries in [2026-12-14T06:35:00Z, 2026-12-14T12:35:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/shipment_marts WARNING: DQ check row_count_fct on mart.fct_shipments FAILED: observed=<n> threshold=<n>  (first 2026-12-14T10:29:10Z, last 2026-12-14T12:28:11Z)\nENTRIES (newest 3):\n2026-12-14T10:29:10Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=48.0 threshold=3470  {\"run_id\": \"scheduled__2026-12-14T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-14T11:29:42Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=67.0 threshold=3469  {\"run_id\": \"scheduled__2026-12-14T11:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-14T12:28:11Z WARNING composer/shipment_marts: DQ check row_count_fct on mart.fct_shipments FAILED: observed=79.0 threshold=3466  {\"run_id\": \"scheduled__2026-12-14T12:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1798266641.3460429,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/shipment_marts.py"
+    },
+    "content": "\"\"\"Hourly shipment marts DAG (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator\n\ndefault_args = {\"retries\": 2, \"retry_delay\": timedelta(minutes=2), \"owner\": \"data-eng\"}\n\nwith DAG(\n    dag_id=\"shipment_marts\",\n    schedule=\"15 * * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n    default_args=default_args,\n    sla_miss_callback=None,\n) as dag:\n    def bq(task_id, sql_file):\n        return BigQueryInsertJobOperator(\n            task_id=task_id,\n            gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer\n            configuration={\"query\": {\"query\": \"{% include '\" + sql_file + \"' %}\", \"useLegacySql\": False}},\n            location=\"us-central1\",\n        )\n\n    stg_scans = bq(\"stg_scans\", \"sql/stg_scans.sql\")\n    fct = bq(\"fct_shipments\", \"sql/fct_shipments.sql\")\n    kpis = bq(\"agg_delivery_kpis\", \"sql/agg_delivery_kpis.sql\")\n    dq = bq(\"dq_checks\", \"sql/dq_checks.sql\")\n    publish = bq(\"publish_kpis\", \"sql/publish_kpis.sql\")\n\n    stg_scans >> fct >> kpis >> dq >> publish\n",
+    "retrieved_at": 1798266667.671631,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/agg_delivery_kpis.sql"
+    },
+    "content": "-- Hourly delivery KPIs consumed by the On-Time Delivery dashboard\nINSERT INTO mart.delivery_kpis\nSELECT\n  TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR) AS kpi_hour,\n  COUNT(*) AS shipments,\n  COUNTIF(delivered_ts IS NOT NULL) AS delivered,\n  SAFE_DIVIDE(COUNTIF(on_time), COUNTIF(delivered_ts IS NOT NULL)) AS on_time_rate,\n  AVG(TIMESTAMP_DIFF(delivered_ts, first_scan_ts, MINUTE)) / 60 AS avg_transit_hours,\n  CURRENT_TIMESTAMP() AS computed_at\nFROM mart.fct_shipments;\n",
+    "retrieved_at": 1798266667.6920488,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1798266667.7213469,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "repo_log",
+    "args": {
+      "path": "sql/fct_shipments.sql",
+      "limit": 10
+    },
+    "content": "commit 3e23fb9445f2cf4c3a14a54512063c29b3b1f310\nAuthor: Tom Okafor <[MASKED:email]>\nDate: 2026-12-14T09:30:00+00:00\n\n    perf(fct_shipments): parameterise lookback window to cut bytes scanned\n\n\n sql/fct_shipments.sql | 3 ++-\n 1 file changed, 2 insertions(+), 1 deletion(-)\ncommit b190cdc4044afa6eb684367866c0049896c8bbb8\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-11-01T12:35:00+00:00\n\n    Initial import of data-platform monorepo\n\n\n sql/fct_shipments.sql | 28 ++++++++++++++++++++++++++++\n 1 file changed, 28 insertions(+)\n",
+    "retrieved_at": 1798266667.7824113,
+    "masked": {
+      "email": 2
+    },
+    "flags": []
+  },
+  {
+    "id": "E25",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/publish_kpis.sql"
+    },
+    "content": "-- Publish latest KPI snapshot for the eta-api and Looker\nCREATE OR REPLACE VIEW mart.delivery_kpis_latest AS\nSELECT * FROM mart.delivery_kpis QUALIFY ROW_NUMBER() OVER (ORDER BY kpi_hour DESC) = 1;\n",
+    "retrieved_at": 1798266670.8740122,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E26",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT CAST(kpi_hour AS VARCHAR) AS kpi_hour, shipments, delivered, CAST(on_time_rate AS VARCHAR) AS on_time_rate, CAST(computed_at AS VARCHAR) AS computed_at\nFROM mart.delivery_kpis\nWHERE kpi_hour >= TIMESTAMP '2026-12-14 06:00:00'\nORDER BY kpi_hour"
+    },
+    "content": "7 row(s)\nkpi_hour | shipments | delivered | on_time_rate | computed_at\n2026-12-14 06:00:00 | 3437 | 2337 | 0.8887 | 2026-12-14 06:26:34\n2026-12-14 07:00:00 | 3441 | 2354 | 0.8887 | 2026-12-14 07:27:48\n2026-12-14 08:00:00 | 3448 | 2365 | 0.8875 | 2026-12-14 08:26:22\n2026-12-14 09:00:00 | 3464 | 2380 | 0.887 | 2026-12-14 09:28:45\n2026-12-14 10:00:00 | 48 | 0 | 0.0 | 2026-12-14 10:27:39\n2026-12-14 11:00:00 | 65 | 0 | 0.0 | 2026-12-14 11:28:09\n2026-12-14 12:00:00 | 78 | 0 | 0.0 | 2026-12-14 12:26:42",
+    "retrieved_at": 1798266670.879587,
+    "masked": {},
+    "flags": []
+  }
+]

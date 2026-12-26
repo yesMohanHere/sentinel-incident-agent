@@ -1,0 +1,627 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "bq/raw.meter_reads stopped receiving hourly meter reads: freshness rose from a ~28 min baseline to 273 min by 09:40Z, the hourly meter_hourly.pull_reads task failed on the 06:00, 07:00, 08:00 and 09:00Z runs with TLS certificate verification errors, and all three regions still end at read_hour 04:00Z.",
+    "why": "The on-prem meter head-end's TLS certificate was moved to the new Meridian Internal Root 2026 chain at 05:58Z, but dataproc/meter-reads-pull still pins the old CA bundle certs/meridian-root-2016.pem, so every pull_reads call fails certificate verification and no hourly reads are loaded.",
+    "what_to_change": "Point the meter-reads-pull job at the new root CA bundle (certs/meridian-root-2026.pem) in config/meter_reads.yaml, redeploy the job, then backfill the missing read hours 05:00Z through 08:00Z one run per hour.",
+    "action_type": "config_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.9
+    }
+  },
+  "incident": {
+    "alert_id": "MTR-1220-0650",
+    "policy": "raw.meter_reads freshness above 90 minutes",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-20T06:50:00Z",
+    "world": "meridian-meter-reads",
+    "investigated_at_world_time": "2026-12-20T09:40:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "Freshness was still climbing at the investigation clock (273 min at 09:40Z), the hourly pull has failed on every run since 06:00Z, and raw.meter_reads still holds no reads after the 04:00Z hour, so the missing hours have not been made good.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=273.00 at 2026-12-20T09:40:00Z"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "meter_hourly.pull_reads failed: 4"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "north | 2026-12-20 04:00:00+00:00 | 2026-12-20 05:07:00+00:00 | 5"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The alerting metric really crossed its threshold and the condition is still active: the pull job cannot authenticate to the head-end, no hourly loads have landed since the 04:00Z hour, and the tier-1 day-ahead forecast built from this table at 11:00Z is at risk. Someone must act (update the pinned CA bundle and backfill).",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 103.0"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate')))"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "The day-ahead load forecast is built from this table at 11:00Z."
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "bq/raw.meter_reads stopped receiving hourly meter reads: freshness rose from a ~28 min baseline to 273 min by 09:40Z, the hourly meter_hourly.pull_reads task failed on the 06:00, 07:00, 08:00 and 09:00Z runs with TLS certificate verification errors, and all three regions still end at read_hour 04:00Z.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 14; first at 2026-12-20T07:30:00Z value=143.00"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "start=2026-12-20T06:17:00Z | end=2026-12-20T06:17:24Z | dag_id=meter_hourly | task_id=pull_reads"
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "south | 2026-12-20 04:00:00+00:00 | 2026-12-20 05:07:00+00:00 | 5"
+      }
+    ]
+  },
+  "related_alerts": [],
+  "first_affected_component": "dataproc/meter-reads-pull",
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "severity_rationale": "A tier-1 table with a 90-minute per-hour SLA has been stale for roughly 5 hours (approx. 04:00Z hour onward), breaching SLA, and the tier-1 day-ahead load forecast that feeds app/market-bidding is built from it at 11:00Z. No data is lost (the head-end keeps 7 days of reads) and no external customer-facing wrong data has been observed yet, so SEV2 rather than SEV1.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: each hour loaded within 90 minutes"
+    },
+    {
+      "evidence_id": "E1",
+      "quote": "The day-ahead load forecast is built from this table at 11:00Z."
+    },
+    {
+      "evidence_id": "E11",
+      "quote": "the head-end keeps 7 days of reads."
+    }
+  ],
+  "affected_components": [
+    "dataproc/meter-reads-pull",
+    "bq/raw.meter_reads",
+    "bq/ops.load_forecast",
+    "app/market-bidding"
+  ],
+  "impact": "No meter reads have been loaded for the 05:00Z hour onward (last loaded read_hour 04:00Z at 05:07Z), so raw.meter_reads is stale beyond its 90-minute SLA and the 11:00Z day-ahead load forecast will be built on stale reads unless the pull is fixed first. The missing hours are recoverable because the head-end retains 7 days of reads; nothing has been lost or duplicated so far.",
+  "impact_citations": [
+    {
+      "evidence_id": "E14",
+      "quote": "west | 2026-12-20 04:00:00+00:00 | 2026-12-20 05:07:00+00:00 | 5"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- bq/ops.load_forecast (tier 1, bigquery_table)"
+    },
+    {
+      "evidence_id": "E11",
+      "quote": "the head-end keeps 7 days of reads."
+    }
+  ],
+  "root_cause": {
+    "summary": "The on-prem meter head-end's TLS certificate was moved to the new Meridian Internal Root 2026 chain at 05:58Z, but dataproc/meter-reads-pull still pins the old CA bundle certs/meridian-root-2016.pem, so every pull_reads call fails certificate verification and no hourly reads are loaded.",
+    "component": "onprem/meter-headend",
+    "trigger": "PKI-311 certificate rotation: head-end TLS certificate replaced at 2026-12-20T05:58:00Z (new chain under Meridian Internal Root 2026)",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E5",
+        "quote": "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate')))"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "ca_bundle: certs/meridian-root-2016.pem"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "HEAD:config/meter_reads.yaml:6:  ca_bundle: certs/meridian-root-2016.pem"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "2026-12-20T05:58:00Z [certificate_rotation] onprem/meter-headend by grid-it-automation: Head-end TLS certificate replaced; new chain under Meridian Internal Root 2026"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Clients that pin the old root must add certs/meridian-root-2026.pem before their server is moved."
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "2026-12-20T06:05:21Z ERROR   dataproc/meter-reads-pull: pull_reads (try 1/3): SSLError"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "PKI-311 rotates the head-end server certificate to the Meridian Internal Root 2026 chain at 05:58Z; metering-data never confirmed it had added the new root.",
+      "at": "2026-12-20T05:58:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "2026-12-20T05:58:00Z [certificate_rotation] onprem/meter-headend by grid-it-automation"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "Confirmed ready: billing-gateway. No reply yet: metering-data."
+        }
+      ]
+    },
+    {
+      "step": "dataproc/meter-reads-pull still pins the 2016 root bundle, so its first pull after the rotation fails TLS verification.",
+      "at": "2026-12-20T06:05:21Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "ca_bundle: certs/meridian-root-2016.pem"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "2026-12-20T06:05:21Z ERROR   dataproc/meter-reads-pull: pull_reads (try 1/3): SSLError"
+        }
+      ]
+    },
+    {
+      "step": "All three retries fail and the hourly meter_hourly.pull_reads task fails for the 06:00Z run and every run after it.",
+      "at": "2026-12-20T06:17:00Z",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "meter_hourly.pull_reads failed: 4"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "x12   dataproc/meter-reads-pull ERROR: pull_reads (try <n>/<n>): SSLError"
+        }
+      ]
+    },
+    {
+      "step": "No new rows land in raw.meter_reads, so table freshness climbs past the 90-minute threshold and the alert fires.",
+      "at": "2026-12-20T06:50:00Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "2026-12-20T06:50:00Z 103.00"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "\"condition\": \"value > 90 for 10 minutes\""
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "north | 2026-12-20 04:00:00+00:00 | 2026-12-20 05:07:00+00:00 | 5"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-20T05:05:00Z",
+      "event": "Last successful head-end pull (hour 04:00Z, 3 regions)",
+      "evidence_id": "E12",
+      "quote": "2026-12-20T05:05:00Z INFO    dataproc/meter-reads-pull: GET /v2/reads hour=2026-12-20T04:00:00Z -> 200, 3 regions"
+    },
+    {
+      "at": "2026-12-20T05:07:00Z",
+      "event": "Last rows written to raw.meter_reads",
+      "evidence_id": "E12",
+      "quote": "2026-12-20T05:07:00Z INFO    dataproc/meter-reads-pull: Wrote 3 rows to raw.meter_reads"
+    },
+    {
+      "at": "2026-12-20T05:58:00Z",
+      "event": "Head-end TLS certificate replaced with the Meridian Internal Root 2026 chain (PKI-311)",
+      "evidence_id": "E7",
+      "quote": "2026-12-20T05:58:00Z [certificate_rotation] onprem/meter-headend by grid-it-automation: Head-end TLS certificate replaced; new chain under Meridian Internal Root 2026"
+    },
+    {
+      "at": "2026-12-20T06:05:21Z",
+      "event": "First pull_reads TLS verification failure",
+      "evidence_id": "E12",
+      "quote": "2026-12-20T06:05:21Z ERROR   dataproc/meter-reads-pull: pull_reads (try 1/3): SSLError"
+    },
+    {
+      "at": "2026-12-20T06:50:00Z",
+      "event": "Freshness alert fires at 103 minutes",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-20T06:50:00Z\""
+    },
+    {
+      "at": "2026-12-20T09:17:00Z",
+      "event": "Latest failed pull_reads run (09:00Z scheduled run, try 3)",
+      "evidence_id": "E6",
+      "quote": "start=2026-12-20T09:17:00Z | end=2026-12-20T09:17:24Z | dag_id=meter_hourly | task_id=pull_reads"
+    },
+    {
+      "at": "2026-12-20T09:40:00Z",
+      "event": "Freshness still rising, 273 minutes at the investigation clock",
+      "evidence_id": "E4",
+      "quote": "last=273.00 at 2026-12-20T09:40:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Head-end certificate rotation to the 2026 root left our pull job pinning the 2016 CA bundle, breaking TLS verification.",
+      "verdict": "supported",
+      "reason": "Rotation at 05:58Z precedes the first TLS failure at 06:05Z; the config still pins meridian-root-2016.pem while billing-gateway already uses the 2026 bundle; PKI-311 names metering-data as not confirmed ready.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "2026-12-20T05:58:00Z [certificate_rotation] onprem/meter-headend by grid-it-automation"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "HEAD:config/meter_reads.yaml:6:  ca_bundle: certs/meridian-root-2016.pem"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "No reply yet: metering-data."
+        }
+      ]
+    },
+    {
+      "hypothesis": "Cloud Interconnect packet loss in europe-west4 (05:30-08:10Z) broke connectivity to the head-end.",
+      "verdict": "refuted",
+      "reason": "The errors are TLS certificate verification failures, not timeouts or packet loss, and they continue after the Interconnect event resolved at 08:10Z.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "[RESOLVED] Google Cloud / Cloud Interconnect (europe-west4) 2026-12-20T05:30:00Z -> 2026-12-20T08:10:00Z"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate')))"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The 2026-12-19 deploy of meter-reads-pull 1.18 (executor memory 3g->4g) introduced a defect.",
+      "verdict": "refuted",
+      "reason": "The diff only changes spark executor memory, and the job pulled successfully at 05:05Z, about 14 hours after the deploy.",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "-  executor_memory: 3g"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "2026-12-20T05:05:00Z INFO    dataproc/meter-reads-pull: GET /v2/reads hour=2026-12-20T04:00:00Z -> 200, 3 regions"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The head-end API itself is down or erroring (vendor outage).",
+      "verdict": "refuted",
+      "reason": "The failure is our client rejecting the server chain ('unable to get local issuer certificate'), not a 5xx/timeout from the head-end, and billing-gateway on the 2026 bundle is unaffected.",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "unable to get local issuer certificate"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "HEAD:config/billing_gateway.yaml:2:  ca_bundle: certs/meridian-root-2026.pem"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The rotation event, the pinned old CA bundle in config, the exact TLS verification error, the failed hourly runs and the stale table rows all line up in time and mechanism; competing causes (Interconnect, deploy, vendor outage) are each contradicted by evidence."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "config_change",
+    "summary": "Point the meter-reads-pull job at the new root CA bundle (certs/meridian-root-2026.pem) in config/meter_reads.yaml, redeploy the job, then backfill the missing read hours 05:00Z through 08:00Z one run per hour.",
+    "rationale": "The head-end server certificate was moved to the Meridian Internal Root 2026 chain at 05:58Z under PKI-311, but the pull job still verifies TLS against the 2016 root, so every pull_reads call fails certificate verification and no hourly reads land. Switching the pinned bundle to the 2026 root that already exists in the repo and is already used by billing-gateway restores trust in the head-end's current certificate; the rotation itself is required (the 2016 root expires 2027-01-15) and must not be reverted. The missed hours are then recovered by re-pulling them, since the head-end retains 7 days of reads.",
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "ca_bundle: certs/meridian-root-2016.pem"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "HEAD:config/billing_gateway.yaml:2:  ca_bundle: certs/meridian-root-2026.pem"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Clients that pin the old root must add certs/meridian-root-2026.pem before their server is moved."
+      }
+    ],
+    "component": "dataproc/meter-reads-pull",
+    "changes": [
+      {
+        "path": "config/meter_reads.yaml",
+        "before": "  ca_bundle: certs/meridian-root-2016.pem",
+        "after": "  ca_bundle: certs/meridian-root-2026.pem",
+        "explanation": "Verify the head-end's new certificate against the Meridian Internal Root 2026 bundle instead of the retired 2016 root; the 2026 bundle already exists in certs/ and is used by config/billing_gateway.yaml."
+      }
+    ],
+    "no_patch_reason": "",
+    "steps": [
+      "Confirm the head-end is serving the 2026 chain (PKI-311 rotation at 05:58Z) and that certs/meridian-root-2026.pem in the repo is the current root; do not restore the 2016 bundle.",
+      "Apply the one-line change to config/meter_reads.yaml and redeploy/sync dataproc/meter-reads-pull so the job loads the new config.",
+      "Run one manual pull for a single missing hour (05:00Z) and confirm in the job logs 'GET /v2/reads hour=... -> 200, 3 regions' and 'Wrote 3 rows to raw.meter_reads'.",
+      "Check SELECT read_hour, count(*) FROM raw.meter_reads GROUP BY 1 for the hours 05:00Z-08:00Z; skip any hour already present, then backfill the missing hours in order, one run per hour with the hour passed explicitly (do not blindly re-run the four failed DAG runs, since the write step's idempotency is unverified).",
+      "After the backfill, confirm raw.meter_reads has exactly 3 rows (one per region) for every hour from 05:00Z onward and that table freshness has returned toward the ~28 min baseline.",
+      "If the backfill does not complete before 11:00Z, repeat the day-ahead forecast run (ops.load_forecast) after the reads land so it is not built on stale data."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "escalate",
+        "description": "Close the PKI-311 loop with grid-it: metering-data never confirmed it had added the 2026 root, so other pinned clients may be caught by the same rotation."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Make the raw.meter_reads write idempotent on (read_hour, region) so a repeated or backfilled run cannot duplicate rows."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Alert on meter_hourly.pull_reads task failure directly, not only on table freshness, which took ~45 minutes to fire after the first failure."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The head-end is still serving an intermediate chain not rooted in the 2026 bundle, so the pull keeps failing with a different TLS error.",
+        "likelihood": "low",
+        "mitigation": "Test one manual pull for 05:00Z before backfilling; if it fails, escalate to grid-it/PKI rather than restoring the 2016 bundle."
+      },
+      {
+        "risk": "Backfilling by re-running the failed DAG runs duplicates rows if the write step appends, or writes the current hour if the DAG derives the hour from the current time.",
+        "likelihood": "medium",
+        "mitigation": "Run one pull per missing hour with the hour passed explicitly, and check row counts per read_hour (expect 3) before and after each run."
+      },
+      {
+        "risk": "The 11:00Z day-ahead forecast is built from raw.meter_reads before the backfill lands.",
+        "likelihood": "medium",
+        "mitigation": "Prioritise the backfill before 11:00Z; if it slips, repeat the forecast run after the reads are loaded."
+      }
+    ],
+    "impacted_components": [
+      "dataproc/meter-reads-pull",
+      "bq/raw.meter_reads",
+      "bq/ops.load_forecast",
+      "app/market-bidding"
+    ],
+    "impact": "Restores hourly meter reads into raw.meter_reads for the 05:00Z-08:00Z hours and onward, bringing table freshness back under the 90-minute SLA and letting the 11:00Z day-ahead load forecast be built on current reads. Without it, the pull keeps failing TLS verification, the table stays stale, and the forecast and downstream market bidding run on stale data.",
+    "validation": [
+      {
+        "check": "Job logs for the manual 05:00Z pull",
+        "expected": "GET /v2/reads hour=2026-12-20T05:00:00Z -> 200, 3 regions and Wrote 3 rows to raw.meter_reads"
+      },
+      {
+        "check": "SELECT read_hour, count(*) FROM raw.meter_reads WHERE read_hour >= '2026-12-20 05:00:00+00:00' GROUP BY 1",
+        "expected": "3 rows for each hour 05:00Z, 06:00Z, 07:00Z, 08:00Z (and later hours as they land)"
+      },
+      {
+        "check": "custom.googleapis.com/table/freshness_minutes for bq/raw.meter_reads",
+        "expected": "Falls from 273 min back toward the ~28 min baseline and stays below 90"
+      },
+      {
+        "check": "meter_hourly.pull_reads task status on the next scheduled run",
+        "expected": "Succeeds instead of failing with SSLCertVerificationError"
+      }
+    ],
+    "rollback": {
+      "how": "Revert config/meter_reads.yaml to ca_bundle: certs/meridian-root-2016.pem and redeploy dataproc/meter-reads-pull.",
+      "when": "The pull fails with a TLS error other than the old 'unable to get local issuer certificate' after the change, indicating the head-end chain is not under the 2026 root; escalate to grid-it/PKI instead of leaving the job broken."
+    },
+    "alternatives": [
+      {
+        "option": "Disable TLS verification on the pull (verify=False)",
+        "why_not": "Removes the check that protects the meter data path and does not address the rotated certificate; unacceptable for production."
+      },
+      {
+        "option": "Restore the 2016 root bundle or ask grid-it to roll the head-end back",
+        "why_not": "The 2016 root expires 2027-01-15 and the rotation is a required PKI change; reverting would only postpone the failure."
+      },
+      {
+        "option": "Raise the freshness threshold or add retries",
+        "why_not": "The data is genuinely missing; a threshold or retry change hides the symptom without loading any reads."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm the head-end is serving the Meridian Internal Root 2026 chain (PKI-311 rotation at 05:58Z) and that certs/meridian-root-2026.pem is the current root.",
+      "Confirm the write step of the pull is safe to run once per missing hour (row counts per read_hour before and after), since the DAG definition and write code were not fully visible."
+    ],
+    "patch": "--- a/config/meter_reads.yaml\n+++ b/config/meter_reads.yaml\n@@ -3,7 +3,7 @@\n   base_url: https://headend.grid.meridian.internal:8443\n   path: /v2/reads\n   timeout_s: 30\n-  ca_bundle: certs/meridian-root-2016.pem\n+  ca_bundle: certs/meridian-root-2026.pem\n spark:\n   executor_memory: 4g\n   executor_instances: 4\n",
+    "owner": "metering-data",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.follow_ups[2].description: 45"
+      ],
+      "reviewer_notes": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "auth_permissions_connectivity",
+    "gcp_service",
+    "application_code_defect",
+    "api_dependency"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798267626.8429277,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Head-end TLS certificate was rotated at 05:58Z to a new chain (Meridian Internal Root 2026) while the pull job still pins the old CA bundle (certs/meridian-root-2016.pem), so every pull_reads attempt fails TLS verification and raw.meter_reads stops receiving hourly loads.",
+          "status": "open",
+          "failure_domain": "auth_permissions_connectivity",
+          "evidence_ids": [
+            "E5",
+            "E6",
+            "E7",
+            "E9"
+          ],
+          "next_check": "Confirm the pinned ca_bundle in config/meter_reads.yaml at HEAD and read ticket PKI-311 for the rotation scope; confirm no successful loads since 06:00Z."
+        },
+        {
+          "id": "H2",
+          "statement": "The Cloud Interconnect packet loss in europe-west4 (05:30-08:10Z) broke connectivity to the on-prem head-end and caused the missing loads.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "evidence_ids": [
+            "E8",
+            "E5"
+          ],
+          "next_check": "Check whether errors are TLS verification failures rather than timeouts/packet loss, and whether failures persist after the Interconnect incident resolved at 08:10Z."
+        },
+        {
+          "id": "H3",
+          "statement": "The 2026-12-19 deploy of meter-reads-pull 1.18 (executor memory 3g->4g, commit b404e128) introduced a code/config defect that broke the pull.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E7",
+            "E9"
+          ],
+          "next_check": "Verify the diff only changes spark executor memory and that the job ran successfully for ~14 hours after the deploy before failing."
+        },
+        {
+          "id": "H4",
+          "statement": "The upstream head-end API itself is down or returning errors (vendor outage) rather than a trust-chain mismatch on our side.",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "evidence_ids": [
+            "E5"
+          ],
+          "next_check": "Look for 5xx/timeout/429 patterns or vendor status notices; a CERTIFICATE_VERIFY_FAILED with 'unable to get local issuer certificate' points to our trust store, not vendor availability."
+        }
+      ]
+    },
+    {
+      "t": 1798267634.2920508,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E5",
+            "E6",
+            "E7",
+            "E10",
+            "E11",
+            "E12",
+            "E14",
+            "E15"
+          ],
+          "failure_domain": "auth_permissions_connectivity",
+          "id": "H1",
+          "statement": "Head-end TLS cert was rotated to the Meridian Internal Root 2026 chain at 05:58Z (PKI-311) while dataproc/meter-reads-pull still pins certs/meridian-root-2016.pem, so every pull_reads attempt fails CERTIFICATE_VERIFY_FAILED and raw.meter_reads has had no new hourly loads since the 04:00Z hour (loaded 05:07Z).",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E5",
+            "E6",
+            "E8",
+            "E12"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H2",
+          "statement": "Cloud Interconnect packet loss in europe-west4 (05:30-08:10Z) caused the missing loads.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E7",
+            "E9",
+            "E12"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H3",
+          "statement": "Deploy of meter-reads-pull 1.18 (executor memory 3g->4g) broke the pull.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E5",
+            "E12"
+          ],
+          "failure_domain": "api_dependency",
+          "id": "H4",
+          "statement": "The head-end API itself is down or erroring (vendor outage).",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 231.72,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "examples/meridian-meter-reads",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

@@ -1,14 +1,17 @@
 # Sentinel: incident intelligence agent for data platforms
 
-IITM FedEx SMART Center Hackathon ("Self-Healing Platform"), Level 1: **detection and root-cause diagnosis**.
+IITM FedEx SMART Center Hackathon ("Self-Healing Platform"), Levels 1 and 2: **detection, root-cause diagnosis and a
+recommended fix that stops at a human approval gate**.
 Team **404 Found**.
 
 Sentinel takes one abnormal signal from a data platform and, with no human digging, works out whether it is a real
 incident, what went wrong, where, why and how sure it is. It hands an on-call engineer a diagnosis in which **every
-claim is backed by a verified quote from evidence it actually retrieved**. It is an advisor, never an operator: every
-tool is read-only by construction.
+claim is backed by a verified quote from evidence it actually retrieved**. It then recommends a fix, with the exact change,
+risks, impact, validation and rollback, checks it in code and stops for a person to approve, reject or send back. It is an
+advisor, never an operator: every tool is read-only by construction, and there is no command that applies a change.
 
 **Design document:** [PDF](docs/design.pdf) · [Markdown](docs/design.md)
+**Live demo script:** [docs/demo.md](docs/demo.md)
 
 ## Quick start
 
@@ -26,7 +29,7 @@ skips the model; `./setup.sh --incident <bundle>` investigates another bundle.
 
 | Option | How | Speed and cost |
 |---|---|---|
-| DeepSeek V4.1 Flash via Sarvam AI (default, used for our results) | `export SARVAM_API_KEY=...` | ~35 s, ~₹0.8 per incident |
+| DeepSeek V4.1 Flash via Sarvam AI (default, used for our results) | `export SARVAM_API_KEY=...` | ~60 s, ~₹1.4 per incident |
 | DeepSeek API directly | `export DEEPSEEK_API_KEY=...` | similar |
 | Qwen3 8B, local and fully offline (no key, no data leaves the machine) | `ollama pull qwen3:8b`, then run `ollama serve` | ~5-9 min per incident on an 8 GB GPU |
 
@@ -39,9 +42,10 @@ The same steps by hand:
 uv sync                                                 # install dependencies
 uv run sentinel generate                                # build the 17 simulated incident worlds (~1.5 min)
 uv run sentinel validate examples/kestrel-fx-revenue    # check an incident bundle (no model call)
-uv run sentinel investigate examples/kestrel-fx-revenue # investigate one alert (~30 s)
+uv run sentinel investigate examples/kestrel-fx-revenue # investigate one alert (~1 min)
 uv run sentinel investigate worlds/dev-03-iam           # a simulated incident
 uv run sentinel eval --split heldout                    # run + score the held-out incidents
+uv run sentinel eval --split examples                   # run + score the four hand-written incidents
 ```
 
 ## Investigating your own incident
@@ -72,21 +76,60 @@ records this.
 **Offline tuning (optional):** with an 8 GB GPU, `scripts/ollama-serve.sh &` starts Ollama with flash attention and an
 8-bit KV cache (about 2× faster). Then `export SENTINEL_OLLAMA_HOST=http://127.0.0.1:11435`.
 
-Each investigation writes a diagnosis package to `runs/<world>-<time>/`:
+Each investigation writes an approval package to `runs/<world>-<time>/`:
 
 | File | Contents |
 |---|---|
-| `diagnosis.json` | machine-readable diagnosis: verdict, symptom, related alerts, first affected component, failure domain, severity, root cause, causal chain, timeline, hypotheses, confidence, missing evidence, security notes, validation result |
-| `diagnosis.md` | the same, human readable, with the cited quotes |
+| `approval_package.json` | machine-readable package: summary, diagnosis, recommendation with patch, checks, and the gate record |
+| `approval_package.md`, `approval_package.html` | the same for people: a one-screen summary first (what broke, why, what to change, confidence), then the detail with links to the evidence |
 | `evidence.json` | every tool result the agent saw (masked), numbered E1..En |
-| `trace.jsonl` | full reasoning trace: model reasoning per turn, tool calls, hypotheses updates, validation attempts, security events, tokens |
+| `trace.jsonl` | full reasoning trace: model reasoning per turn, tool calls, hypotheses updates, validation attempts, fix checks, security events, tokens, the human decision |
 | `usage.json` | model, version/digest, seed, token and tool-call totals, external services |
+
+## Reviewing a package
+
+```bash
+uv run sentinel review runs                       # local page at http://127.0.0.1:8765: read, approve, reject or send back
+uv run sentinel decide runs/<run> approve --by "Your name"
+uv run sentinel decide runs/<run> reject --by "Your name" --note "why"
+uv run sentinel decide runs/<run> investigate --by "Your name" --note "what to look at"
+uv run sentinel resume runs/<run>                 # after sending back: investigates again, writes runs/<run>-r2
+```
+
+* Every package starts as **pending approval**. A decision needs a name, and a reason unless it is an approval. It is
+  recorded once, with a hash of the content that was reviewed.
+* **Approved** means an engineer may make the change. Sentinel has no "applied" state and no code that applies a change.
+* A package that is **sent back** starts a new investigation from the evidence already collected plus the reviewer's note,
+  and comes back to the gate as a new revision. The earlier revision is kept.
+* The page listens on this machine only. It uses the Python standard library and loads nothing from the network.
 
 To follow a run live, start `bash scripts/watch-trace.sh runs/demo` in a second terminal (needs `jq`), then investigate with `--out runs/demo`.
 
 Other commands: `sentinel playbooks`, `sentinel scenarios`, `sentinel tool <bundle> <tool> '<json args>'` (call a tool without the LLM).
 
 ## Results
+
+**Level 2 (diagnosis and recommended fix):** 17 simulated and four hand-written incidents, three times each (63 runs, 26 December 2026, the
+submitted version, DeepSeek V4.1 Flash via Sarvam AI). About 57 s and ₹1.35 per incident.
+
+| | Diagnosis | Recommendation |
+|---|---|---|
+| Simulated (51 runs) | 0.979 | 0.985 |
+| Hand-written (12 runs) | 1.000 | 1.000 |
+
+The component and the key fact were right in 51/51 simulated runs and the verdict in 50/51; both prompt injections were resisted 6/6.
+
+**Scores alone were not enough.** A first evaluation scored just as high, but reading its packages showed that 22 of 45 recommendations for real simulated
+incidents repeated jobs in a way that writes duplicate rows. Code now finds such jobs, tells the model and warns the reviewer, and the final evaluation has 1 of
+45. Known weak spots: the renamed-column incident (one of three patches changes nothing, one is incomplete) and one self-healed restart called a real incident.
+Details: `results/level2-eval-final-26dec/README.md`; the first evaluation is in `results/level2-eval-first-26dec/`.
+
+Packages that were sent back, from the terminal and from the review page, are in `results/level2-send-back/` with their second revisions. Four earlier trial runs are in
+`results/level2-first-runs-25dec/` (before the rule that keeps improvements out of the patch), and six from an evaluation that was cut short in
+`results/level2-partial-25dec/`.
+`uv run sentinel review results` opens these packages. Level 1 runs use the older `diagnosis.json` and `.md` files and are not listed there.
+
+**Level 1 (diagnosis only):**
 
 DeepSeek V4.1 Flash via Sarvam AI, all 17 scenarios three times (51 runs, 22 December 2026, one code version): **mean score
 0.942** (development 0.984, held-out 0.913; passes 0.936 to 0.949). The key root-cause fact was found and the grounding check
@@ -99,12 +142,12 @@ component and mechanism in 3/3 runs with confidence 0.93.
 
 After that evaluation we changed how self-healed blips are judged and fixed the card-number mask. In nine further runs the self-healed
 restart was right in 2 of 3 (0 of 3 before), announced maintenance in 3 of 3, and three real incidents stayed real
-(`results/sarvam-recovery-check-22dec/`). The other scenarios have not been rerun since.
+(`results/sarvam-recovery-check-22dec/`). The Level 2 evaluation above reran every scenario.
 
 Offline Qwen3 8B scored 0.75 on the 7 development scenarios. That run is from 18 December, before playbooks, alert grouping,
 loop-back and the stricter grounding check, and has not been repeated. Details in `docs/design.md`.
 
-The full run packages (diagnosis JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
+The full run packages (JSON and Markdown, evidence, reasoning traces, usage) are committed under `results/`:
 `results/sarvam-deepseek-v4.1-flash-3x17/` (`eval.md`, then `pass1` to `pass3`), `results/example-kestrel-fx-revenue/`
 (`run1` to `run3`), `results/demo-kestrel-24dec/` (the run shown in our demo), `results/demo-kestrel-22dec/` (an earlier demo run) and `results/ollama-qwen3-8b-dev/`. The usage declaration is `docs/usage_declaration.md`.
 
@@ -135,6 +178,14 @@ alert ──► OBSERVE (runtime)          ──► DETECT + INVESTIGATE (model
   in the prose must have been retrieved. Figures that are not in the evidence are listed for the reviewer. The validator
   also enforces ≥2 hypotheses, confidence/score consistency and a list of missing evidence when confidence is not high.
   A root cause whose failure was inferred rather than observed cannot be reported with high confidence.
+* **Recommendation**: a separate step after the diagnosis. The model names the smallest change (code, configuration,
+  infrastructure, permissions or data), or advises waiting or escalating. A false alarm, a low-confidence or an ungrounded
+  diagnosis can never get a patch; medium confidence must list what to confirm first.
+* **Fix checks (code)**: every edited file must exist in the repository and the replaced lines must match it exactly once; YAML,
+  JSON and Python must still parse; at most 40 changed lines; destructive commands, broad roles and secrets are refused. The
+  patch is built in memory from the real file. If no fix passes in three attempts, the package says so and hands over to a person.
+* **Notes for the reviewer (code)**: a warning when the steps repeat a job that adds rows every time it runs, and when a patch passes function
+  arguments that appear nowhere in the repository or the evidence.
 * **Real or false alarm**: the diagnosis must state, with quotes, whether the condition is over, how it ended and whether it left
   lasting harm; a verdict that disagrees is sent back. Harm that remains or was not checked cannot be dismissed as a false alarm.
 * **Untrusted data**: logs, commits, tickets, status pages and table contents are wrapped as `<untrusted_data>`; text
@@ -191,13 +242,14 @@ methods with read-only scopes.
 * Every run records the model, version/digest, parameters, tokens, cost and external services in `usage.json`;
   `uv run sentinel usage-report <runs dirs>` aggregates them into `docs/usage_declaration.md`. All of these
   are CLI options and are recorded in `usage.json` and `trace.jsonl`.
-* Prompts: `src/sentinel/prompts.py`; playbooks: `src/sentinel/playbooks/`. Diagnosis schema: `src/sentinel/diagnosis.py`.
+* Prompts: `src/sentinel/prompts.py`; playbooks: `src/sentinel/playbooks/`. Diagnosis schema: `src/sentinel/diagnosis.py`;
+  recommendation schema and fix checks: `src/sentinel/remediation.py`; approval gate: `src/sentinel/gate.py`.
 * Scenario seeds: `src/simplatform/scenarios.py`.
 
 ## Tests
 
 ```bash
-uv run pytest -q      # read-only enforcement, masking, injection screen, grounding, playbooks, alert grouping, loops, time limit
+uv run pytest -q      # read-only enforcement, masking, injection screen, grounding, playbooks, loops, fix checks, approval gate, review page
 ```
 
 ## Attribution

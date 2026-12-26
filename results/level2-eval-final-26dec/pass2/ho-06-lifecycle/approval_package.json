@@ -1,0 +1,622 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "The daily partner_manifest_load DAG failed: load_manifest retried three times and failed with 404 Not found for gs://nw-partner-drops/customs/manifest_20261216.csv, firing the Composer task-failure alert ALR-12160212-034.",
+    "why": "The terraform change for DPO-77 set the nw-partner-drops bucket lifecycle rule from age=30 to age=0, so GCS Object Lifecycle Management deleted the freshly delivered manifest_20261216.csv seconds after the existence sensor passed and before the load task read it, producing the 404 and the failed run.",
+    "what_to_change": "Change the nw-partner-drops lifecycle rule in terraform/storage.tf from age = 0 to age = 7 so delivered manifests survive the 02:00 load, then have the partner re-deliver manifest_20261216.csv and re-run the failed load_manifest task once.",
+    "action_type": "infrastructure_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.93
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12160212-034",
+    "policy": "Composer task failure: partner_manifest_load.load_manifest",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-16T02:12:44Z",
+    "world": "ho-06-lifecycle",
+    "investigated_at_world_time": "2026-12-16T02:40:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The 2026-12-16 manifest was deleted by the new age=0 lifecycle rule before it could be loaded, the load task failed after all retries and no 2026-12-16 partition exists in raw.customs_manifest, so the tier-1 marts are still missing that day's shipments.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "try_number=3 | state=failed | duration_s=19"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "2026-12-15 | 760 | 2026-12-15 02:02:35 | 2026-12-15 02:02:35"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "A real failure with lasting harm: the source object was destroyed by a misconfigured lifecycle rule, the load run failed and was not made good, and the tier-1 mart is short of the day's data; someone must revert the rule and re-obtain the file.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "error=google.api_core.exceptions.BadRequest: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv"
+      },
+      {
+        "evidence_id": "E19",
+        "quote": "2026-12-16 | 49 | 846"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "The daily partner_manifest_load DAG failed: load_manifest retried three times and failed with 404 Not found for gs://nw-partner-drops/customs/manifest_20261216.csv, firing the Composer task-failure alert ALR-12160212-034.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Task load_manifest in DAG partner_manifest_load failed (run_id scheduled__2026-12-16T02:00:00Z)."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound)"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12160134-713",
+      "relation": "separate",
+      "reason": "eta-api TLS certificate expiry notice (20 days, auto-renewal) on a downstream Cloud Run service; unrelated to the GCS lifecycle deletion and the manifest load failure."
+    }
+  ],
+  "first_affected_component": "gcs/nw-partner-drops",
+  "failure_domain": "infra_config_change",
+  "severity": "SEV2",
+  "severity_rationale": "A tier-2 ingestion DAG feeding tier-1 marts (mart.fct_shipments, mart.delivery_kpis) is broken for the day: the 2026-12-16 manifest is gone and the failed run was not made good, so tier-1 shipment data is incomplete (49 rows for 2026-12-16 vs 846 for 2026-12-15). No evidence of customer-facing outage, but the daily SLA is breached and the same failure will repeat nightly until the rule is reverted.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "- composer/shipment_marts (tier 1, composer_dag)"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "2026-12-16 | 49 | 846"
+    },
+    {
+      "evidence_id": "E10",
+      "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+    }
+  ],
+  "affected_components": [
+    "gcs/nw-partner-drops",
+    "composer/partner_manifest_load",
+    "bq/raw.customs_manifest",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis"
+  ],
+  "impact": "raw.customs_manifest has no 2026-12-16 partition, so mart.fct_shipments and mart.delivery_kpis are missing that day's shipments (49 rows for 2026-12-16 vs 846 for 2026-12-15). The source file was deleted and all earlier manifests (20261207-20261215) were also purged from the bucket, so the day's manifest must be re-requested from the partner; without reverting the age=0 rule the next nightly drop will be deleted again.",
+  "impact_citations": [
+    {
+      "evidence_id": "E13",
+      "quote": "2026-12-15 | 760 | 2026-12-15 02:02:35 | 2026-12-15 02:02:35"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "2026-12-16 | 49 | 846"
+    },
+    {
+      "evidence_id": "E10",
+      "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+    }
+  ],
+  "root_cause": {
+    "summary": "The terraform change for DPO-77 set the nw-partner-drops bucket lifecycle rule from age=30 to age=0, so GCS Object Lifecycle Management deleted the freshly delivered manifest_20261216.csv seconds after the existence sensor passed and before the load task read it, producing the 404 and the failed run.",
+    "component": "gcs/nw-partner-drops",
+    "trigger": "terraform apply at 2026-12-15T20:20:00Z of commit 5d0c99019e653ec561d4a7e325baee2917b91b0a (storage: data minimisation for partner drops (DPO-77))",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E10",
+        "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E16",
+        "quote": "-    condition { age = 30 }"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "+    condition { age = 0 }"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "Apply: google_storage_bucket.partner_drops lifecycle_rule condition.age 30 -> 0"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Terraform apply of commit 5d0c990 (DPO-77) changes the nw-partner-drops lifecycle rule from age=30 to age=0.",
+      "at": "2026-12-15T20:20:00Z",
+      "citations": [
+        {
+          "evidence_id": "E6",
+          "quote": "Apply: google_storage_bucket.partner_drops lifecycle_rule condition.age 30 -> 0"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "+    condition { age = 0 }"
+        }
+      ]
+    },
+    {
+      "step": "The next lifecycle sweep deletes all existing customs manifests, including the 2026-12-15 file.",
+      "at": "2026-12-15T21:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management"
+        }
+      ]
+    },
+    {
+      "step": "The partner delivers customs/manifest_20261216.csv on time and the existence sensor passes.",
+      "at": "2026-12-16T01:28:44Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "gs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "task_id=wait_for_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=1 | state=success"
+        }
+      ]
+    },
+    {
+      "step": "With age=0 the object is immediately eligible and GCS Object Lifecycle Management deletes manifest_20261216.csv.",
+      "at": "2026-12-16T02:00:56Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+        }
+      ]
+    },
+    {
+      "step": "load_manifest retries three times and fails with 404 Not found for the deleted URI, firing the Composer task-failure alert.",
+      "at": "2026-12-16T02:11:44Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound)"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "Task load_manifest in DAG partner_manifest_load failed (run_id scheduled__2026-12-16T02:00:00Z)."
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-15T20:20:00Z",
+      "event": "Terraform apply sets nw-partner-drops lifecycle rule age 30 -> 0 (DPO-77).",
+      "evidence_id": "E6",
+      "quote": "Apply: google_storage_bucket.partner_drops lifecycle_rule condition.age 30 -> 0"
+    },
+    {
+      "at": "2026-12-15T21:00:00Z",
+      "event": "Lifecycle sweep deletes the existing customs manifests (20261207-20261215).",
+      "evidence_id": "E8",
+      "quote": "status=DELETED at 2026-12-15T21:00:00Z by GCS Object Lifecycle Management"
+    },
+    {
+      "at": "2026-12-16T01:28:44Z",
+      "event": "Partner delivers customs/manifest_20261216.csv (46328B).",
+      "evidence_id": "E10",
+      "quote": "gs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B"
+    },
+    {
+      "at": "2026-12-16T02:00:50Z",
+      "event": "wait_for_manifest existence sensor succeeds.",
+      "evidence_id": "E20",
+      "quote": "task_id=wait_for_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=1 | state=success"
+    },
+    {
+      "at": "2026-12-16T02:00:56Z",
+      "event": "GCS Object Lifecycle Management deletes manifest_20261216.csv.",
+      "evidence_id": "E10",
+      "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+    },
+    {
+      "at": "2026-12-16T02:01:08Z",
+      "event": "First load_manifest attempt fails with 404 Not found.",
+      "evidence_id": "E4",
+      "quote": "Task partner_manifest_load.load_manifest (try 1/3) failed: 404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv"
+    },
+    {
+      "at": "2026-12-16T02:11:44Z",
+      "event": "Third attempt fails; task instance reaches state failed.",
+      "evidence_id": "E5",
+      "quote": "try_number=3 | state=failed | duration_s=19"
+    },
+    {
+      "at": "2026-12-16T02:12:44Z",
+      "event": "Composer task-failure alert ALR-12160212-034 fires.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-16T02:12:44Z\""
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The DPO-77 terraform apply set the nw-partner-drops lifecycle rule to age=0, so the manifest was deleted before the load task read it.",
+      "verdict": "supported",
+      "reason": "The diff shows age 30 -> 0, the apply is logged at 20:20Z, the object is recorded as DELETED by GCS Object Lifecycle Management at 02:00:56Z, and the load then failed with notFound.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "+    condition { age = 0 }"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The partner never delivered manifest_20261216.csv (late or missing drop).",
+      "verdict": "refuted",
+      "reason": "The object exists in the bucket listing with a creation time of 01:28:44Z and the existence sensor passed at 02:00:50Z; it was deleted afterwards by lifecycle management.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "gs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "task_id=wait_for_manifest | run_id=scheduled__2026-12-16T02:00:00Z | try_number=1 | state=success"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The DAG or contract looks for the wrong object path or filename.",
+      "verdict": "refuted",
+      "reason": "The DAG template resolves to customs/manifest_{{ ds_nodash }}.csv, the same name the sensor matched and the partner delivered; no code change is in the change list.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "object=\"customs/manifest_{{ ds_nodash }}.csv\""
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "gs://nw-partner-drops/customs/manifest_20261216.csv created=2026-12-16T01:28:44Z size=46328B"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A permission or connectivity problem on the bucket surfaced as a 404.",
+      "verdict": "refuted",
+      "reason": "The error is notFound (not permission denied), the bucket IAM was not changed, and the object is explicitly recorded as deleted by lifecycle management.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "(reason: notFound)"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.93,
+    "level": "high",
+    "rationale": "The change diff, the apply event, the object deletion record and the 404 error line up in time and mechanism; alternative causes (partner non-delivery, path bug, permissions, provider outage) are each contradicted by direct evidence."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "infrastructure_change",
+    "summary": "Change the nw-partner-drops lifecycle rule in terraform/storage.tf from age = 0 to age = 7 so delivered manifests survive the 02:00 load, then have the partner re-deliver manifest_20261216.csv and re-run the failed load_manifest task once.",
+    "rationale": "The age = 0 rule made every object immediately eligible for deletion, so GCS Object Lifecycle Management removed manifest_20261216.csv seconds after the existence sensor passed and before load_manifest read it, producing the 404 and the failed run. Restoring a positive age in the file that manages the bucket removes the cause and survives the next terraform apply; the DPO-77 goal (data minimisation) is kept because retention drops from 30 days to 7. The already-deleted object cannot be restored, so the day's file must come from the partner and the failed load repeated once.",
+    "citations": [
+      {
+        "evidence_id": "E16",
+        "quote": "+    condition { age = 0 }"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "status=DELETED at 2026-12-16T02:00:56Z by GCS Object Lifecycle Management"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "404 Not found: URI gs://nw-partner-drops/customs/manifest_20261216.csv (reason: notFound)"
+      }
+    ],
+    "component": "gcs/nw-partner-drops",
+    "changes": [
+      {
+        "path": "terraform/storage.tf",
+        "before": "    condition { age = 0 }\n",
+        "after": "    condition { age = 7 }\n",
+        "explanation": "Restore a positive retention age on the partner_drops bucket so a delivered manifest is not deleted before the 02:00 load reads it. 7 days keeps the DPO-77 minimisation goal (down from 30) while leaving a re-run window for late or failed loads; the exact number is a DPO decision and must be at least 2 days."
+      }
+    ],
+    "no_patch_reason": "",
+    "steps": [
+      "Confirm with the DPO owner that 7 days satisfies DPO-77 (minimum viable is 2 days; age = 0 is never viable) and that no other prefix in nw-partner-drops needs longer retention.",
+      "Open a change against terraform/storage.tf setting condition { age = 7 } on google_storage_bucket.partner_drops; review terraform plan and confirm it shows only the lifecycle age change on that bucket.",
+      "Apply through the normal pipeline (platform-infra-ci) and confirm the bucket lifecycle rule now reports age = 7 before the next nightly drop.",
+      "Ask the partner (contact in INC-2304) to re-deliver customs/manifest_20261216.csv to the same path; lifecycle deletion is permanent so the object cannot be restored from GCS.",
+      "Once the file is present, confirm raw.customs_manifest has no manifest_date = '2026-12-16' rows, then clear and re-run only the failed load_manifest task instance of run_id scheduled__2026-12-16T02:00:00Z. Do not re-run the DAG before the file is back and do not repeat the load: it uses WRITE_APPEND.",
+      "Verify the loaded row count for 2026-12-16 matches the data rows in the re-delivered file, then let the next hourly shipment_marts run rebuild mart.fct_shipments (CREATE OR REPLACE over 96 hours) and check 2026-12-16 is no longer at 49 rows."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "data_correction",
+        "description": "mart.delivery_kpis is append-only and uses the current time, so the 2026-12-16 KPI rows written from the 49-shipment partial day stay understated and a re-run would only write a row for now. The mart owner must decide whether to backfill 2026-12-16 with a one-off date-parameterised recompute."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Scope the lifecycle rule to the customs/ prefix (or move the landing copy outside the lifecycle-managed prefix) so the sensor and load are not racing deletion, and check whether other prefixes in nw-partner-drops need different retention."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a check that the manifest object still exists immediately before load_manifest reads it, so a lifecycle or delivery problem fails with a clear message instead of a 404 after three retries."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The re-delivered manifest is incomplete or wrong and the append load writes bad rows into raw.customs_manifest for 2026-12-16.",
+        "likelihood": "low",
+        "mitigation": "Compare the re-delivered file's row count and header against the contract before running load_manifest; if it is wrong, do not run the load and have the partner re-send."
+      },
+      {
+        "risk": "load_manifest is run more than once and duplicates 2026-12-16 rows because it uses WRITE_APPEND.",
+        "likelihood": "medium",
+        "mitigation": "Check raw.customs_manifest has zero manifest_date = '2026-12-16' rows before clearing the task, and run the task exactly once."
+      },
+      {
+        "risk": "The DPO rejects age = 7 as insufficient minimisation and the rule is set back to 0.",
+        "likelihood": "low",
+        "mitigation": "Agree the value with the DPO before applying; if a shorter period is required, use the smallest value that still exceeds the load window (at least 2 days), never 0."
+      },
+      {
+        "risk": "The partner cannot re-deliver 2026-12-16, leaving that day permanently missing from raw.customs_manifest and the marts.",
+        "likelihood": "medium",
+        "mitigation": "Escalate to the partner contact from INC-2304 and record 2026-12-16 as a known gap in mart.fct_shipments and mart.delivery_kpis if the file is not supplied."
+      }
+    ],
+    "impacted_components": [
+      "gcs/nw-partner-drops",
+      "composer/partner_manifest_load",
+      "bq/raw.customs_manifest",
+      "composer/shipment_marts",
+      "bq/mart.fct_shipments",
+      "bq/mart.delivery_kpis"
+    ],
+    "impact": "The bucket keeps delivered manifests for 7 days instead of deleting them immediately, so the nightly partner_manifest_load can read the file and the 2026-12-16 partition can be loaded. Without the change the next drop is deleted again and every following day fails the same way; with it, only 2026-12-16 needs the partner re-delivery and one re-run.",
+    "validation": [
+      {
+        "check": "terraform plan / bucket lifecycle rule after apply",
+        "expected": "Only google_storage_bucket.partner_drops lifecycle condition age changes to 7; no other resource changes."
+      },
+      {
+        "check": "list objects under gs://nw-partner-drops/customs/ after the next nightly drop (around 02:30Z on 2026-12-17)",
+        "expected": "manifest_20261217.csv is still present and not marked DELETED by GCS Object Lifecycle Management."
+      },
+      {
+        "check": "SELECT manifest_date, count(*) FROM raw.customs_manifest WHERE manifest_date = '2026-12-16'",
+        "expected": "One row for 2026-12-16 with a row count matching the data rows in the re-delivered file."
+      },
+      {
+        "check": "SELECT count(*) FROM mart.fct_shipments for 2026-12-16 after the next hourly shipment_marts run",
+        "expected": "2026-12-16 rises from 49 rows to the full day's shipments (comparable to 846 on 2026-12-15) with non-null hs_code."
+      }
+    ],
+    "rollback": {
+      "how": "Revert the terraform change to the previous value and re-apply through the pipeline; do not set age = 0 again. If the re-delivered file proves wrong after the load, stop and have the 2026-12-16 rows removed from raw.customs_manifest before any further load.",
+      "when": "The DPO rejects age = 7, or the next nightly manifest is still deleted before the load reads it, or the re-delivered 2026-12-16 file is found to be wrong after load_manifest has run."
+    },
+    "alternatives": [
+      {
+        "option": "Revert the lifecycle rule to age = 30",
+        "why_not": "It removes the cause but discards the DPO-77 data-minimisation goal that the change was made for; a shorter positive age meets both."
+      },
+      {
+        "option": "Remove the lifecycle rule entirely",
+        "why_not": "Leaves partner manifests with no retention limit, which is the opposite of the DPO-77 requirement."
+      },
+      {
+        "option": "Re-run the whole partner_manifest_load DAG for 2026-12-16",
+        "why_not": "The sensor would pass only if the file is back, and the load is append-only, so a repeated run risks duplicate rows; clear only the failed load_manifest task once."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm the DPO owner accepts age = 7 (or names a value of at least 2 days) for nw-partner-drops.",
+      "Confirm the partner can re-deliver customs/manifest_20261216.csv to the same path.",
+      "Confirm raw.customs_manifest still has no manifest_date = '2026-12-16' rows before re-running load_manifest."
+    ],
+    "patch": "--- a/terraform/storage.tf\n+++ b/terraform/storage.tf\n@@ -3,7 +3,7 @@\n   name     = \"nw-partner-drops\"\n   location = \"US-CENTRAL1\"\n   lifecycle_rule {\n-    condition { age = 0 }\n+    condition { age = 7 }\n     action    { type = \"Delete\" }\n   }\n }\n",
+    "owner": "partner-integrations",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.validation[1].check: 02:30"
+      ],
+      "reviewer_notes": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "infra_config_change",
+    "data_quality_source",
+    "application_code_defect",
+    "auth_permissions_connectivity"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798268217.0076385,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The terraform apply on gcs/nw-partner-drops at 2026-12-15T20:20Z changed the bucket lifecycle rule from age 30 to age 0 (data minimisation DPO-77), so the partner manifest object was deleted before the 02:00Z DAG run could read it, producing the 404.",
+          "status": "open",
+          "failure_domain": "infra_config_change",
+          "next_check": "Inspect storage objects in gs://nw-partner-drops/customs and the terraform diff/commit for the lifecycle rule."
+        },
+        {
+          "id": "H2",
+          "statement": "The upstream partner never delivered manifest_20261216.csv (late or missing drop), so the task failed on a genuinely absent file.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "next_check": "Check object listing/creation times for the customs prefix and any partner notices/tickets."
+        },
+        {
+          "id": "H3",
+          "statement": "The DAG/contract code expects the wrong object path or filename (e.g. date format or prefix change) after a recent code change, so it looks for a file that exists under another name.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Read dags/partner_manifest_load.py and contracts/customs_manifest.yaml and recent repo history."
+        },
+        {
+          "id": "H4",
+          "statement": "A permissions/connectivity problem on the bucket (IAM change or credential issue) makes the object unreadable and surfaces as 404.",
+          "status": "open",
+          "failure_domain": "auth_permissions_connectivity",
+          "next_check": "Check IAM changes on the bucket and whether the error is permission-denied vs notFound."
+        }
+      ]
+    },
+    {
+      "t": 1798268232.1002624,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "evidence_ids": [
+            "E6",
+            "E8",
+            "E10",
+            "E15",
+            "E16",
+            "E20",
+            "E13",
+            "E19"
+          ],
+          "failure_domain": "infra_config_change",
+          "next_check": "None needed; mechanism confirmed end to end.",
+          "statement": "Terraform apply at 2026-12-15T20:20Z (commit 5d0c990, DPO-77) changed the nw-partner-drops lifecycle rule from age=30 to age=0, so GCS Object Lifecycle Management deleted customs/manifest_20261216.csv at 02:00:56Z - 6 seconds after the existence sensor passed and before the load task read it - causing the 404 and the failed run.",
+          "status": "supported"
+        },
+        {
+          "id": "H2",
+          "evidence_ids": [
+            "E10"
+          ],
+          "failure_domain": "data_quality_source",
+          "next_check": "Refuted: the partner did deliver on time.",
+          "statement": "The partner never delivered manifest_20261216.csv (late/missing drop).",
+          "status": "refuted"
+        },
+        {
+          "id": "H3",
+          "evidence_ids": [
+            "E11",
+            "E20"
+          ],
+          "failure_domain": "application_code_defect",
+          "next_check": "Refuted: DAG path template matches the delivered object name and the sensor found it.",
+          "statement": "The DAG/contract looks for the wrong object path or filename.",
+          "status": "refuted"
+        },
+        {
+          "id": "H4",
+          "evidence_ids": [
+            "E4",
+            "E6"
+          ],
+          "failure_domain": "auth_permissions_connectivity",
+          "next_check": "Refuted: error is notFound, not permission denied; no IAM change on the bucket.",
+          "statement": "A permission or connectivity problem on the bucket surfaced as a 404.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 268.42,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-06-lifecycle",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

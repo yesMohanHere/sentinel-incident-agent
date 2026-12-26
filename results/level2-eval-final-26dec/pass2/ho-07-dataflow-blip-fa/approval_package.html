@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-uWMpUQBP1NoQuZqv9xirGTANhcHhifH7UuyJa0QE/tE=&#x27;; form-action &#x27;self&#x27;; base-uri &#x27;none&#x27;"><title>Waiting for a decision: scan-events subscription backlog age</title><style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2321;--soft:#5a6663;--line:#d9ddd6;--accent:#0b5c58;--add:#e2f2e4;--addink:#14532d;--del:#fbe6e3;--delink:#8a1f11;
+--warn:#8a5300;--warnbg:#fdf1d8;--mark:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1c2320;--ink:#e6ebe7;--soft:#9fada7;--line:#323c37;--accent:#6fc7bf;--add:#173322;--addink:#a9e3ba;
+--del:#3d1f1b;--delink:#f5b5aa;--warn:#f0c26b;--warnbg:#352a14;--mark:#6b5514}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 80px}a{color:var(--accent)}h1{font-size:21px;line-height:1.3;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;max-width:78ch}.soft{color:var(--soft)}.small{font-size:13px}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:12.5px}code{overflow-wrap:anywhere}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.status{font-weight:650;padding:5px 12px;border-radius:4px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+.status.approved{background:var(--add);color:var(--addink)}.status.rejected{background:var(--del);color:var(--delink)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:10px 0 14px;padding:0}.facts div{display:flex;gap:7px}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:600}
+.three{display:grid;grid-template-columns:1fr 1fr 1.15fr;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.three>section{padding:14px 18px 16px}.three>section+section{border-left:1px solid var(--line)}.three h2{color:var(--accent);font-size:15px}.three p{margin:0}
+@media (max-width:820px){.three{grid-template-columns:1fr}.three>section+section{border-left:0;border-top:1px solid var(--line)}}
+.label{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:3px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:14px 0}
+pre{margin:0;overflow-x:auto;line-height:1.5}.diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}.diff{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:6px 0}
+.a{background:var(--add);color:var(--addink)}.d{background:var(--del);color:var(--delink)}.h{color:var(--soft)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:11px 2px;font-weight:600}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details>div{padding:0 2px 16px}.ev{font-weight:400}.ev pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);padding:10px 12px;border-radius:4px}
+.ev:target>summary{background:var(--mark)}mark{background:var(--mark);color:inherit}blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{min-width:130px}ol,ul{margin:0 0 10px;padding-left:22px;max-width:80ch}li{margin:3px 0}.cite{font:12px ui-monospace,Consolas,monospace;text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap}
+form label{display:block;font-weight:600;margin:0 0 4px}input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.formgrid{display:grid;grid-template-columns:240px 1fr;gap:12px}@media (max-width:640px){.formgrid{grid-template-columns:1fr}}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:650;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}button.go{background:var(--accent);color:var(--card)}
+.error{background:var(--del);color:var(--delink);padding:9px 12px;border-radius:4px;margin:12px 0}
+</style></head><body><main><div class="top"><div><h1>scan-events subscription backlog age</h1><div class="soft small">Alert ALR-12141525-140, fired 2026-12-14T15:26:00Z. Revision 1. Nothing has been changed by this investigation.</div></div><div class="status pending_approval">Waiting for a decision</div></div><dl class="facts"><div><dt>Verdict</dt><dd>Real incident</dd></div><div><dt>Severity</dt><dd>SEV2</dd></div><div><dt>Confidence</dt><dd>high (0.82)</dd></div><div><dt>Owner</dt><dd>data-eng</dd></div><div><dt>Urgency</dt><dd>today</dd></div><div><dt>Evidence check</dt><dd>passed</dd></div><div><dt>Fix check</dt><dd>passed</dd></div></dl><div class="three"><section><h2>What broke</h2><p>Oldest unacked message age on the scan-events Pub/Sub subscription rose from 0 to 900 s between 15:15 and 15:25 (alert fired 15:26 at 900 s), mirroring Dataflow system_lag; the scan-stream job had 0 workers and raw.scan_events received no rows from 15:09 to 15:30.<a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E12">E12</a></p></section><section><h2>Why</h2><p>A GCP host maintenance event on two Dataflow worker VMs (machine type without live migration) forced the scan-stream worker pool to be torn down and recreated; with 0 workers for ~20 minutes the job could not ack messages from the scan-events subscription, so backlog age grew until the pool came back at 15:30.<a class="cite" href="#E16">E16</a><a class="cite" href="#E13">E13</a><a class="cite" href="#E17">E17</a></p></section><section><h2>What to change</h2><p><strong>Data correction.</strong> The outage is over and the scan backlog drained with no lost or duplicated rows, so no code or infrastructure change is needed; the only lasting harm is the 15:00 KPI row in mart.delivery_kpis that was computed at 15:26:38 while the delayed scan events were still in the subscription. Recompute that one hour from the now-complete raw.scan_events and replace the row.<a class="cite" href="#E16">E16</a><a class="cite" href="#E25">E25</a><a class="cite" href="#E14">E14</a></p><span class="label">Proposed, not applied</span></section></div><div class="box"><p style="margin:0">Waiting for an engineer. Nothing has been changed. To decide, run <code>sentinel review</code> or <code>sentinel decide</code>.</p></div><h2 style="margin-top:26px">The recommendation</h2><details open><summary>The fix</summary><div><p>The root cause was a GCP host maintenance event that recreated the scan-stream worker pool (0 workers 15:10-15:30); the job resumed from the Pub/Sub subscription on its own and raw.scan_events shows the delayed events landed 15:30-15:34 with no duplicates, so the pipeline itself is healthy and needs no edit. What remains is wrong published data: the shipment_marts run at 15:15 computed mart.delivery_kpis for kpi_hour 15:00 at 15:26:38, before the ~20 minutes of delayed scan events were ingested, so the On-Time Delivery dashboard and eta-api (via mart.delivery_kpis_latest) were served understated KPIs. Recomputing that hour from the complete raw table removes the wrong data; the next scheduled run only writes the current hour, so it will never repair the 15:00 row.</p><p>No file to edit: The pipeline code is correct and the outage was a GCP platform event that has already self-healed; the only defect is one published KPI row, which is repaired by a data correction, not by editing dags/shipment_marts.py or sql/agg_delivery_kpis.sql.</p><h3>Confirm first</h3><ul><li>Confirm the 15:00 row in mart.delivery_kpis is still the 15:26:38 snapshot (E25) and that no later run has already corrected it.</li><li>Confirm raw.scan_events has no remaining gap after 15:34 and the scan-events subscription backlog age is back to 0 before recomputing.</li></ul><h3>Check by hand</h3><ul><li>The steps repeat a run. Not every job is safe to repeat: sql/agg_delivery_kpis.sql adds rows to mart.delivery_kpis each time it runs, and uses the current time. Check for rows of the same period before and after.</li></ul><h3>Steps for the engineer</h3><ol><li>Confirm the scan backlog is fully drained and raw.scan_events has no gap after 15:34 (E14 shows ingest resumed at 15:30 and the subscription oldest_unacked_message_age is back to 0).</li><li>Before touching anything, snapshot the current row: SELECT * FROM mart.delivery_kpis WHERE kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27; (expected shipments=3415, delivered=2261, on_time_rate=0.8859, computed_at=2026-12-14 15:26:38) so it can be restored.</li><li>Rebuild staging from the now-complete raw data for that hour: run sql/stg_scans.sql and sql/fct_shipments.sql (both are CREATE OR REPLACE, so they are safe to repeat) so staging.stg_scans and mart.fct_shipments include the events that landed 15:30-15:34.</li><li>Recompute the single affected hour with the same logic as sql/agg_delivery_kpis.sql but pinned to kpi_hour 15:00 and without CURRENT_TIMESTAMP() for kpi_hour: DELETE FROM mart.delivery_kpis WHERE kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27;; then INSERT the recomputed row with kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27; and computed_at = CURRENT_TIMESTAMP(). Do not re-run the whole DAG: agg_delivery_kpis.sql inserts a new row for the current hour each time it runs and would add a duplicate 16:00 row.</li><li>Re-run sql/publish_kpis.sql (CREATE OR REPLACE VIEW, safe) so mart.delivery_kpis_latest serves the corrected snapshot, then verify the row and the view.</li><li>Do not repeat the 15:15 shipment_marts run as a whole; the 16:15 run already succeeded and covers the current hour. Note the 15:00 hour as the only affected period.</li></ol></div></details><details open><summary>Risks and impact</summary><div><div class="scroll"><table><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr><tr><td>The recomputed 15:00 row differs from the published one and a consumer has already cached or exported the old numbers.</td><td>medium</td><td>Record the before/after values in the incident ticket and notify the On-Time Delivery dashboard and eta-api owners that the 15:00 snapshot was corrected.</td></tr><tr><td>Running the full shipment_marts DAG or agg_delivery_kpis.sql to &#x27;fix&#x27; the hour inserts an extra row for the current hour (the SQL uses CURRENT_TIMESTAMP() and inserts, not merges).</td><td>high</td><td>Do the repair as a targeted delete-and-insert for kpi_hour 15:00 only; do not trigger the DAG.</td></tr><tr><td>The delete removes the row and the insert fails, leaving the 15:00 hour missing from mart.delivery_kpis_latest.</td><td>low</td><td>Run the delete and insert in one transaction/script after validating the SELECT against mart.fct_shipments, and keep the snapshot row from step 2 to restore.</td></tr></table></div><h3>Impact of the change</h3><p>mart.delivery_kpis for kpi_hour 15:00 and the mart.delivery_kpis_latest view (consumed by the On-Time Delivery dashboard and eta-api) will show KPIs computed from the complete scan data instead of the 15:26:38 snapshot that omitted the delayed events. Cost of not acting: one hour of published delivery KPIs stays understated for every consumer that reads the historical table.</p><p>Components touched: <code>composer/shipment_marts</code>, <code>bq/raw.scan_events</code></p></div></details><details open><summary>Validation and rollback</summary><div><div class="scroll"><table><tr><th>Check</th><th>Expected</th></tr><tr><td>SELECT shipments, delivered, on_time_rate, computed_at FROM mart.delivery_kpis WHERE kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27;</td><td>Exactly one row for 15:00, with computed_at after the repair and shipments/delivered at or above the pre-repair 3415/2261 (the delayed events are now included).</td></tr><tr><td>SELECT COUNT(*) FROM mart.delivery_kpis WHERE kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27;</td><td>1 (no duplicate hour row).</td></tr><tr><td>SELECT kpi_hour, computed_at FROM mart.delivery_kpis_latest</td><td>The view returns the latest hour and, once the 16:15 run has published, the 16:00 row; the 15:00 row is corrected in the history table.</td></tr><tr><td>SELECT COUNT(*) FROM raw.scan_events WHERE ingest_ts BETWEEN &#x27;2026-12-14 15:10:00&#x27; AND &#x27;2026-12-14 15:29:00&#x27;</td><td>0 rows (the gap is real and already accounted for; the delayed events landed 15:30-15:34).</td></tr></table></div><h3>Rollback</h3><p>Restore the snapshot row captured in step 2: DELETE FROM mart.delivery_kpis WHERE kpi_hour = TIMESTAMP &#x27;2026-12-14 15:00:00&#x27;; INSERT the saved values (shipments=3415, delivered=2261, on_time_rate=0.8859, avg_transit_hours=27.82, computed_at=2026-12-14 15:26:38); then re-run sql/publish_kpis.sql.</p><p><strong>Roll back when:</strong> The recomputed 15:00 row shows shipments or delivered lower than the pre-repair values, or the row count for that hour is not 1, or the dashboard/eta-api reports an error after the view refresh.</p></div></details><details><summary>Alternatives and later work</summary><div><ul><li>Re-run the 15:15 shipment_marts DAG to regenerate the hour.: agg_delivery_kpis.sql inserts a row keyed on CURRENT_TIMESTAMP() hour, so a re-run writes a row for the current hour, not for 15:00, and adds a duplicate; it would not repair the 15:00 row.</li><li>Change the Dataflow machine type or worker settings to avoid future maintenance recreations.: The job recovered on its own and no configuration change is evidenced as the cause; that is a follow-up to raise with GCP, not a repair for the wrong KPI row.</li><li>Do nothing and let the next hourly run overwrite the KPIs.: The next run writes a new kpi_hour row; the 15:00 row stays wrong in mart.delivery_kpis for anyone reading history.</li></ul><h3>Later</h3><ul><li>Code change: Make the hourly KPI insert idempotent per kpi_hour (MERGE or delete-then-insert keyed on kpi_hour) so a re-run cannot add a second row for the same hour, and derive kpi_hour from the data window rather than CURRENT_TIMESTAMP().</li><li>Code change: Add a freshness gate before agg_delivery_kpis: the dq_checks.sql freshness_scans check (newest raw.scan_events.ingest_ts younger than 30 minutes) should fail the run instead of publishing KPIs when the scan stream is stalled.</li><li>Escalate: Open a GCP support case for the 2026-12-14T15:10:00Z host maintenance event on the scan-stream worker VMs (live migration not supported for this machine type) and ask whether a machine type with live migration, or a maintenance window, can be used for this job.</li></ul></div></details><h2 style="margin-top:26px">How we know</h2><details open><summary>Causal chain</summary><div><p><strong>Trigger:</strong> GCP host maintenance event on 2 worker VMs at 2026-12-14T15:10:00Z</p><ol><li>GCP host maintenance event on 2 worker VMs forces the scan-stream worker pool to be recreated; autoscaling drops workers to 0 <span class="soft small">2026-12-14T15:10:00Z</span><a class="cite" href="#E16">E16</a><a class="cite" href="#E13">E13</a></li><li>With no workers, no messages are acked from the scan-events subscription and no rows reach raw.scan_events (last ingest 15:09, next 15:30) <span class="soft small">2026-12-14T15:10:00Z</span><a class="cite" href="#E14">E14</a></li><li>Subscription oldest_unacked_message_age and Dataflow system_lag climb 300 -&gt; 600 -&gt; 900 s <span class="soft small">2026-12-14T15:15:00Z</span><a class="cite" href="#E4">E4</a><a class="cite" href="#E12">E12</a></li><li>Alert ALR-12141525-140 fires on oldest unacked message age &gt; 600 s for 5 minutes <span class="soft small">2026-12-14T15:26:00Z</span><a class="cite" href="#E1">E1</a></li><li>Worker pool recreated at 15:30, processing resumes from the subscription and the backlog drains by 15:34 <span class="soft small">2026-12-14T15:30:00Z</span><a class="cite" href="#E16">E16</a><a class="cite" href="#E18">E18</a></li></ol><p class='soft'>The failure itself was observed.<a class="cite" href="#E16">E16</a><a class="cite" href="#E13">E13</a> Origin: <code>dataflow/scan-stream</code>. First affected: <code>dataflow/scan-stream</code>. Class: gcp service.</p></div></details><details><summary>Impact and severity</summary><div><p>~20 minutes of scan events (event_ts 15:05-15:29, approx. 57 events) were delayed and landed 15:30-15:34; no rows lost or duplicated and no failed tasks. The shipment_marts run at 15:15 published delivery KPIs that omitted those events for one hour; the 16:15 run succeeded and would include them.<a class="cite" href="#E18">E18</a><a class="cite" href="#E19">E19</a><a class="cite" href="#E20">E20</a></p><p>Tier-1 streaming path (scan-events -&gt; scan-stream -&gt; raw.scan_events -&gt; shipment_marts) was fully stalled for ~20 minutes, breaching the 10-minute backlog SLA, and the 15:15 hourly mart run published KPIs without the delayed events; no data was lost and the next run caught up, so external impact was limited.<a class="cite" href="#E3">E3</a><a class="cite" href="#E1">E1</a><a class="cite" href="#E20">E20</a></p><p>Affected: <code>dataflow/scan-stream</code>, <code>pubsub/scan-events</code>, <code>bq/raw.scan_events</code>, <code>composer/shipment_marts</code></p><h3>Real incident or false alarm</h3><p>The alert was not a monitoring artefact: the Dataflow job had zero workers for ~20 minutes, raw.scan_events received no rows between 15:09 and 15:30, and the hourly shipment_marts run at 15:15 published KPIs computed while the delayed events were still in the subscription, so a consumer was served incomplete data until the next run.<a class="cite" href="#E16">E16</a><a class="cite" href="#E14">E14</a><a class="cite" href="#E20">E20</a></p><p>State: recovered. Recovery: automatic. Lasting harm: present. The worker pool was recreated automatically at 15:30 and the backlog drained by 15:34 with no lost or duplicated rows, but the hourly shipment_marts run at 15:15 executed while raw.scan_events was stalled and published delivery KPIs that omitted the ~20 minutes of delayed scan events, so consumers were served incomplete data until the next run.<a class="cite" href="#E16">E16</a><a class="cite" href="#E20">E20</a><a class="cite" href="#E14">E14</a></p></div></details><details><summary>Timeline</summary><div><div class="scroll"><table><tr><th>Time</th><th>Event</th><th></th></tr><tr><td>2026-12-14T15:09:00Z</td><td>Last raw.scan_events rows ingested before the stall</td><td><a class="cite" href="#E14">E14</a></td></tr><tr><td>2026-12-14T15:10:00Z</td><td>Host maintenance event on 2 VMs; worker pool recreated, workers reduced to 0</td><td><a class="cite" href="#E16">E16</a></td></tr><tr><td>2026-12-14T15:15:00Z</td><td>oldest_unacked_message_age and system_lag first anomalous at 300 s</td><td><a class="cite" href="#E4">E4</a></td></tr><tr><td>2026-12-14T15:25:00Z</td><td>Backlog age peaks at 900 s</td><td><a class="cite" href="#E4">E4</a></td></tr><tr><td>2026-12-14T15:26:00Z</td><td>Alert ALR-12141525-140 fires</td><td><a class="cite" href="#E1">E1</a></td></tr><tr><td>2026-12-14T15:30:00Z</td><td>Worker pool recreated, workers raised to 10, processing resumes from subscription</td><td><a class="cite" href="#E16">E16</a></td></tr><tr><td>2026-12-14T15:34:00Z</td><td>Backlog drained; normal ingest cadence resumes</td><td><a class="cite" href="#E18">E18</a></td></tr><tr><td>2026-12-14T16:20:00Z</td><td>Alerting metric back to 0</td><td><a class="cite" href="#E4">E4</a></td></tr></table></div></div></details><details><summary>Hypotheses tested</summary><div><div class="scroll"><table><tr><th>Verdict</th><th>Hypothesis</th><th>Reason</th></tr><tr><td>supported</td><td>GCP host maintenance event on worker VMs forced recreation of the scan-stream worker pool, stalling consumption for ~20 minutes</td><td>Platform log names the maintenance event at 15:10, workers drop to 0, no rows land 15:10-15:29, backlog age and system_lag rise in lockstep, and processing resumes at 15:30 with full catch-up.<a class="cite" href="#E16">E16</a><a class="cite" href="#E13">E13</a></td></tr><tr><td>refuted</td><td>Upstream trackhub-api failure or rate limiting caused the backlog</td><td>No vendor status incident, and the only ingestor warning is a single ReadTimeout retry at 15:42:09, 30 minutes after recovery; the stall began at 15:10 with the worker pool teardown.<a class="cite" href="#E8">E8</a><a class="cite" href="#E5">E5</a></td></tr><tr><td>inconclusive</td><td>A capacity or configuration change (e.g. max_num_workers cap) reduced consumer throughput</td><td>No change/audit event exists for dataflow/scan-stream in 48h, but the 15:10 autoscaling line reports workers reduced to 0 &#x27;capped by max_num_workers=0&#x27;, which is unexplained and worth confirming against the job parameters.<a class="cite" href="#E17">E17</a><a class="cite" href="#E16">E16</a></td></tr><tr><td>refuted</td><td>Self-recovered blip with no lasting damage, i.e. a false alarm</td><td>Although the backlog was fully caught up with no loss or duplicates, the 15:15 shipment_marts run executed while raw.scan_events was stalled and published KPIs without the delayed events, so a consumer was served incomplete data for one hour.<a class="cite" href="#E20">E20</a><a class="cite" href="#E14">E14</a></td></tr></table></div></div></details><details><summary>Other alerts</summary><div><div class="scroll"><table><tr><th>Alert</th><th>Same incident?</th><th>Why</th></tr><tr><td>ALR-12141440-713</td><td>separate</td><td>eta-api TLS certificate expiry notice (20 days, auto-renewal) is a P4 advisory on an unrelated service; the eta-api deploy at 13:02 and its slow-BigQuery warning are not on the scan-events path.</td></tr></table></div></div></details><details><summary>Confidence and gaps</summary><div><p>The Dataflow platform log directly names the host maintenance event and worker-pool recreation at 15:10, and worker count, system_lag, subscription backlog age and raw.scan_events ingest gaps all align to the minute; recovery and catch-up are verified by row counts and duplicate checks. Residual uncertainty is only about the odd &#x27;capped by max_num_workers=0&#x27; wording and the exact KPI values published at 15:15.</p><h3>Missing evidence</h3><ul><li>The actual KPI values published by the 15:15 shipment_marts run were not queried, so the incompleteness of that hour&#x27;s KPIs is inferred from task timing and the raw table gap.</li><li>The job&#x27;s max_num_workers parameter was not inspected to explain the &#x27;capped by max_num_workers=0&#x27; autoscaling message at 15:10.</li></ul></div></details><h2 style="margin-top:26px">Evidence cited (14 of 26 items collected)</h2><details class="ev" id="E1"><summary><strong>E1</strong> <code>get_alert</code> <span class="soft small">{}</span></summary><div><blockquote>&quot;observed_value&quot;: 900.0</blockquote><blockquote>&quot;condition&quot;: &quot;value &gt; 600 seconds for 5 minutes&quot;</blockquote><blockquote>&quot;fired_at&quot;: &quot;2026-12-14T15:26:00Z&quot;</blockquote><pre>Investigation clock (now): 2026-12-14T16:25:00Z
+Telemetry available from 2026-12-11T16:25:00Z
+Platform: Northwind Logistics shipment data platform (GCP project nw-data-prod)
+ALERT:
+{
+  &quot;alert_id&quot;: &quot;ALR-12141525-140&quot;,
+  &quot;source&quot;: &quot;Cloud Monitoring&quot;,
+  &quot;policy&quot;: &quot;scan-events subscription backlog age&quot;,
+  <mark>&quot;fired_at&quot;: &quot;2026-12-14T15:26:00Z&quot;</mark>,
+  &quot;resource&quot;: &quot;pubsub/scan-events&quot;,
+  &quot;metric&quot;: &quot;pubsub.googleapis.com/subscription/oldest_unacked_message_age&quot;,
+  <mark>&quot;condition&quot;: &quot;value &gt; 600 seconds for 5 minutes&quot;</mark>,
+  <mark>&quot;observed_value&quot;: 900.0</mark>,
+  &quot;monitoring_priority_label&quot;: &quot;P3&quot;,
+  &quot;description&quot;: &quot;Oldest unacked message older than 10 min.&quot;
+}</pre></div></details><details class="ev" id="E3"><summary><strong>E3</strong> <code>get_topology</code> <span class="soft small">{&#x27;component&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;depth&#x27;: 3}</span></summary><div><blockquote>- dataflow/scan-stream (tier 1, dataflow_job)</blockquote><pre>pubsub/scan-events
+  type: pubsub_topic
+  tier: 1
+  owner: ingestion
+  description: Topic + subscription scan-events-dataflow
+  code/config: terraform/pubsub.tf
+UPSTREAM (dependencies):
+- cloudrun/scan-ingestor (tier 1, cloud_run_service)
+  - ext/trackhub-api (tier 1, external_api)
+  - secret/trackhub-api-key (tier 1, secret)
+DOWNSTREAM (dependents / blast radius):
+<mark>- dataflow/scan-stream (tier 1, dataflow_job)</mark>
+  - bq/raw.scan_events (tier 1, bigquery_table)
+    - composer/shipment_marts (tier 1, composer_dag)</pre></div></details><details class="ev" id="E4"><summary><strong>E4</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;pubsub.googleapis.com/subscription/oldest_unacked_message_age&#x27;, &#x27;resource&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T09:26:00Z</span></summary><div><blockquote>first at 2026-12-14T15:15:00Z value=300.00; last at 2026-12-14T15:25:00Z value=900.00</blockquote><blockquote>first at 2026-12-14T15:15:00Z value=300.00</blockquote><blockquote>last at 2026-12-14T15:25:00Z value=900.00</blockquote><blockquote>last=0.00 at 2026-12-14T16:20:00Z</blockquote><pre>pubsub.googleapis.com/subscription/oldest_unacked_message_age | pubsub/scan-events
+window [2026-12-14T09:26:00Z, 2026-12-14T16:25:00Z], 83 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=900.00 mean=21.69 <mark>last=0.00 at 2026-12-14T16:20:00Z</mark>
+anomalous points (robust z&gt;5): 3; <mark>first at 2026-12-14T15:15:00Z value=300.00; last at 2026-12-14T15:25:00Z value=900.00</mark>; peak=900.00
+series (downsampled):
+  2026-12-14T09:30:00Z 0.00
+  2026-12-14T09:40:00Z 0.00
+  2026-12-14T09:50:00Z 0.00
+  2026-12-14T10:00:00Z 0.00
+  2026-12-14T10:10:00Z 0.00
+  2026-12-14T10:20:00Z 0.00
+  2026-12-14T10:30:00Z 0.00
+  2026-12-14T10:40:00Z 0.00
+  2026-12-14T10:50:00Z 0.00
+  2026-12-14T11:00:00Z 0.00
+  2026-12-14T11:10:00Z 0.00
+  2026-12-14T11:20:00Z 0.00
+  2026-12-14T11:30:00Z 0.00
+  2026-12-14T11:40:00Z 0.00
+  2026-12-14T11:50:00Z 0.00
+  2026-12-14T12:00:00Z 0.00
+  2026-12-14T12:10:00Z 0.00
+  2026-12-14T12:20:00Z 0.00
+  2026-12-14T12:30:00Z 0.00
+  2026-12-14T12:40:00Z 0.00
+  2026-12-14T12:50:00Z 0.00
+  2026-12-14T13:00:00Z 0.00
+  2026-12-14T13:10:00Z 0.00
+  2026-12-14T13:20:00Z 0.00
+  2026-12-14T13:30:00Z 0.00
+  2026-12-14T13:40:00Z 0.00
+  2026-12-14T13:50:00Z 0.00
+  2026-12-14T14:00:00Z 0.00
+  2026-12-14T14:10:00Z 0.00
+  2026-12-14T14:20:00Z 0.00
+  2026-12-14T14:30:00Z 0.00
+  2026-12-14T14:40:00Z 0.00
+  2026-12-14T14:50:00Z 0.00
+  2026-12-14T15:00:00Z 0.00
+  2026-12-14T15:10:00Z 0.00
+  2026-12-14T15:20:00Z 600.00
+  2026-12-14T15:30:00Z 0.00
+  2026-12-14T15:40:00Z 0.00
+  2026-12-14T15:50:00Z 0.00
+  2026-12-14T16:00:00Z 0.00
+  2026-12-14T16:10:00Z 0.00
+  2026-12-14T16:20:00Z 0.00</pre></div></details><details class="ev" id="E5"><summary><strong>E5</strong> <code>search_logs</code> <span class="soft small">{&#x27;severity_min&#x27;: &#x27;WARNING&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T11:26:00Z&#x27;, &#x27;limit&#x27;: 25}</span></summary><div><blockquote>first 2026-12-14T15:42:09Z, last 2026-12-14T15:42:09Z</blockquote><pre>2 log entries in [2026-12-14T11:26:00Z, 2026-12-14T16:25:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-14T14:12:35Z, last 2026-12-14T14:12:35Z)
+  x1    cloudrun/scan-ingestor WARNING: Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)  (<mark>first 2026-12-14T15:42:09Z, last 2026-12-14T15:42:09Z</mark>)
+ENTRIES (newest 2):
+2026-12-14T14:12:35Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {&quot;route&quot;: &quot;/v1/eta&quot;}
+2026-12-14T15:42:09Z WARNING cloudrun/scan-ingestor: Retrying GET https://api.trackhub.example.com/v3/events after transient error: ReadTimeout (attempt 1/3)</pre></div></details><details class="ev" id="E8"><summary><strong>E8</strong> <code>get_service_health</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-13T15:26:00Z&#x27;}</span></summary><div><blockquote>No status-page incidents overlapping [2026-12-13T15:26:00Z, 2026-12-14T16:25:00Z]</blockquote><pre><mark>No status-page incidents overlapping [2026-12-13T15:26:00Z, 2026-12-14T16:25:00Z]</mark> (checked Google Cloud status and vendor status pages).</pre></div></details><details class="ev" id="E12"><summary><strong>E12</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;dataflow.googleapis.com/job/system_lag&#x27;, &#x27;resource&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T13:00:00Z&#x27;}</span></summary><div><blockquote>2026-12-14T15:15:00Z 300.00</blockquote><blockquote>2026-12-14T15:25:00Z 900.00</blockquote><pre>dataflow.googleapis.com/job/system_lag | dataflow/scan-stream
+window [2026-12-14T13:00:00Z, 2026-12-14T16:25:00Z], 41 points (5 min resolution)
+baseline (24h before window start): median=16.17 MAD=3.64 n=288
+in window: min=8.12 max=900.00 mean=58.41 last=17.32 at 2026-12-14T16:20:00Z
+anomalous points (robust z&gt;5): 3; first at 2026-12-14T15:15:00Z value=300.00; last at 2026-12-14T15:25:00Z value=900.00; peak=900.00
+series (downsampled):
+  2026-12-14T13:00:00Z 16.67
+  2026-12-14T13:05:00Z 19.29
+  2026-12-14T13:10:00Z 13.13
+  2026-12-14T13:15:00Z 21.31
+  2026-12-14T13:20:00Z 11.51
+  2026-12-14T13:25:00Z 8.12
+  2026-12-14T13:30:00Z 13.32
+  2026-12-14T13:35:00Z 13.84
+  2026-12-14T13:40:00Z 24.25
+  2026-12-14T13:45:00Z 9.65
+  2026-12-14T13:50:00Z 8.90
+  2026-12-14T13:55:00Z 19.02
+  2026-12-14T14:00:00Z 14.24
+  2026-12-14T14:05:00Z 15.27
+  2026-12-14T14:10:00Z 22.67
+  2026-12-14T14:15:00Z 22.91
+  2026-12-14T14:20:00Z 18.02
+  2026-12-14T14:25:00Z 8.39
+  2026-12-14T14:30:00Z 13.55
+  2026-12-14T14:35:00Z 15.93
+  2026-12-14T14:40:00Z 11.15
+  2026-12-14T14:45:00Z 21.24
+  2026-12-14T14:50:00Z 15.19
+  2026-12-14T14:55:00Z 11.72
+  2026-12-14T15:00:00Z 10.42
+  2026-12-14T15:05:00Z 8.85
+  2026-12-14T15:10:00Z 8.44
+  <mark>2026-12-14T15:15:00Z 300.00</mark>
+  2026-12-14T15:20:00Z 600.00
+  <mark>2026-12-14T15:25:00Z 900.00</mark>
+  2026-12-14T15:30:00Z 23.42
+  2026-12-14T15:35:00Z 21.56
+  2026-12-14T15:40:00Z 11.47
+  2026-12-14T15:45:00Z 15.21
+  2026-12-14T15:50:00Z 22.22
+  2026-12-14T15:55:00Z 14.91
+  2026-12-14T16:00:00Z 18.50
+  2026-12-14T16:05:00Z 23.46
+  2026-12-14T16:10:00Z 19.07
+  2026-12-14T16:15:00Z 10.82
+  2026-12-14T16:20:00Z 17.32</pre></div></details><details class="ev" id="E13"><summary><strong>E13</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;dataflow.googleapis.com/job/current_num_workers&#x27;, &#x27;resource&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T13:00:00Z&#x27;}</span></summary><div><blockquote>2026-12-14T15:10:00Z 0.00</blockquote><blockquote>2026-12-14T15:15:00Z 0.00</blockquote><pre>dataflow.googleapis.com/job/current_num_workers | dataflow/scan-stream
+window [2026-12-14T13:00:00Z, 2026-12-14T16:25:00Z], 41 points (5 min resolution)
+baseline (24h before window start): median=2.00 MAD=0.1 n=288
+in window: min=0.00 max=10.00 mean=2.61 last=2.00 at 2026-12-14T16:20:00Z
+anomalous points (robust z&gt;5): 25; first at 2026-12-14T13:15:00Z value=4.00; last at 2026-12-14T16:15:00Z value=3.00; peak=10.00
+series (downsampled):
+  2026-12-14T13:00:00Z 2.00
+  2026-12-14T13:05:00Z 2.00
+  2026-12-14T13:10:00Z 2.00
+  2026-12-14T13:15:00Z 4.00
+  2026-12-14T13:20:00Z 2.00
+  2026-12-14T13:25:00Z 2.00
+  2026-12-14T13:30:00Z 3.00
+  2026-12-14T13:35:00Z 3.00
+  2026-12-14T13:40:00Z 3.00
+  2026-12-14T13:45:00Z 3.00
+  2026-12-14T13:50:00Z 3.00
+  2026-12-14T13:55:00Z 3.00
+  2026-12-14T14:00:00Z 3.00
+  2026-12-14T14:05:00Z 4.00
+  2026-12-14T14:10:00Z 4.00
+  2026-12-14T14:15:00Z 2.00
+  2026-12-14T14:20:00Z 4.00
+  2026-12-14T14:25:00Z 2.00
+  2026-12-14T14:30:00Z 2.00
+  2026-12-14T14:35:00Z 3.00
+  2026-12-14T14:40:00Z 2.00
+  2026-12-14T14:45:00Z 2.00
+  2026-12-14T14:50:00Z 2.00
+  2026-12-14T14:55:00Z 3.00
+  2026-12-14T15:00:00Z 2.00
+  2026-12-14T15:05:00Z 4.00
+  <mark>2026-12-14T15:10:00Z 0.00</mark>
+  <mark>2026-12-14T15:15:00Z 0.00</mark>
+  2026-12-14T15:20:00Z 0.00
+  2026-12-14T15:25:00Z 0.00
+  2026-12-14T15:30:00Z 10.00
+  2026-12-14T15:35:00Z 2.00
+  2026-12-14T15:40:00Z 3.00
+  2026-12-14T15:45:00Z 2.00
+  2026-12-14T15:50:00Z 3.00
+  2026-12-14T15:55:00Z 3.00
+  2026-12-14T16:00:00Z 3.00
+  2026-12-14T16:05:00Z 2.00
+  2026-12-14T16:10:00Z 3.00
+  2026-12-14T16:15:00Z 3.00
+  2026-12-14T16:20:00Z 2.00</pre></div></details><details class="ev" id="E14"><summary><strong>E14</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT date_trunc(&#x27;minute&#x27;, ingest_ts) AS m, count(*) AS n, count(DISTINCT event_id) AS uniq FROM raw.scan_events WHERE ingest_ts B</span></summary><div><blockquote>2026-12-14 15:09:00 | 3 | 3</blockquote><blockquote>2026-12-14 15:30:00 | 13 | 13</blockquote><pre>50 row(s) (truncated; more rows exist)
+m | n | uniq
+2026-12-14 14:30:00 | 1 | 1
+2026-12-14 14:31:00 | 3 | 3
+2026-12-14 14:32:00 | 3 | 3
+2026-12-14 14:33:00 | 1 | 1
+2026-12-14 14:34:00 | 3 | 3
+2026-12-14 14:35:00 | 1 | 1
+2026-12-14 14:36:00 | 3 | 3
+2026-12-14 14:37:00 | 5 | 5
+2026-12-14 14:38:00 | 3 | 3
+2026-12-14 14:39:00 | 1 | 1
+2026-12-14 14:40:00 | 2 | 2
+2026-12-14 14:41:00 | 3 | 3
+2026-12-14 14:42:00 | 2 | 2
+2026-12-14 14:44:00 | 3 | 3
+2026-12-14 14:46:00 | 2 | 2
+2026-12-14 14:47:00 | 4 | 4
+2026-12-14 14:48:00 | 3 | 3
+2026-12-14 14:49:00 | 1 | 1
+2026-12-14 14:51:00 | 3 | 3
+2026-12-14 14:52:00 | 5 | 5
+2026-12-14 14:53:00 | 2 | 2
+2026-12-14 14:55:00 | 1 | 1
+2026-12-14 14:56:00 | 5 | 5
+2026-12-14 14:57:00 | 3 | 3
+2026-12-14 14:58:00 | 3 | 3
+2026-12-14 14:59:00 | 3 | 3
+2026-12-14 15:01:00 | 1 | 1
+2026-12-14 15:02:00 | 1 | 1
+2026-12-14 15:03:00 | 4 | 4
+2026-12-14 15:04:00 | 1 | 1
+2026-12-14 15:05:00 | 4 | 4
+2026-12-14 15:06:00 | 5 | 5
+2026-12-14 15:07:00 | 4 | 4
+2026-12-14 15:08:00 | 5 | 5
+<mark>2026-12-14 15:09:00 | 3 | 3</mark>
+<mark>2026-12-14 15:30:00 | 13 | 13</mark>
+2026-12-14 15:31:00 | 8 | 8
+2026-12-14 15:32:00 | 13 | 13
+2026-12-14 15:33:00 | 16 | 16
+2026-12-14 15:34:00 | 7 | 7
+2026-12-14 15:35:00 | 1 | 1
+2026-12-14 15:36:00 | 2 | 2
+2026-12-14 15:37:00 | 3 | 3
+2026-12-14 15:38:00 | 1 | 1
+2026-12-14 15:39:00 | 2 | 2
+2026-12-14 15:40:00 | 4 | 4
+2026-12-14 15:41:00 | 2 | 2
+2026-12-14 15:42:00 | 4 | 4
+2026-12-14 15:43:00 | 3 | 3
+2026-12-14 15:44:00 | 2 | 2</pre></div></details><details class="ev" id="E16"><summary><strong>E16</strong> <code>search_logs</code> <span class="soft small">{&#x27;contains&#x27;: &#x27;scan-stream|dataflow|worker|drain|restart&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T14:40:00Z&#x27;, &#x27;end&#x27;: &#x27;2026-12-14T16:00:00Z&#x27;, &#x27;order&#x27;: &#x27;oldest&#x27;,</span></summary><div><blockquote>Worker pool recreated; resumed processing from Pub/Sub subscription.</blockquote><blockquote>Worker pool is being recreated: host maintenance event on 2 VMs</blockquote><blockquote>Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type).</blockquote><blockquote>Autoscaling: reduced the number of workers to 0 (capped by max_num_workers=0)</blockquote><pre>12 log entries in [2026-12-14T14:40:00Z, 2026-12-14T16:00:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x4    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 2  (first 2026-12-14T14:40:00Z, last 2026-12-14T15:45:00Z)
+  x3    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 3  (first 2026-12-14T14:55:00Z, last 2026-12-14T15:50:00Z)
+  x1    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 4  (first 2026-12-14T15:05:00Z, last 2026-12-14T15:05:00Z)
+  x1    dataflow/scan-stream INFO: Autoscaling: reduced the number of workers to 0 (capped by max_num_workers=&lt;n&gt;)  (first 2026-12-14T15:10:00Z, last 2026-12-14T15:10:00Z)
+  x1    dataflow/scan-stream INFO: <mark>Worker pool is being recreated: host maintenance event on 2 VMs</mark> (live migration not supported for this machine type). Processing will resume automatically.  (first 2026-12-14T15:10:00Z, last 2026-12-14T15:10:00Z)
+  x1    dataflow/scan-stream INFO: Autoscaling: raised the number of workers to 10  (first 2026-12-14T15:30:00Z, last 2026-12-14T15:30:00Z)
+  x1    dataflow/scan-stream INFO: <mark>Worker pool recreated; resumed processing from Pub/Sub subscription.</mark>  (first 2026-12-14T15:30:00Z, last 2026-12-14T15:30:00Z)
+ENTRIES (oldest 12):
+2026-12-14T14:40:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T14:55:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:00:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:05:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 4  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:10:00Z INFO    dataflow/scan-stream: <mark>Autoscaling: reduced the number of workers to 0 (capped by max_num_workers=0)</mark>  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:10:00Z INFO    dataflow/scan-stream: Worker pool is being recreated: host maintenance event on 2 VMs (live migration not supported for this machine type). Processing will resume automatically.  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:30:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 10  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:30:00Z INFO    dataflow/scan-stream: Worker pool recreated; resumed processing from Pub/Sub subscription.  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:35:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:40:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:45:00Z INFO    dataflow/scan-stream: Autoscaling: reduced the number of workers to 2  {&quot;job&quot;: &quot;scan-stream&quot;}
+2026-12-14T15:50:00Z INFO    dataflow/scan-stream: Autoscaling: raised the number of workers to 3  {&quot;job&quot;: &quot;scan-stream&quot;}</pre></div></details><details class="ev" id="E17"><summary><strong>E17</strong> <code>list_changes</code> <span class="soft small">{&#x27;component&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;2026-12-12T16:25:00Z&#x27;}</span></summary><div><blockquote>0 change/audit events in [2026-12-12T16:25:00Z, 2026-12-14T16:25:00Z]:</blockquote><pre><mark>0 change/audit events in [2026-12-12T16:25:00Z, 2026-12-14T16:25:00Z]:</mark>
+</pre></div></details><details class="ev" id="E18"><summary><strong>E18</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT date_trunc(&#x27;minute&#x27;, event_ts) AS ev_m, count(*) AS n, min(ingest_ts) AS first_ing, max(ingest_ts) AS last_ing FROM raw.scan</span></summary><div><blockquote>2026-12-14 15:05:00 | 2 | 2026-12-14 15:31:20 | 2026-12-14 15:32:04</blockquote><blockquote>2026-12-14 15:29:00 | 5 | 2026-12-14 15:30:56 | 2026-12-14 15:33:30</blockquote><blockquote>2026-12-14 15:34:00 | 1 | 2026-12-14 15:35:50 | 2026-12-14 15:35:50</blockquote><pre>23 row(s)
+ev_m | n | first_ing | last_ing
+<mark>2026-12-14 15:05:00 | 2 | 2026-12-14 15:31:20 | 2026-12-14 15:32:04</mark>
+2026-12-14 15:06:00 | 3 | 2026-12-14 15:31:35 | 2026-12-14 15:32:53
+2026-12-14 15:07:00 | 7 | 2026-12-14 15:30:20 | 2026-12-14 15:33:59
+2026-12-14 15:08:00 | 1 | 2026-12-14 15:33:16 | 2026-12-14 15:33:16
+2026-12-14 15:10:00 | 2 | 2026-12-14 15:30:32 | 2026-12-14 15:33:37
+2026-12-14 15:11:00 | 3 | 2026-12-14 15:30:54 | 2026-12-14 15:33:14
+2026-12-14 15:14:00 | 2 | 2026-12-14 15:31:55 | 2026-12-14 15:34:00
+2026-12-14 15:15:00 | 4 | 2026-12-14 15:30:35 | 2026-12-14 15:34:22
+2026-12-14 15:16:00 | 2 | 2026-12-14 15:30:20 | 2026-12-14 15:33:46
+2026-12-14 15:17:00 | 3 | 2026-12-14 15:31:11 | 2026-12-14 15:34:31
+2026-12-14 15:18:00 | 2 | 2026-12-14 15:33:09 | 2026-12-14 15:34:18
+2026-12-14 15:19:00 | 2 | 2026-12-14 15:32:30 | 2026-12-14 15:32:53
+2026-12-14 15:20:00 | 1 | 2026-12-14 15:30:46 | 2026-12-14 15:30:46
+2026-12-14 15:21:00 | 2 | 2026-12-14 15:30:39 | 2026-12-14 15:31:50
+2026-12-14 15:22:00 | 4 | 2026-12-14 15:30:45 | 2026-12-14 15:33:02
+2026-12-14 15:23:00 | 4 | 2026-12-14 15:30:18 | 2026-12-14 15:34:25
+2026-12-14 15:24:00 | 3 | 2026-12-14 15:32:10 | 2026-12-14 15:34:43
+2026-12-14 15:25:00 | 1 | 2026-12-14 15:32:36 | 2026-12-14 15:32:36
+2026-12-14 15:26:00 | 1 | 2026-12-14 15:33:49 | 2026-12-14 15:33:49
+2026-12-14 15:27:00 | 2 | 2026-12-14 15:33:08 | 2026-12-14 15:33:08
+2026-12-14 15:28:00 | 1 | 2026-12-14 15:34:22 | 2026-12-14 15:34:22
+<mark>2026-12-14 15:29:00 | 5 | 2026-12-14 15:30:56 | 2026-12-14 15:33:30</mark>
+<mark>2026-12-14 15:34:00 | 1 | 2026-12-14 15:35:50 | 2026-12-14 15:35:50</mark></pre></div></details><details class="ev" id="E19"><summary><strong>E19</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT count(*) AS total, count(DISTINCT event_id) AS uniq, sum(CASE WHEN dup THEN 1 ELSE 0 END) AS dup_rows FROM (SELECT event_id,</span></summary><div><blockquote>2133 | 2133 | 0</blockquote><pre>1 row(s)
+total | uniq | dup_rows
+<mark>2133 | 2133 | 0</mark></pre></div></details><details class="ev" id="E20"><summary><strong>E20</strong> <code>list_pipeline_runs</code> <span class="soft small">{&#x27;dag_id&#x27;: &#x27;shipment_marts&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T14:00:00Z&#x27;, &#x27;limit&#x27;: 15}</span></summary><div><blockquote>start=2026-12-14T15:15:31Z | end=2026-12-14T15:19:20Z | dag_id=shipment_marts | task_id=stg_scans</blockquote><blockquote>start=2026-12-14T16:15:16Z | end=2026-12-14T16:18:27Z | dag_id=shipment_marts | task_id=stg_scans</blockquote><pre>13 task instances in [2026-12-14T14:00:00Z, 2026-12-14T16:25:00Z]
+COUNTS BY TASK/STATE:
+  shipment_marts.agg_delivery_kpis running: 1
+  shipment_marts.agg_delivery_kpis success: 2
+  shipment_marts.dq_checks success: 2
+  shipment_marts.fct_shipments success: 3
+  shipment_marts.publish_kpis success: 2
+  shipment_marts.stg_scans success: 3
+LATEST 13:
+start=2026-12-14T14:15:06Z | end=2026-12-14T14:19:13Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T14:15:00Z | try_number=1 | state=success | duration_s=246 | bq_job_id=bqjob_202612141415_00349
+start=2026-12-14T14:19:26Z | end=2026-12-14T14:25:38Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T14:15:00Z | try_number=1 | state=success | duration_s=371 | bq_job_id=bqjob_202612141419_00350
+start=2026-12-14T14:25:48Z | end=2026-12-14T14:28:02Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T14:15:00Z | try_number=1 | state=success | duration_s=134 | bq_job_id=bqjob_202612141425_00351
+start=2026-12-14T14:28:21Z | end=2026-12-14T14:30:04Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T14:15:00Z | try_number=1 | state=success | duration_s=102 | bq_job_id=bqjob_202612141428_00352
+start=2026-12-14T14:30:18Z | end=2026-12-14T14:30:52Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-14T14:15:00Z | try_number=1 | state=success | duration_s=34 | bq_job_id=bqjob_202612141430_00353
+<mark>start=2026-12-14T15:15:31Z | end=2026-12-14T15:19:20Z | dag_id=shipment_marts | task_id=stg_scans</mark> | run_id=scheduled__2026-12-14T15:15:00Z | try_number=1 | state=success | duration_s=228 | bq_job_id=bqjob_202612141515_00354
+start=2026-12-14T15:19:35Z | end=2026-12-14T15:24:38Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T15:15:00Z | try_number=1 | state=success | duration_s=302 | bq_job_id=bqjob_202612141519_00355
+start=2026-12-14T15:24:41Z | end=2026-12-14T15:26:38Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T15:15:00Z | try_number=1 | state=success | duration_s=116 | bq_job_id=bqjob_202612141524_00356
+start=2026-12-14T15:26:42Z | end=2026-12-14T15:28:18Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T15:15:00Z | try_number=1 | state=success | duration_s=96 | bq_job_id=bqjob_202612141526_00357
+start=2026-12-14T15:28:31Z | end=2026-12-14T15:29:08Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-14T15:15:00Z | try_number=1 | state=success | duration_s=36 | bq_job_id=bqjob_202612141528_00358
+<mark>start=2026-12-14T16:15:16Z | end=2026-12-14T16:18:27Z | dag_id=shipment_marts | task_id=stg_scans</mark> | run_id=scheduled__2026-12-14T16:15:00Z | try_number=1 | state=success | duration_s=191 | bq_job_id=bqjob_202612141615_00359
+start=2026-12-14T16:18:40Z | end=2026-12-14T16:23:55Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T16:15:00Z | try_number=1 | state=success | duration_s=315 | bq_job_id=bqjob_202612141618_00360
+start=2026-12-14T16:23:58Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T16:15:00Z | try_number=1 | state=running | bq_job_id=bqjob_202612141623_00361</pre></div></details><details class="ev" id="E25"><summary><strong>E25</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &#x27;SELECT kpi_hour, shipments, delivered, on_time_rate, avg_transit_hours, computed_at FROM mart.delivery_kpis ORDER BY kpi_hour DESC </span></summary><div><blockquote>2026-12-14 15:00:00 | 3415 | 2261 | 0.8859 | 27.82 | 2026-12-14 15:26:38</blockquote><pre>12 row(s)
+kpi_hour | shipments | delivered | on_time_rate | avg_transit_hours | computed_at
+<mark>2026-12-14 15:00:00 | 3415 | 2261 | 0.8859 | 27.82 | 2026-12-14 15:26:38</mark>
+2026-12-14 14:00:00 | 3398 | 2273 | 0.8891 | 27.84 | 2026-12-14 14:28:02
+2026-12-14 13:00:00 | 3419 | 2286 | 0.8911 | 27.86 | 2026-12-14 13:27:46
+2026-12-14 12:00:00 | 3413 | 2302 | 0.8918 | 27.89 | 2026-12-14 12:28:28
+2026-12-14 11:00:00 | 3429 | 2328 | 0.8913 | 27.88 | 2026-12-14 11:26:47
+2026-12-14 10:00:00 | 3433 | 2341 | 0.8911 | 27.83 | 2026-12-14 10:26:33
+2026-12-14 09:00:00 | 3439 | 2336 | 0.8904 | 27.84 | 2026-12-14 09:25:34
+2026-12-14 08:00:00 | 3428 | 2329 | 0.8897 | 27.79 | 2026-12-14 08:26:48
+2026-12-14 07:00:00 | 3432 | 2327 | 0.8887 | 27.77 | 2026-12-14 07:27:56
+2026-12-14 06:00:00 | 3436 | 2323 | 0.8898 | 27.75 | 2026-12-14 06:28:01
+2026-12-14 05:00:00 | 3439 | 2307 | 0.889 | 27.72 | 2026-12-14 05:25:56
+2026-12-14 04:00:00 | 3436 | 2286 | 0.8885 | 27.68 | 2026-12-14 04:26:14</pre></div></details><p class="soft small" style="margin-top:22px">Sentinel 0.2.0, deepseekv4.1-flash-1214. 14 model calls, 214869 input and 16011 output tokens, 26 tool calls, 68.1 s.</p></main><script>function o(){var e=location.hash&&document.getElementById(location.hash.slice(1));for(var p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(e)e.scrollIntoView({block:'center'})}addEventListener('hashchange',o);o();</script></body></html>

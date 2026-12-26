@@ -1,0 +1,287 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-13T11:30:00Z\nTelemetry available from 2026-12-10T11:30:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12131031-860\",\n  \"source\": \"Data quality framework (ops.dq_results)\",\n  \"policy\": \"DQ gate failed: unique_event_id\",\n  \"fired_at\": \"2026-12-13T10:31:23Z\",\n  \"resource\": \"bq/ops.dq_results\",\n  \"metric\": \"dq_check_status{check_name=unique_event_id}\",\n  \"condition\": \"status == FAIL\",\n  \"observed_value\": \"FAIL\",\n  \"monitoring_priority_label\": \"P3\",\n  \"description\": \"Data quality check 'unique_event_id' failed in shipment_marts.dq_checks.\"\n}",
+    "retrieved_at": 1798266837.172478,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12131031-860. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12131009-713] 2026-12-13T10:09:23Z cloudrun/eta-api: TLS certificate expiry notice\n    22 min before the triggering alert; no direct dependency; shares upstream composer/shipment_marts, bq/raw.orders, iam/sa-composer\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1798266837.1728725,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/ops.dq_results",
+      "depth": 3
+    },
+    "content": "bq/ops.dq_results\n  type: bigquery_table\n  tier: 2\n  owner: data-eng\n  description: Data-quality check results\n  code/config: sql/dq_checks.sql\nUPSTREAM (dependencies):\n- composer/shipment_marts (tier 1, composer_dag)\n  - bq/raw.scan_events (tier 1, bigquery_table)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/raw.customs_manifest (tier 2, bigquery_table)\n  - bq-reservation/prod-batch (tier 1, bigquery_reservation)\n  - iam/sa-composer (tier 1, service_account)\n  - gcp/bigquery (tier 1, managed_service)\n    - dataflow/scan-stream (tier 1, dataflow_job)\n    - datastream/orders-cdc (tier 1, datastream)\n    - composer/partner_manifest_load (tier 2, composer_dag)\nDOWNSTREAM (dependents / blast radius):\n  (none)",
+    "retrieved_at": 1798266837.1732585,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-13T06:31:23Z",
+      "limit": 25
+    },
+    "content": "2 log entries in [2026-12-13T06:31:23Z, 2026-12-13T11:30:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x2    composer/shipment_marts WARNING: DQ check unique_event_id on raw.scan_events FAILED: observed=<n> threshold=<n>  (first 2026-12-13T10:30:23Z, last 2026-12-13T11:29:01Z)\nENTRIES (newest 2):\n2026-12-13T10:30:23Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=34.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T10:15:00Z\", \"task_id\": \"dq_checks\"}\n2026-12-13T11:29:01Z WARNING composer/shipment_marts: DQ check unique_event_id on raw.scan_events FAILED: observed=115.0 threshold=0.0  {\"run_id\": \"scheduled__2026-12-13T11:15:00Z\", \"task_id\": \"dq_checks\"}",
+    "retrieved_at": 1798266837.1829672,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-12T22:31:23Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-12T22:31:23Z, 2026-12-13T11:30:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798266837.190169,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-11T22:31:23Z"
+    },
+    "content": "3 change/audit events in [2026-12-11T22:31:23Z, 2026-12-13T11:30:00Z]:\n2026-12-12T13:42:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-13T00:30:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-13T08:17:31Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}",
+    "retrieved_at": 1798266837.190606,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-12T10:31:23Z"
+    },
+    "content": "[ONGOING] TrackHub status page / TrackHub Events API (global) 2026-12-13T09:35:00Z -> ongoing: Event re-delivery during internal reprocessing\n    updates: We are reprocessing a subset of events. Clients may receive duplicate events with the same id. Consumers should deduplicate on event id.",
+    "retrieved_at": 1798266837.1924937,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT DATE_TRUNC('hour', event_ts) AS hr, COUNT(*) AS rows, COUNT(DISTINCT event_id) AS distinct_ids, COUNT(*) - COUNT(DISTINCT event_id) AS dup_rows, COUNT(DISTINCT source) AS sources FROM raw.scan_events GROUP BY 1 ORDER BY 1 DESC LIMIT 30",
+      "max_rows": 40
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"source\" not found in FROM clause!\nCandidate bindings: \"tracking_id\"\n\nLINE 1: ...(*) - COUNT(DISTINCT event_id) AS dup_rows, COUNT(DISTINCT source) AS sources FROM raw.scan_events GROUP BY 1 ORDER...\n                                                                      ^^^^^^",
+    "retrieved_at": 1798266841.7414315,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "describe_table",
+    "args": {
+      "table": "raw.scan_events"
+    },
+    "content": "raw.scan_events: 25194 rows\ncolumns:\n  event_id VARCHAR\n  tracking_id VARCHAR\n  event_type VARCHAR\n  event_ts TIMESTAMP\n  facility VARCHAR\n  ingest_ts TIMESTAMP\n  payload_version VARCHAR\nschema change history:\n  2026-11-20T11:30:00Z ADD COLUMN payload_version STRING by terraform-ci@nw-data-prod.iam.gserviceaccount.com",
+    "retrieved_at": 1798266841.745495,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT DATE_TRUNC('hour', ingest_ts) AS ingest_hr, COUNT(*) AS rows, COUNT(DISTINCT event_id) AS distinct_ids, COUNT(*) - COUNT(DISTINCT event_id) AS dup_rows, MIN(event_ts) AS min_event_ts, MAX(event_ts) AS max_event_ts FROM raw.scan_events GROUP BY 1 ORDER BY 1 DESC LIMIT 30",
+      "max_rows": 40
+    },
+    "content": "30 row(s)\ningest_hr | rows | distinct_ids | dup_rows | min_event_ts | max_event_ts\n2026-12-13 11:00:00 | 94 | 64 | 30 | 2026-12-13 10:56:09 | 2026-12-13 11:23:36\n2026-12-13 10:00:00 | 183 | 122 | 61 | 2026-12-13 09:55:15 | 2026-12-13 10:54:21\n2026-12-13 09:00:00 | 135 | 111 | 24 | 2026-12-13 08:55:01 | 2026-12-13 09:54:04\n2026-12-13 08:00:00 | 105 | 105 | 0 | 2026-12-13 07:55:39 | 2026-12-13 08:54:42\n2026-12-13 07:00:00 | 108 | 108 | 0 | 2026-12-13 06:56:10 | 2026-12-13 07:54:46\n2026-12-13 06:00:00 | 122 | 122 | 0 | 2026-12-13 05:55:06 | 2026-12-13 06:54:30\n2026-12-13 05:00:00 | 117 | 117 | 0 | 2026-12-13 04:55:05 | 2026-12-13 05:54:54\n2026-12-13 04:00:00 | 110 | 110 | 0 | 2026-12-13 03:55:24 | 2026-12-13 04:54:59\n2026-12-13 03:00:00 | 118 | 118 | 0 | 2026-12-13 02:55:01 | 2026-12-13 03:54:56\n2026-12-13 02:00:00 | 127 | 127 | 0 | 2026-12-13 01:55:34 | 2026-12-13 02:54:38\n2026-12-13 01:00:00 | 141 | 141 | 0 | 2026-12-13 00:55:46 | 2026-12-13 01:54:42\n2026-12-13 00:00:00 | 154 | 154 | 0 | 2026-12-12 23:56:00 | 2026-12-13 00:54:22\n2026-12-12 23:00:00 | 156 | 156 | 0 | 2026-12-12 22:55:13 | 2026-12-12 23:54:43\n2026-12-12 22:00:00 | 165 | 165 | 0 | 2026-12-12 21:55:33 | 2026-12-12 22:54:59\n2026-12-12 21:00:00 | 169 | 169 | 0 | 2026-12-12 20:55:02 | 2026-12-12 21:54:20\n2026-12-12 20:00:00 | 151 | 151 | 0 | 2026-12-12 19:55:13 | 2026-12-12 20:54:23\n2026-12-12 19:00:00 | 172 | 172 | 0 | 2026-12-12 18:55:08 | 2026-12-12 19:54:46\n2026-12-12 18:00:00 | 164 | 164 | 0 | 2026-12-12 17:56:34 | 2026-12-12 18:54:50\n2026-12-12 17:00:00 | 187 | 187 | 0 | 2026-12-12 16:55:04 | 2026-12-12 17:54:55\n2026-12-12 16:00:00 | 182 | 182 | 0 | 2026-12-12 15:55:02 | 2026-12-12 16:54:44\n2026-12-12 15:00:00 | 175 | 175 | 0 | 2026-12-12 14:55:16 | 2026-12-12 15:54:47\n2026-12-12 14:00:00 | 143 | 143 | 0 | 2026-12-12 13:55:00 | 2026-12-12 14:54:55\n2026-12-12 13:00:00 | 169 | 169 | 0 | 2026-12-12 12:55:21 | 2026-12-12 13:54:48\n2026-12-12 12:00:00 | 148 | 148 | 0 | 2026-12-12 11:55:39 | 2026-12-12 12:54:52\n2026-12-12 11:00:00 | 127 | 127 | 0 | 2026-12-12 10:55:34 | 2026-12-12 11:54:47\n2026-12-12 10:00:00 | 132 | 132 | 0 | 2026-12-12 09:55:38 | 2026-12-12 10:54:22\n2026-12-12 09:00:00 | 126 | 126 | 0 | 2026-12-12 08:55:17 | 2026-12-12 09:54:59\n2026-12-12 08:00:00 | 119 | 119 | 0 | 2026-12-12 07:55:03 | 2026-12-12 08:54:34\n2026-12-12 07:00:00 | 130 | 130 | 0 | 2026-12-12 06:55:02 | 2026-12-12 07:54:30\n2026-12-12 06:00:00 | 122 | 122 | 0 | 2026-12-12 05:55:44 | 2026-12-12 06:54:56",
+    "retrieved_at": 1798266843.268347,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT event_id, COUNT(*) AS n, MIN(ingest_ts) AS first_ingest, MAX(ingest_ts) AS last_ingest, COUNT(DISTINCT event_ts) AS distinct_ts, COUNT(DISTINCT payload_version) AS versions, MIN(payload_version) AS pv FROM raw.scan_events GROUP BY 1 HAVING COUNT(*) > 1 ORDER BY n DESC, first_ingest LIMIT 20",
+      "max_rows": 25
+    },
+    "content": "20 row(s)\nevent_id | n | first_ingest | last_ingest | distinct_ts | versions | pv\nevt-041517-3 | 2 | 2026-12-13 09:40:20 | 2026-12-13 09:41:27 | 1 | 2 | 3.0\nevt-041412-3 | 2 | 2026-12-13 09:42:13 | 2026-12-13 09:42:13 | 1 | 2 | 3.0\nevt-043176-2 | 2 | 2026-12-13 09:43:30 | 2026-12-13 09:44:07 | 1 | 2 | 3.0\nevt-046018-1 | 2 | 2026-12-13 09:43:48 | 2026-12-13 09:44:37 | 1 | 2 | 3.0\nevt-039956-3 | 2 | 2026-12-13 09:43:49 | 2026-12-13 09:44:11 | 1 | 2 | 3.0\nevt-041097-2 | 2 | 2026-12-13 09:44:22 | 2026-12-13 09:44:26 | 1 | 2 | 3.0\nevt-035784-3 | 2 | 2026-12-13 09:45:19 | 2026-12-13 09:47:25 | 1 | 2 | 3.0\nevt-040257-3 | 2 | 2026-12-13 09:46:19 | 2026-12-13 09:48:46 | 1 | 2 | 3.0\nevt-036029-3 | 2 | 2026-12-13 09:46:39 | 2026-12-13 09:49:09 | 1 | 2 | 3.0\nevt-046550-0 | 2 | 2026-12-13 09:47:47 | 2026-12-13 09:47:57 | 1 | 2 | 3.0\nevt-038570-3 | 2 | 2026-12-13 09:47:55 | 2026-12-13 09:49:32 | 1 | 2 | 3.0\nevt-040733-3 | 2 | 2026-12-13 09:48:06 | 2026-12-13 09:49:04 | 1 | 2 | 3.0\nevt-041111-2 | 2 | 2026-12-13 09:50:05 | 2026-12-13 09:50:31 | 1 | 2 | 3.0\nevt-038472-2 | 2 | 2026-12-13 09:50:27 | 2026-12-13 09:53:53 | 1 | 2 | 3.0\nevt-040838-3 | 2 | 2026-12-13 09:50:44 | 2026-12-13 09:51:26 | 1 | 2 | 3.0\nevt-041265-3 | 2 | 2026-12-13 09:51:18 | 2026-12-13 09:51:46 | 1 | 2 | 3.0\nevt-040166-3 | 2 | 2026-12-13 09:51:21 | 2026-12-13 09:53:37 | 1 | 2 | 3.0\nevt-037100-3 | 2 | 2026-12-13 09:51:41 | 2026-12-13 09:54:40 | 1 | 2 | 3.0\nevt-046641-0 | 2 | 2026-12-13 09:52:39 | 2026-12-13 09:53:03 | 1 | 2 | 3.0\nevt-040565-3 | 2 | 2026-12-13 09:55:35 | 2026-12-13 09:58:53 | 1 | 2 | 3.0",
+    "retrieved_at": 1798266843.2845922,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "WITH d AS (SELECT event_id FROM raw.scan_events GROUP BY 1 HAVING COUNT(*)>1) SELECT payload_version, COUNT(*) AS rows, COUNT(DISTINCT event_id) AS ids FROM raw.scan_events WHERE event_id IN (SELECT event_id FROM d) GROUP BY 1 ORDER BY 1",
+      "max_rows": 20
+    },
+    "content": "2 row(s)\npayload_version | rows | ids\n3.0 | 115 | 115\n3.0-replay | 115 | 115",
+    "retrieved_at": 1798266844.958651,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SHOW ALL TABLES",
+      "max_rows": 80
+    },
+    "content": "7 row(s)\ndatabase | schema | name | column_names | column_types | temporary\nwarehouse | mart | delivery_kpis | ['kpi_hour', 'shipments', 'delivered', 'on_time_rate', 'avg_transit_hours', 'computed_at'] | ['TIMESTAMP', 'BIGINT', 'BIGINT', 'DOUBLE', 'DOUBLE', 'TIMESTAMP'] | False\nwarehouse | mart | fct_shipments | ['tracking_id', 'order_id', 'service_level', 'first_scan_ts', 'last_scan_ts', 'last_event_type', 'delivered_ts', 'promised_delivery_ts', 'on_time', 'hs_code', 'updated_at'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'BOOLEAN', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | ops | dq_results | ['run_ts', 'check_name', 'table_name', 'status', 'observed', 'threshold', 'dag_run_id'] | ['TIMESTAMP', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'DOUBLE', 'DOUBLE', 'VARCHAR'] | False\nwarehouse | raw | customs_manifest | ['manifest_date', 'tracking_id', 'hs_code', 'declared_value_usd', 'origin_country', 'dest_country', '_load_ts'] | ['DATE', 'VARCHAR', 'VARCHAR', 'DOUBLE', 'VARCHAR', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | raw | orders | ['order_id', 'tracking_id', 'customer_email', 'customer_phone', 'service_level', 'promised_delivery_ts', 'created_ts', 'origin_country', 'dest_country', '_cdc_ts'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'TIMESTAMP', 'VARCHAR', 'VARCHAR', 'TIMESTAMP'] | False\nwarehouse | raw | scan_events | ['event_id', 'tracking_id', 'event_type', 'event_ts', 'facility', 'ingest_ts', 'payload_version'] | ['VARCHAR', 'VARCHAR', 'VARCHAR', 'TIMESTAMP', 'VARCHAR', 'TIMESTAMP', 'VARCHAR'] | False\nwarehouse | raw | scan_events_dlq | ['ingest_ts', 'error', 'raw_payload'] | ['TIMESTAMP', 'VARCHAR', 'VARCHAR'] | False",
+    "retrieved_at": 1798266844.9696162,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT 'fct_shipments' AS t, COUNT(*) AS rows, COUNT(DISTINCT tracking_id) AS distinct_tracking, MAX(updated_at) AS max_ts FROM mart.fct_shipments UNION ALL SELECT 'delivery_kpis', COUNT(*), COUNT(DISTINCT kpi_hour), MAX(computed_at) FROM mart.delivery_kpis UNION ALL SELECT 'dq_results', COUNT(*), COUNT(DISTINCT check_name), MAX(run_ts) FROM ops.dq_results UNION ALL SELECT 'scan_events_dlq', COUNT(*), COUNT(DISTINCT error), MAX(ingest_ts) FROM raw.scan_events_dlq",
+      "max_rows": 20
+    },
+    "content": "4 row(s)\nt | rows | distinct_tracking | max_ts\nfct_shipments | 3401 | 3401 | 2026-12-13 11:25:31\ndelivery_kpis | 109 | 109 | 2026-12-13 11:27:15\ndq_results | 360 | 5 | 2026-12-13 11:29:01\nscan_events_dlq | 0 | 0 | None",
+    "retrieved_at": 1798266847.2025936,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT run_ts, check_name, table_name, status, observed, threshold, dag_run_id FROM ops.dq_results WHERE run_ts >= '2026-12-13T06:00:00Z' ORDER BY run_ts DESC, check_name LIMIT 40",
+      "max_rows": 45
+    },
+    "content": "30 row(s)\nrun_ts | check_name | table_name | status | observed | threshold | dag_run_id\n2026-12-13 11:29:01 | freshness_scans | raw.scan_events | PASS | 9.5 | 30.0 | scheduled__2026-12-13T11:15:00Z\n2026-12-13 11:29:01 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T11:15:00Z\n2026-12-13 11:29:01 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T11:15:00Z\n2026-12-13 11:29:01 | row_count_fct | mart.fct_shipments | PASS | 3398.0 | 3392.0 | scheduled__2026-12-13T11:15:00Z\n2026-12-13 11:29:01 | unique_event_id | raw.scan_events | FAIL | 115.0 | 0.0 | scheduled__2026-12-13T11:15:00Z\n2026-12-13 10:30:23 | freshness_scans | raw.scan_events | PASS | 10.6 | 30.0 | scheduled__2026-12-13T10:15:00Z\n2026-12-13 10:30:23 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T10:15:00Z\n2026-12-13 10:30:23 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T10:15:00Z\n2026-12-13 10:30:23 | row_count_fct | mart.fct_shipments | PASS | 3396.0 | 3391.0 | scheduled__2026-12-13T10:15:00Z\n2026-12-13 10:30:23 | unique_event_id | raw.scan_events | FAIL | 34.0 | 0.0 | scheduled__2026-12-13T10:15:00Z\n2026-12-13 09:27:46 | freshness_scans | raw.scan_events | PASS | 8.0 | 30.0 | scheduled__2026-12-13T09:15:00Z\n2026-12-13 09:27:46 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T09:15:00Z\n2026-12-13 09:27:46 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T09:15:00Z\n2026-12-13 09:27:46 | row_count_fct | mart.fct_shipments | PASS | 3390.0 | 3391.0 | scheduled__2026-12-13T09:15:00Z\n2026-12-13 09:27:46 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T09:15:00Z\n2026-12-13 08:29:02 | freshness_scans | raw.scan_events | PASS | 9.4 | 30.0 | scheduled__2026-12-13T08:15:00Z\n2026-12-13 08:29:02 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T08:15:00Z\n2026-12-13 08:29:02 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T08:15:00Z\n2026-12-13 08:29:02 | row_count_fct | mart.fct_shipments | PASS | 3389.0 | 3391.0 | scheduled__2026-12-13T08:15:00Z\n2026-12-13 08:29:02 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T08:15:00Z\n2026-12-13 07:27:50 | freshness_scans | raw.scan_events | PASS | 9.1 | 30.0 | scheduled__2026-12-13T07:15:00Z\n2026-12-13 07:27:50 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T07:15:00Z\n2026-12-13 07:27:50 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T07:15:00Z\n2026-12-13 07:27:50 | row_count_fct | mart.fct_shipments | PASS | 3394.0 | 3391.0 | scheduled__2026-12-13T07:15:00Z\n2026-12-13 07:27:50 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T07:15:00Z\n2026-12-13 06:28:38 | freshness_scans | raw.scan_events | PASS | 9.1 | 30.0 | scheduled__2026-12-13T06:15:00Z\n2026-12-13 06:28:38 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T06:15:00Z\n2026-12-13 06:28:38 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-13T06:15:00Z\n2026-12-13 06:28:38 | row_count_fct | mart.fct_shipments | PASS | 3392.0 | 3391.0 | scheduled__2026-12-13T06:15:00Z\n2026-12-13 06:28:38 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-13T06:15:00Z",
+    "retrieved_at": 1798266847.2066462,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/dq_checks.sql"
+    },
+    "content": "-- Data quality gates for the shipment marts. Results land in ops.dq_results.\n-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\n-- not_null_hs_code     : <= 2% of international shipments may have a NULL hs_code\n-- row_count_fct        : mart.fct_shipments row count within 30% of 7-day median\n-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\n",
+    "retrieved_at": 1798266849.6351435,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "search_tickets",
+    "args": {
+      "query": "TrackHub scan events replay duplicate",
+      "limit": 10
+    },
+    "content": "3 ticket(s) matched:\n[INC-2330] (incident, closed, created 2026-12-04T11:30:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)\n[RB-102] (runbook, active, created 2026-10-11T11:30:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.\n[INC-2291] (incident, closed, created 2026-11-14T11:30:00Z) Dataflow scan-stream lag due to hot key on bulk returns\n    components: ['dataflow/scan-stream']\n    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].",
+    "retrieved_at": 1798266849.6376555,
+    "masked": {
+      "bearer": 1,
+      "email": 1,
+      "phone": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "repo_grep",
+    "args": {
+      "pattern": "scan_events"
+    },
+    "content": "HEAD:contracts/scan_events.yaml:3:table: scan_events\nHEAD:dataflow/scan_stream.yaml:5:output_table: nw-data-prod:raw.scan_events\nHEAD:dataflow/scan_stream.yaml:6:dead_letter_table: nw-data-prod:raw.scan_events_dlq\nHEAD:ingestion/scan_ingestor/parser.py:1:\"\"\"Parse TrackHub v3 event payloads into the scan_events contract.\"\"\"\nHEAD:sql/dq_checks.sql:2:-- unique_event_id      : raw.scan_events must not contain duplicate event_id in the last 24h\nHEAD:sql/dq_checks.sql:5:-- freshness_scans      : newest raw.scan_events.ingest_ts younger than 30 minutes\nHEAD:sql/stg_scans.sql:9:FROM raw.scan_events\nHEAD:terraform/pubsub.tf:2:resource \"google_pubsub_topic\" \"scan_events\" { name = \"scan-events\" }\nHEAD:terraform/pubsub.tf:4:resource \"google_pubsub_subscription\" \"scan_events_dataflow\" {\nHEAD:terraform/pubsub.tf:6:  topic                = google_pubsub_topic.scan_events.name\n",
+    "retrieved_at": 1798266849.7139146,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/stg_scans.sql"
+    },
+    "content": "-- Staging: deduplicated scan events for the last 72h\nCREATE OR REPLACE TABLE staging.stg_scans AS\nSELECT\n  event_id,\n  tracking_id,\n  event_type,\n  event_ts,\n  facility\nFROM raw.scan_events\nWHERE event_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 72 HOUR)\nQUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY ingest_ts DESC) = 1;\n",
+    "retrieved_at": 1798266851.269645,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT payload_version, COUNT(*) AS rows, MIN(ingest_ts) AS first_ingest, MAX(ingest_ts) AS last_ingest, COUNT(DISTINCT event_id) AS ids FROM raw.scan_events WHERE ingest_ts >= '2026-12-13T09:00:00Z' GROUP BY 1 ORDER BY 1",
+      "max_rows": 20
+    },
+    "content": "2 row(s)\npayload_version | rows | first_ingest | last_ingest | ids\n3.0 | 297 | 2026-12-13 09:00:14 | 2026-12-13 11:29:36 | 297\n3.0-replay | 115 | 2026-12-13 09:40:20 | 2026-12-13 11:19:29 | 115",
+    "retrieved_at": 1798266851.2726362,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "ingestion/scan_ingestor/main.py"
+    },
+    "content": "\"\"\"scan-ingestor: polls the TrackHub carrier API and publishes scan events to Pub/Sub.\"\"\"\nimport concurrent.futures\nimport os\nimport time\n\nimport requests\nimport yaml\nfrom google.cloud import pubsub_v1, secretmanager\n\nfrom parser import parse_event\n\nCFG = yaml.safe_load(open(os.environ.get(\"INGESTOR_CONFIG\", \"config/ingestor.yaml\")))\n\n\ndef api_key() -> str:\n    sm = secretmanager.SecretManagerServiceClient()\n    name = f\"projects/nw-data-prod/secrets/{CFG['api']['secret_name']}/versions/{CFG['api']['secret_version']}\"\n    return sm.access_secret_version(name=name).payload.data.decode()\n\n\ndef poll_page(session, cursor):\n    r = session.get(CFG[\"api\"][\"base_url\"] + \"/v3/events\", params={\"cursor\": cursor, \"limit\": CFG[\"api\"][\"page_size\"]},\n                    timeout=CFG[\"api\"][\"timeout_s\"])\n    r.raise_for_status()\n    return r.json()\n\n\ndef run_once(publisher, topic):\n    session = requests.Session()\n    session.headers[\"Authorization\"] = f\"Bearer {api_key()}\"\n    with concurrent.futures.ThreadPoolExecutor(max_workers=CFG[\"api\"][\"poll_concurrency\"]) as pool:\n        pages = list(pool.map(lambda c: poll_page(session, c), range(CFG[\"api\"][\"poll_concurrency\"])))\n    for page in pages:\n        for raw in page[\"events\"]:\n            publisher.publish(topic, parse_event(raw))\n\n\nif __name__ == \"__main__\":\n    pub = pubsub_v1.PublisherClient()\n    topic = pub.topic_path(\"nw-data-prod\", CFG[\"pubsub\"][\"topic\"])\n    while True:\n        run_once(pub, topic)\n        time.sleep(CFG[\"poll_interval_s\"])\n",
+    "retrieved_at": 1798266869.8816757,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/shipment_marts.py"
+    },
+    "content": "\"\"\"Hourly shipment marts DAG (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator\n\ndefault_args = {\"retries\": 2, \"retry_delay\": timedelta(minutes=2), \"owner\": \"data-eng\"}\n\nwith DAG(\n    dag_id=\"shipment_marts\",\n    schedule=\"15 * * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n    default_args=default_args,\n    sla_miss_callback=None,\n) as dag:\n    def bq(task_id, sql_file):\n        return BigQueryInsertJobOperator(\n            task_id=task_id,\n            gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer\n            configuration={\"query\": {\"query\": \"{% include '\" + sql_file + \"' %}\", \"useLegacySql\": False}},\n            location=\"us-central1\",\n        )\n\n    stg_scans = bq(\"stg_scans\", \"sql/stg_scans.sql\")\n    fct = bq(\"fct_shipments\", \"sql/fct_shipments.sql\")\n    kpis = bq(\"agg_delivery_kpis\", \"sql/agg_delivery_kpis.sql\")\n    dq = bq(\"dq_checks\", \"sql/dq_checks.sql\")\n    publish = bq(\"publish_kpis\", \"sql/publish_kpis.sql\")\n\n    stg_scans >> fct >> kpis >> dq >> publish\n",
+    "retrieved_at": 1798266869.9026077,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "repo_log",
+    "args": {
+      "path": "sql/dq_checks.sql",
+      "limit": 10
+    },
+    "content": "commit 3ab28abd6c100144330005f169d996835510cc79\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-10-31T11:30:00+00:00\n\n    Initial import of data-platform monorepo\n\n\n sql/dq_checks.sql | 5 +++++\n 1 file changed, 5 insertions(+)\n",
+    "retrieved_at": 1798266873.1643429,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "dag_id": "shipment_marts",
+      "start": "now-6h",
+      "limit": 30
+    },
+    "content": "30 task instances in [2026-12-13T05:30:00Z, 2026-12-13T11:30:00Z]\nCOUNTS BY TASK/STATE:\n  shipment_marts.agg_delivery_kpis success: 6\n  shipment_marts.dq_checks success: 6\n  shipment_marts.fct_shipments success: 6\n  shipment_marts.publish_kpis success: 6\n  shipment_marts.stg_scans success: 6\nLATEST 30:\nstart=2026-12-13T06:15:37Z | end=2026-12-13T06:18:42Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T06:15:00Z | try_number=1 | state=success | duration_s=185 | bq_job_id=bqjob_202612130615_00334\nstart=2026-12-13T06:18:59Z | end=2026-12-13T06:24:31Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T06:15:00Z | try_number=1 | state=success | duration_s=332 | bq_job_id=bqjob_202612130618_00335\nstart=2026-12-13T06:24:36Z | end=2026-12-13T06:26:46Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T06:15:00Z | try_number=1 | state=success | duration_s=130 | bq_job_id=bqjob_202612130624_00336\nstart=2026-12-13T06:27:05Z | end=2026-12-13T06:28:38Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T06:15:00Z | try_number=1 | state=success | duration_s=92 | bq_job_id=bqjob_202612130627_00337\nstart=2026-12-13T06:28:55Z | end=2026-12-13T06:29:38Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T06:15:00Z | try_number=1 | state=success | duration_s=43 | bq_job_id=bqjob_202612130628_00338\nstart=2026-12-13T07:15:39Z | end=2026-12-13T07:18:54Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T07:15:00Z | try_number=1 | state=success | duration_s=194 | bq_job_id=bqjob_202612130715_00339\nstart=2026-12-13T07:19:00Z | end=2026-12-13T07:24:29Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T07:15:00Z | try_number=1 | state=success | duration_s=329 | bq_job_id=bqjob_202612130719_00340\nstart=2026-12-13T07:24:47Z | end=2026-12-13T07:26:23Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T07:15:00Z | try_number=1 | state=success | duration_s=96 | bq_job_id=bqjob_202612130724_00341\nstart=2026-12-13T07:26:34Z | end=2026-12-13T07:27:50Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T07:15:00Z | try_number=1 | state=success | duration_s=76 | bq_job_id=bqjob_202612130726_00342\nstart=2026-12-13T07:28:00Z | end=2026-12-13T07:28:37Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T07:15:00Z | try_number=1 | state=success | duration_s=36 | bq_job_id=bqjob_202612130728_00343\nstart=2026-12-13T08:15:35Z | end=2026-12-13T08:19:38Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T08:15:00Z | try_number=1 | state=success | duration_s=243 | bq_job_id=bqjob_202612130815_00344\nstart=2026-12-13T08:19:54Z | end=2026-12-13T08:25:08Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T08:15:00Z | try_number=1 | state=success | duration_s=313 | bq_job_id=bqjob_202612130819_00345\nstart=2026-12-13T08:25:15Z | end=2026-12-13T08:27:38Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T08:15:00Z | try_number=1 | state=success | duration_s=143 | bq_job_id=bqjob_202612130825_00346\nstart=2026-12-13T08:27:43Z | end=2026-12-13T08:29:02Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T08:15:00Z | try_number=1 | state=success | duration_s=79 | bq_job_id=bqjob_202612130827_00347\nstart=2026-12-13T08:29:16Z | end=2026-12-13T08:29:59Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T08:15:00Z | try_number=1 | state=success | duration_s=43 | bq_job_id=bqjob_202612130829_00348\nstart=2026-12-13T09:15:16Z | end=2026-12-13T09:18:05Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T09:15:00Z | try_number=1 | state=success | duration_s=168 | bq_job_id=bqjob_202612130915_00349\nstart=2026-12-13T09:18:13Z | end=2026-12-13T09:23:49Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T09:15:00Z | try_number=1 | state=success | duration_s=335 | bq_job_id=bqjob_202612130918_00350\nstart=2026-12-13T09:24:02Z | end=2026-12-13T09:26:23Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T09:15:00Z | try_number=1 | state=success | duration_s=141 | bq_job_id=bqjob_202612130924_00351\nstart=2026-12-13T09:26:34Z | end=2026-12-13T09:27:46Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T09:15:00Z | try_number=1 | state=success | duration_s=72 | bq_job_id=bqjob_202612130926_00352\nstart=2026-12-13T09:28:03Z | end=2026-12-13T09:28:45Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T09:15:00Z | try_number=1 | state=success | duration_s=42 | bq_job_id=bqjob_202612130928_00353\nstart=2026-12-13T10:15:34Z | end=2026-12-13T10:19:27Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T10:15:00Z | try_number=1 | state=success | duration_s=233 | bq_job_id=bqjob_202612131015_00354\nstart=2026-12-13T10:19:47Z | end=2026-12-13T10:26:11Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T10:15:00Z | try_number=1 | state=success | duration_s=384 | bq_job_id=bqjob_202612131019_00355\nstart=2026-12-13T10:26:29Z | end=2026-12-13T10:28:32Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T10:15:00Z | try_number=1 | state=success | duration_s=123 | bq_job_id=bqjob_202612131026_00356\nstart=2026-12-13T10:28:46Z | end=2026-12-13T10:30:23Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T10:15:00Z | try_number=1 | state=success | duration_s=97 | bq_job_id=bqjob_202612131028_00357\nstart=2026-12-13T10:30:38Z | end=2026-12-13T10:31:10Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T10:15:00Z | try_number=1 | state=success | duration_s=32 | bq_job_id=bqjob_202612131030_00358\nstart=2026-12-13T11:15:25Z | end=2026-12-13T11:18:52Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-13T11:15:00Z | try_number=1 | state=success | duration_s=207 | bq_job_id=bqjob_202612131115_00359\nstart=2026-12-13T11:19:11Z | end=2026-12-13T11:25:31Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-13T11:15:00Z | try_number=1 | state=success | duration_s=379 | bq_job_id=bqjob_202612131119_00360\nstart=2026-12-13T11:25:39Z | end=2026-12-13T11:27:15Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-13T11:15:00Z | try_number=1 | state=success | duration_s=96 | bq_job_id=bqjob_202612131125_00361\nstart=2026-12-13T11:27:24Z | end=2026-12-13T11:29:01Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-13T11:15:00Z | try_number=1 | state=success | duration_s=97 | bq_job_id=bqjob_202612131127_00362\nstart=2026-12-13T11:29:20Z | end=2026-12-13T11:30:00Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-13T11:15:00Z | try_number=1 | state=success | duration_s=40 | bq_job_id=bqjob_202612131129_00363",
+    "retrieved_at": 1798266873.168937,
+    "masked": {},
+    "flags": []
+  }
+]

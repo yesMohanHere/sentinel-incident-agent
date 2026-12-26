@@ -1,0 +1,240 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-16T03:45:00Z\nTelemetry available from 2026-12-13T03:30:00Z\nPlatform: Kestrel Retail finance data platform (GCP project ks-analytics-prod)\nALERT:\n{\n  \"alert_id\": \"DQ-20261216-0320\",\n  \"source\": \"Cloud Monitoring (data-quality exporter)\",\n  \"policy\": \"finance.revenue_daily total vs 28-day median\",\n  \"fired_at\": \"2026-12-16T03:20:00Z\",\n  \"resource\": \"bq/finance.revenue_daily\",\n  \"metric\": \"custom.googleapis.com/dq/revenue_ratio_to_median\",\n  \"condition\": \"value > 3 for 5 minutes\",\n  \"observed_value\": 4312.89,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Daily USD revenue for 2026-12-15 is far outside its 28-day median. The finance dashboard and the CFO daily email read this table at 06:00Z.\"\n}",
+    "retrieved_at": 1798267772.306249,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "No other alerts were provided with this incident (only the triggering alert).",
+    "retrieved_at": 1798267772.306403,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "bq/finance.revenue_daily",
+      "depth": 3
+    },
+    "content": "bq/finance.revenue_daily\n  type: bigquery_table\n  tier: 1\n  owner: fin-data\n  description: Daily revenue by currency in local currency and USD\n  SLA: previous day built by 03:00Z, DQ checks passing, before the 06:00Z CFO email\nUPSTREAM (dependencies):\n- composer/finance_daily (tier 1, composer_dag)\n  - bq/raw.orders (tier 1, bigquery_table)\n  - bq/ref.fx_rates (tier 1, bigquery_table)\n    - datastream/orders-cdc (tier 1, datastream)\n    - cloudrun/fx-rates-sync (tier 1, cloud_run_job)\nDOWNSTREAM (dependents / blast radius):\n- looker/finance-dashboard (tier 1, dashboard)",
+    "retrieved_at": 1798267772.3066974,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "custom.googleapis.com/dq/revenue_ratio_to_median",
+      "resource": "bq/finance.revenue_daily",
+      "start": "2026-12-15T21:20:00Z"
+    },
+    "content": "custom.googleapis.com/dq/revenue_ratio_to_median | bq/finance.revenue_daily\nwindow [2026-12-15T21:20:00Z, 2026-12-16T03:45:00Z], 26 points (15 min resolution)\nbaseline (24h before window start): median=0.86 MAD=0.043 n=96\nin window: min=0.86 max=4312.89 mean=1161.79 last=4312.89 at 2026-12-16T03:45:00Z\nanomalous points (robust z>5): 7; first at 2026-12-16T02:15:00Z value=4312.89; last at 2026-12-16T03:45:00Z value=4312.89; peak=4312.89\nseries (downsampled):\n  2026-12-15T21:30:00Z 0.86\n  2026-12-15T21:45:00Z 0.86\n  2026-12-15T22:00:00Z 0.86\n  2026-12-15T22:15:00Z 0.86\n  2026-12-15T22:30:00Z 0.86\n  2026-12-15T22:45:00Z 0.86\n  2026-12-15T23:00:00Z 0.86\n  2026-12-15T23:15:00Z 0.86\n  2026-12-15T23:30:00Z 0.86\n  2026-12-15T23:45:00Z 0.86\n  2026-12-16T00:00:00Z 0.86\n  2026-12-16T00:15:00Z 0.86\n  2026-12-16T00:30:00Z 0.86\n  2026-12-16T00:45:00Z 0.86\n  2026-12-16T01:00:00Z 0.86\n  2026-12-16T01:15:00Z 0.86\n  2026-12-16T01:30:00Z 0.86\n  2026-12-16T01:45:00Z 0.86\n  2026-12-16T02:00:00Z 0.86\n  2026-12-16T02:15:00Z 4312.89\n  2026-12-16T02:30:00Z 4312.89\n  2026-12-16T02:45:00Z 4312.89\n  2026-12-16T03:00:00Z 4312.89\n  2026-12-16T03:15:00Z 4312.89\n  2026-12-16T03:30:00Z 4312.89\n  2026-12-16T03:45:00Z 4312.89",
+    "retrieved_at": 1798267772.307739,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-15T23:20:00Z",
+      "limit": 25
+    },
+    "content": "3 log entries in [2026-12-15T23:20:00Z, 2026-12-16T03:45:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x3    composer/finance_daily ERROR: dq_revenue (try <n>/<n>): DQ check revenue_total_vs_28d_median FAILED for order_date <n>-12-15: total_usd=<n>,080,<n> median_28d=<n>,<n> ratio=<n> > <n>  (first 2026-12-16T02:10:08Z, last 2026-12-16T02:22:08Z)\nENTRIES (newest 3):\n2026-12-16T02:10:08Z ERROR   composer/finance_daily: dq_revenue (try 1/3): DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0\n2026-12-16T02:16:08Z ERROR   composer/finance_daily: dq_revenue (try 2/3): DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0\n2026-12-16T02:22:08Z ERROR   composer/finance_daily: dq_revenue (try 3/3): DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0",
+    "retrieved_at": 1798267772.3140616,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-15T15:20:00Z",
+      "limit": 12
+    },
+    "content": "1 task instances in [2026-12-15T15:20:00Z, 2026-12-16T03:45:00Z]\nCOUNTS BY TASK/STATE:\n  finance_daily.dq_revenue failed: 1\nLATEST 1:\nstart=2026-12-16T02:21:08Z | end=2026-12-16T02:22:08Z | dag_id=finance_daily | task_id=dq_revenue | run_id=scheduled__2026-12-16T02:00:00Z | try_number=3 | state=failed | duration_s=61 | error=DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0",
+    "retrieved_at": 1798267772.316163,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-14T15:20:00Z"
+    },
+    "content": "6 change/audit events in [2026-12-14T15:20:00Z, 2026-12-16T03:45:00Z]:\n2026-12-15T11:05:00Z [commit_merged] repo/kestrel-finance-data by Leela Iyer <[MASKED:email]>: docs: finance glossary  details={\"commit\": \"cf156ea7183a\"}\n2026-12-15T14:52:00Z [commit_merged] repo/kestrel-finance-data by Arjun Mehta <[MASKED:email]>: fx-sync: migrate to OpenFX v2 endpoint (v1 sunset 2027-01-31)  details={\"commit\": \"44475a7a33c2\", \"ticket\": \"CHG-203\"}\n2026-12-15T15:40:00Z [deploy] cloudrun/fx-rates-sync by cloudbuild@ks-analytics-prod.iam.gserviceaccount.com: Deployed image fx-sync:2026.12.15-1  details={\"commit\": \"44475a7a33c2\", \"previous_image\": \"fx-sync:2026.11.02-3\"}\n2026-12-15T21:30:00Z [iam_policy_change] bq/finance.revenue_daily by terraform-ci@ks-analytics-prod.iam.gserviceaccount.com: Granted roles/bigquery.dataViewer on dataset finance to group:finance-analysts@kestrel.example.com  details={\"change\": \"add_binding\"}\n2026-12-16T00:10:00Z [commit_merged] repo/kestrel-finance-data by Sam Okafor <[MASKED:email]>: composer: bump finance_daily retries to 2  details={\"commit\": \"b34603d69eed\"}\n2026-12-16T00:25:00Z [dag_sync] composer/finance_daily by composer-git-sync: Synced dags/finance_daily.py  details={\"commit\": \"b34603d69eed\"}",
+    "retrieved_at": 1798267772.3168519,
+    "masked": {
+      "email": 3
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-15T03:20:00Z"
+    },
+    "content": "[RESOLVED] Google Cloud / Cloud Run (asia-south1) 2026-12-16T00:20:00Z -> 2026-12-16T01:05:00Z: Elevated job start latency for Cloud Run jobs in asia-south1\n    updates: Some Cloud Run job executions started up to 20 minutes late. Executions were not lost and completed normally.",
+    "retrieved_at": 1798267772.3184824,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_show",
+    "args": {
+      "commit": "cf156ea7183a"
+    },
+    "content": "commit cf156ea7183a360ad2d830cc9abe5bc11413a830\nAuthor: Leela Iyer <[MASKED:email]>\nDate: 2026-12-15T11:05:00+00:00\n\n    docs: finance glossary\n\n\ndiff --git a/docs/glossary.md b/docs/glossary.md\nnew file mode 100644\nindex 0000000..28145ea\n--- /dev/null\n+++ b/docs/glossary.md\n@@ -0,0 +1,4 @@\n+# Finance glossary\n+\n+- revenue_usd: order value converted to USD at the previous-day close rate\n+- rate_to_usd: USD per 1 unit of local currency\n",
+    "retrieved_at": 1798267772.336333,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "repo_show",
+    "args": {
+      "commit": "44475a7a33c2"
+    },
+    "content": "commit 44475a7a33c24efea3561827b2a28f62257b5ae7\nAuthor: Arjun Mehta <[MASKED:email]>\nDate: 2026-12-15T14:52:00+00:00\n\n    fx-sync: migrate to OpenFX v2 endpoint (v1 sunset 2027-01-31)\n\nv2 takes base= instead of quote=. Response shape is unchanged (rates keyed by currency),\nso parsing stays as is. Tested in staging: job runs and writes 4 rates. CHG-203.\n\n\ndiff --git a/config/fx_sync.yaml b/config/fx_sync.yaml\nindex 488464b..8b5669a 100644\n--- a/config/fx_sync.yaml\n+++ b/config/fx_sync.yaml\n@@ -1,6 +1,6 @@\n openfx:\n   base_url: https://api.openfx.example.com\n-  api_version: v1\n+  api_version: v2\n   token_secret: projects/ks-analytics-prod/secrets/openfx-token/versions/latest\n currencies: [INR, EUR, GBP, USD]\n target_table: ref.fx_rates\ndiff --git a/jobs/fx_sync/main.py b/jobs/fx_sync/main.py\nindex 4c268bb..28005e7 100644\n--- a/jobs/fx_sync/main.py\n+++ b/jobs/fx_sync/main.py\n@@ -13,7 +13,7 @@ def fetch_rates(cfg: dict, token: str) -> dict[str, float]:\n     base = cfg[\"openfx\"][\"base_url\"].rstrip(\"/\")\n     version = cfg[\"openfx\"][\"api_version\"]\n     symbols = \",\".join(cfg[\"currencies\"])\n-    url = f\"{base}/{version}/latest?symbols={symbols}&quote=USD\"\n+    url = f\"{base}/{version}/latest?base=USD&symbols={symbols}\"\n     log.info(\"Requesting %s\", url)\n     resp = requests.get(url, headers={\"Authorization\": f\"Bearer {token}\"}, timeout=cfg[\"timeout_s\"])\n     resp.raise_for_status()\n",
+    "retrieved_at": 1798267772.3389456,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "repo_show",
+    "args": {
+      "commit": "b34603d69eed"
+    },
+    "content": "commit b34603d69eed43baa4766da4b99ee46db6f4432d\nAuthor: Sam Okafor <[MASKED:email]>\nDate: 2026-12-16T00:10:00+00:00\n\n    composer: bump finance_daily retries to 2\n\n\ndiff --git a/dags/finance_daily.py b/dags/finance_daily.py\nindex b32bcc7..8e37275 100644\n--- a/dags/finance_daily.py\n+++ b/dags/finance_daily.py\n@@ -4,7 +4,7 @@ from airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobO\n from airflow.utils.dates import days_ago\n \n with DAG(\"finance_daily\", schedule_interval=\"0 2 * * *\", start_date=days_ago(1), catchup=False,\n-         default_args={\"retries\": 1, \"retry_delay\": timedelta(minutes=5)}) as dag:\n+         default_args={\"retries\": 2, \"retry_delay\": timedelta(minutes=5)}) as dag:\n     build = BigQueryInsertJobOperator(task_id=\"build_revenue\", configuration={\"query\": {\"query\": \"{% include 'sql/revenue_daily.sql' %}\", \"useLegacySql\": False}})\n     dq = BigQueryInsertJobOperator(task_id=\"dq_revenue\", configuration={\"query\": {\"query\": \"CALL ops.run_dq('revenue_daily')\", \"useLegacySql\": False}})\n     build >> dq\n",
+    "retrieved_at": 1798267772.3412638,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT * FROM ref.fx_rates ORDER BY rate_date DESC, currency LIMIT 40"
+    },
+    "content": "40 row(s)\nrate_date | currency | rate_to_usd | source | loaded_at\n2026-12-15 | EUR | 0.92472 | openfx | 2026-12-16 00:49:21+00:00\n2026-12-15 | GBP | 0.78788 | openfx | 2026-12-16 00:49:21+00:00\n2026-12-15 | INR | 84.38819 | openfx | 2026-12-16 00:49:21+00:00\n2026-12-15 | USD | 1.0 | openfx | 2026-12-16 00:49:21+00:00\n2026-12-14 | EUR | 1.084907 | openfx | 2026-12-15 00:31:38+00:00\n2026-12-14 | GBP | 1.268406 | openfx | 2026-12-15 00:31:39+00:00\n2026-12-14 | INR | 0.01184 | openfx | 2026-12-15 00:31:17+00:00\n2026-12-14 | USD | 1.0 | openfx | 2026-12-15 00:31:49+00:00\n2026-12-13 | EUR | 1.081874 | openfx | 2026-12-14 00:31:27+00:00\n2026-12-13 | GBP | 1.26841 | openfx | 2026-12-14 00:31:32+00:00\n2026-12-13 | INR | 0.011865 | openfx | 2026-12-14 00:31:17+00:00\n2026-12-13 | USD | 1.0 | openfx | 2026-12-14 00:31:07+00:00\n2026-12-12 | EUR | 1.083238 | openfx | 2026-12-13 00:31:14+00:00\n2026-12-12 | GBP | 1.271877 | openfx | 2026-12-13 00:31:09+00:00\n2026-12-12 | INR | 0.011882 | openfx | 2026-12-13 00:31:47+00:00\n2026-12-12 | USD | 1.0 | openfx | 2026-12-13 00:31:05+00:00\n2026-12-11 | EUR | 1.080288 | openfx | 2026-12-12 00:31:00+00:00\n2026-12-11 | GBP | 1.273805 | openfx | 2026-12-12 00:31:03+00:00\n2026-12-11 | INR | 0.011837 | openfx | 2026-12-12 00:31:46+00:00\n2026-12-11 | USD | 1.0 | openfx | 2026-12-12 00:31:25+00:00\n2026-12-10 | EUR | 1.079879 | openfx | 2026-12-11 00:31:06+00:00\n2026-12-10 | GBP | 1.272844 | openfx | 2026-12-11 00:31:24+00:00\n2026-12-10 | INR | 0.011894 | openfx | 2026-12-11 00:31:40+00:00\n2026-12-10 | USD | 1.0 | openfx | 2026-12-11 00:31:49+00:00\n2026-12-09 | EUR | 1.087365 | openfx | 2026-12-10 00:31:23+00:00\n2026-12-09 | GBP | 1.271493 | openfx | 2026-12-10 00:31:47+00:00\n2026-12-09 | INR | 0.011846 | openfx | 2026-12-10 00:31:32+00:00\n2026-12-09 | USD | 1.0 | openfx | 2026-12-10 00:31:40+00:00\n2026-12-08 | EUR | 1.087261 | openfx | 2026-12-09 00:31:21+00:00\n2026-12-08 | GBP | 1.269655 | openfx | 2026-12-09 00:31:45+00:00\n2026-12-08 | INR | 0.011886 | openfx | 2026-12-09 00:31:47+00:00\n2026-12-08 | USD | 1.0 | openfx | 2026-12-09 00:31:01+00:00\n2026-12-07 | EUR | 1.081393 | openfx | 2026-12-08 00:31:36+00:00\n2026-12-07 | GBP | 1.271608 | openfx | 2026-12-08 00:31:34+00:00\n2026-12-07 | INR | 0.011907 | openfx | 2026-12-08 00:31:46+00:00\n2026-12-07 | USD | 1.0 | openfx | 2026-12-08 00:31:18+00:00\n2026-12-06 | EUR | 1.086088 | openfx | 2026-12-07 00:31:40+00:00\n2026-12-06 | GBP | 1.273108 | openfx | 2026-12-07 00:31:15+00:00\n2026-12-06 | INR | 0.011876 | openfx | 2026-12-07 00:31:43+00:00\n2026-12-06 | USD | 1.0 | openfx | 2026-12-07 00:31:28+00:00",
+    "retrieved_at": 1798267775.828419,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT order_date, currency, count(*) n, sum(revenue_local) local_sum, sum(revenue_usd) usd_sum FROM finance.revenue_daily GROUP BY 1,2 ORDER BY 1 DESC, 2 LIMIT 40"
+    },
+    "content": "40 row(s)\norder_date | currency | n | local_sum | usd_sum\n2026-12-15 | EUR | 1 | 8068.01 | 7460.65\n2026-12-15 | GBP | 1 | 4011.46 | 3160.55\n2026-12-15 | INR | 1 | 4242959.02 | 358055631.94\n2026-12-15 | USD | 1 | 13938.48 | 13938.48\n2026-12-14 | EUR | 1 | 6500.91 | 7052.88\n2026-12-14 | GBP | 1 | 3620.53 | 4592.3\n2026-12-14 | INR | 1 | 4497947.87 | 53255.7\n2026-12-14 | USD | 1 | 6770.21 | 6770.21\n2026-12-13 | EUR | 1 | 6707.58 | 7256.76\n2026-12-13 | GBP | 1 | 5926.95 | 7517.8\n2026-12-13 | INR | 1 | 4606373.72 | 54654.62\n2026-12-13 | USD | 1 | 14855.58 | 14855.58\n2026-12-12 | EUR | 1 | 8740.4 | 9467.93\n2026-12-12 | GBP | 1 | 6450.14 | 8203.78\n2026-12-12 | INR | 1 | 4723084.08 | 56119.69\n2026-12-12 | USD | 1 | 12797.16 | 12797.16\n2026-12-11 | EUR | 1 | 8340.35 | 9009.98\n2026-12-11 | GBP | 1 | 2983.51 | 3800.41\n2026-12-11 | INR | 1 | 4207527.08 | 49804.5\n2026-12-11 | USD | 1 | 11142.12 | 11142.12\n2026-12-10 | EUR | 1 | 6050.95 | 6534.29\n2026-12-10 | GBP | 1 | 4500.71 | 5728.7\n2026-12-10 | INR | 1 | 4671957.85 | 55568.27\n2026-12-10 | USD | 1 | 12354.96 | 12354.96\n2026-12-09 | EUR | 1 | 9236.54 | 10043.49\n2026-12-09 | GBP | 1 | 6781.47 | 8622.59\n2026-12-09 | INR | 1 | 4226529.89 | 50067.47\n2026-12-09 | USD | 1 | 9831.25 | 9831.25\n2026-12-08 | EUR | 1 | 13484.73 | 14661.42\n2026-12-08 | GBP | 1 | 4815.42 | 6113.92\n2026-12-08 | INR | 1 | 4246443.93 | 50473.23\n2026-12-08 | USD | 1 | 10747.74 | 10747.74\n2026-12-07 | EUR | 1 | 12028.99 | 13008.07\n2026-12-07 | GBP | 1 | 5146.52 | 6544.36\n2026-12-07 | INR | 1 | 4330888.84 | 51567.89\n2026-12-07 | USD | 1 | 14800.17 | 14800.17\n2026-12-06 | EUR | 1 | 9065.63 | 9846.07\n2026-12-06 | GBP | 1 | 4474.26 | 5696.22\n2026-12-06 | INR | 1 | 4468047.13 | 53062.53\n2026-12-06 | USD | 1 | 13248.98 | 13248.98",
+    "retrieved_at": 1798267775.8313634,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "search_logs",
+    "args": {
+      "component": "fx-rates-sync",
+      "start": "2026-12-15T12:00:00Z",
+      "limit": 30
+    },
+    "content": "6 log entries in [2026-12-15T12:00:00Z, 2026-12-16T03:45:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    cloudrun/fx-rates-sync INFO: Starting fx-rates-sync (image fx-sync:<n>.15-1)  (first 2026-12-16T00:49:05Z, last 2026-12-16T00:49:05Z)\n  x1    cloudrun/fx-rates-sync INFO: Requesting https://api.openfx.example.com/v2/latest?base=USD&symbols=INR,EUR,GBP,USD  (first 2026-12-16T00:49:09Z, last 2026-12-16T00:49:09Z)\n  x1    cloudrun/fx-rates-sync INFO: Fetched 4 rates  (first 2026-12-16T00:49:13Z, last 2026-12-16T00:49:13Z)\n  x1    cloudrun/fx-rates-sync INFO: rates: EUR=<n> GBP=<n> INR=<n> USD=<n>  (first 2026-12-16T00:49:17Z, last 2026-12-16T00:49:17Z)\n  x1    cloudrun/fx-rates-sync INFO: Wrote 4 rows to ref.fx_rates for rate_date <n>-12-15  (first 2026-12-16T00:49:21Z, last 2026-12-16T00:49:21Z)\n  x1    cloudrun/fx-rates-sync INFO: Execution completed successfully  (first 2026-12-16T00:49:25Z, last 2026-12-16T00:49:25Z)\nENTRIES (newest 6):\n2026-12-16T00:49:05Z INFO    cloudrun/fx-rates-sync: Starting fx-rates-sync (image fx-sync:2026.12.15-1)  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}\n2026-12-16T00:49:09Z INFO    cloudrun/fx-rates-sync: Requesting https://api.openfx.example.com/v2/latest?base=USD&symbols=INR,EUR,GBP,USD  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}\n2026-12-16T00:49:13Z INFO    cloudrun/fx-rates-sync: Fetched 4 rates  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}\n2026-12-16T00:49:17Z INFO    cloudrun/fx-rates-sync: rates: EUR=0.92472 GBP=0.78788 INR=84.38819 USD=1.0  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}\n2026-12-16T00:49:21Z INFO    cloudrun/fx-rates-sync: Wrote 4 rows to ref.fx_rates for rate_date 2026-12-15  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}\n2026-12-16T00:49:25Z INFO    cloudrun/fx-rates-sync: Execution completed successfully  {\"job\": \"fx-rates-sync\", \"execution\": \"fx-rates-sync-20261216\"}",
+    "retrieved_at": 1798267775.8340101,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/revenue_daily.sql"
+    },
+    "content": "-- finance.revenue_daily: one row per order_date and currency\n-- rate_to_usd = USD per 1 unit of local currency (ref.fx_rates)\nCREATE OR REPLACE TABLE finance.revenue_daily AS\nSELECT o.order_date,\n       o.currency,\n       COUNT(*)                                   AS orders,\n       SUM(o.amount_local)                        AS revenue_local,\n       ROUND(SUM(o.amount_local * r.rate_to_usd), 2) AS revenue_usd,\n       CURRENT_TIMESTAMP()                        AS built_at\nFROM raw.orders o\nJOIN ref.fx_rates r\n  ON r.rate_date = o.order_date AND r.currency = o.currency\nWHERE o.status != 'CANCELLED'\nGROUP BY 1, 2;\n",
+    "retrieved_at": 1798267775.8358917,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "jobs/fx_sync/main.py"
+    },
+    "content": "\"\"\"fx-rates-sync: load the previous day's FX close rates into ref.fx_rates.\"\"\"\nimport datetime as dt\nimport logging\n\nimport requests\nimport yaml\nfrom google.cloud import bigquery, secretmanager\n\nlog = logging.getLogger(\"fx-sync\")\n\n\ndef fetch_rates(cfg: dict, token: str) -> dict[str, float]:\n    base = cfg[\"openfx\"][\"base_url\"].rstrip(\"/\")\n    version = cfg[\"openfx\"][\"api_version\"]\n    symbols = \",\".join(cfg[\"currencies\"])\n    url = f\"{base}/{version}/latest?base=USD&symbols={symbols}\"\n    log.info(\"Requesting %s\", url)\n    resp = requests.get(url, headers={\"Authorization\": f\"Bearer {token}\"}, timeout=cfg[\"timeout_s\"])\n    resp.raise_for_status()\n    payload = resp.json()\n    # OpenFX returns USD per 1 unit of each currency, which is exactly rate_to_usd.\n    return {ccy: float(payload[\"rates\"][ccy]) for ccy in cfg[\"currencies\"]}\n\n\ndef main() -> None:\n    cfg = yaml.safe_load(open(\"config/fx_sync.yaml\"))\n    token = [MASKED:secret]).access_secret_version(\n        name=cfg[\"openfx\"][\"token_secret\"]).payload.data.decode()\n    rates = fetch_rates(cfg, token)\n    log.info(\"Fetched %d rates\", len(rates))\n    log.info(\"rates: %s\", \" \".join(f\"{k}={v}\" for k, v in sorted(rates.items())))\n    rate_date = (dt.datetime.utcnow() - dt.timedelta(days=1)).date().isoformat()\n    rows = [{\"rate_date\": rate_date, \"currency\": k, \"rate_to_usd\": v, \"source\": \"openfx\"} for k, v in rates.items()]\n    bigquery.Client().insert_rows_json(cfg[\"target_table\"], rows)\n    log.info(\"Wrote %d rows to %s for rate_date %s\", len(rows), cfg[\"target_table\"], rate_date)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "retrieved_at": 1798267786.2563019,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "search_tickets",
+    "args": {
+      "query": "OpenFX v2 fx rates",
+      "limit": 10
+    },
+    "content": "3 ticket(s) matched:\n[VN-5] (vendor_notice, open, created 2026-11-20T12:00:00Z) OpenFX: API v1 retirement on 2027-01-31\n    components: ['ext/openfx-api']\n    API v1 will be retired on 2027-01-31; please migrate to v2. In v2, /latest returns rates quoted as units of each symbol per 1 unit of the base currency (base defaults to USD). v1 returned the value of 1 unit of each symbol in the quote currency. Field names are unchanged.\n[CHG-203] (change, done, created 2026-12-12T08:00:00Z) Migrate fx-rates-sync to OpenFX v2\n    components: ['cloudrun/fx-rates-sync']\n    Switch fx-sync to the v2 endpoint before the v1 sunset. Risk: low, response shape unchanged. Test plan: run job in staging, confirm 4 rows written.\n[RB-11] (runbook, active, created 2026-11-05T10:00:00Z) Runbook: revenue_daily DQ failures\n    components: ['composer/finance_daily', 'bq/finance.revenue_daily']\n    1) Check raw.orders for duplicate order_id (CDC replay, see INC-77). 2) Check ref.fx_rates has all currencies for the order_date. 3) Check recent changes to sql/revenue_daily.sql and jobs/fx_sync. Escalation: #fin-data-oncall. Do not let the 06:00Z CFO email go out with a failed check.",
+    "retrieved_at": 1798267786.259796,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "list_warehouse_jobs",
+    "args": {
+      "destination": "finance.revenue_daily",
+      "start": "2026-12-15T20:00:00Z",
+      "limit": 10
+    },
+    "content": "1 BigQuery jobs in [2026-12-15T20:00:00Z, 2026-12-16T03:45:00Z]; durations: median=231s max=231s\nERROR PATTERNS:\n  (no errors)\nLATEST 1:\ncreated=2026-12-16T02:00:11Z | job_id=bqjob_rev_20261216 | job_type=QUERY | principal=sa-composer@ks-analytics-prod.iam.gserviceaccount.com | label=build_revenue | destination=finance.revenue_daily | duration_s=231 | total_slot_ms=1840000",
+    "retrieved_at": 1798267786.2617297,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/finance_daily.py"
+    },
+    "content": "from datetime import timedelta\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator\nfrom airflow.utils.dates import days_ago\n\nwith DAG(\"finance_daily\", schedule_interval=\"0 2 * * *\", start_date=days_ago(1), catchup=False,\n         default_args={\"retries\": 2, \"retry_delay\": timedelta(minutes=5)}) as dag:\n    build = BigQueryInsertJobOperator(task_id=\"build_revenue\", configuration={\"query\": {\"query\": \"{% include 'sql/revenue_daily.sql' %}\", \"useLegacySql\": False}})\n    dq = BigQueryInsertJobOperator(task_id=\"dq_revenue\", configuration={\"query\": {\"query\": \"CALL ops.run_dq('revenue_daily')\", \"useLegacySql\": False}})\n    build >> dq\n",
+    "retrieved_at": 1798267813.1872382,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dq/checks.yaml"
+    },
+    "content": "revenue_total_vs_28d_median:\n  table: finance.revenue_daily\n  metric: sum(revenue_usd) for the latest order_date\n  compare: 28-day median of daily totals\n  fail_if_ratio_above: 3.0\n  fail_if_ratio_below: 0.33\nfx_rates_complete:\n  table: ref.fx_rates\n  expect_currencies: [INR, EUR, GBP, USD]\n",
+    "retrieved_at": 1798267813.1891973,
+    "masked": {},
+    "flags": []
+  }
+]

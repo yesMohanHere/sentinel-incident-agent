@@ -1,0 +1,648 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "The claims-volume DQ check for bq/mart.claims_daily fired at 04:15Z: only 0.58 of the 14-day median number of claims was loaded for 2026-12-18, and the ratio has remained at 0.58 since 04:11Z.",
+    "why": "The claims-loader image rebuilt and deployed on 2026-12-18 pulled edi-reader 3.0.0 because requirements.txt only pins edi-reader>=2.9 and loader/main.py calls edi_reader.parse(payload) without strict=False; 3.0.0 makes strict mode the default and skips payer-specific REF*G9 segment groups, so the 03:30Z load of corvane_2026-12-18.837 parsed only 200 of 2219 claims.",
+    "what_to_change": "Pin edi-reader to the 2.x line in requirements.txt and pass strict=False to edi_reader.parse() in loader/main.py, then rebuild/redeploy claims-loader and re-run the 2026-12-18 load so raw.claims and mart.claims_daily are rebuilt from the source file.",
+    "action_type": "code_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.9
+    }
+  },
+  "incident": {
+    "alert_id": "CLM-1219-0415",
+    "policy": "claims volume vs 14-day median",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-19T04:15:00Z",
+    "world": "solace-claims-volume",
+    "investigated_at_world_time": "2026-12-19T08:00:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The DQ ratio has stayed at 0.58 through the last visible point at 07:11Z, raw.claims still holds only 200 Corvane claims for 2026-12-18 versus ~2,200 on prior days, and the failed dq_claims task was never made good.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=0.58 at 2026-12-19T07:11:00Z"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-18 | Corvane | 200 | 42626.66 | 2026-12-19 03:33:00+00:00"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "claims_daily.dq_claims failed: 1"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "A tier-1 mart is materially short for 2026-12-18 (ratio 0.58 vs threshold 0.85), the shortfall is still present at the investigation clock, and the downstream remittance run at 10:00Z will consume incomplete data unless someone acts.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Far fewer claims than usual were loaded for 2026-12-18. The payer remittance run starts at 10:00Z."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 4; first at 2026-12-19T04:11:00Z value=0.58"
+      },
+      {
+        "evidence_id": "E22",
+        "quote": "2026-12-19 04:11:00+00:00 | claims_vs_14d_median | FAIL | 0.58 | >= 0.85"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "The claims-volume DQ check for bq/mart.claims_daily fired at 04:15Z: only 0.58 of the 14-day median number of claims was loaded for 2026-12-18, and the ratio has remained at 0.58 since 04:11Z.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"condition\": \"value < 0.85\",\n  \"observed_value\": 0.58"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "2026-12-19T04:11:00Z 0.58"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "composer/claims_daily ERROR: DQ check claims_vs_14d_median FAILED"
+      }
+    ]
+  },
+  "related_alerts": [],
+  "first_affected_component": "cloudrun/claims-loader",
+  "failure_domain": "application_code_defect",
+  "severity": "SEV2",
+  "severity_rationale": "bq/mart.claims_daily is tier 1 with an SLA of complete by 05:00Z before the 10:00Z remittance run; the mart is short by roughly 2,000 Corvane claims and the SLA is already breached, with the tier-1 app/remittance consumer about to read the incomplete day. External impact is limited to one payer's day so far.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: complete by 05:00Z, before the 10:00Z remittance run"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- app/remittance (tier 1, application)"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "2026-12-18 | Corvane | 200 | 42626.66 | 2026-12-19 03:33:00+00:00"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/claims-loader",
+    "bq/raw.claims",
+    "composer/claims_daily",
+    "bq/mart.claims_daily",
+    "app/remittance"
+  ],
+  "impact": "2,019 of 2,219 Corvane claims for 2026-12-18 (approx. $445k billed) were dropped before reaching raw.claims, so mart.claims_daily is short for that day and the 10:00Z remittance run will operate on incomplete data; Aldine and Mutua loaded normally and earlier days are unaffected.",
+  "impact_citations": [
+    {
+      "evidence_id": "E16",
+      "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "2026-12-18 | Corvane | 200 | 42626.66 | 2026-12-19 03:33:00+00:00"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "2026-12-17 | Corvane | 2221 | 487984.41 | 2026-12-18 03:33:00+00:00"
+    }
+  ],
+  "root_cause": {
+    "summary": "The claims-loader image rebuilt and deployed on 2026-12-18 pulled edi-reader 3.0.0 because requirements.txt only pins edi-reader>=2.9 and loader/main.py calls edi_reader.parse(payload) without strict=False; 3.0.0 makes strict mode the default and skips payer-specific REF*G9 segment groups, so the 03:30Z load of corvane_2026-12-18.837 parsed only 200 of 2219 claims.",
+    "component": "cloudrun/claims-loader",
+    "trigger": "deploy of rebuilt claims-loader image sha256:91c0 at 2026-12-18T22:20:00Z (weekly base-image rebuild, no source change)",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E16",
+        "quote": "Starting claims-loader; edi-reader 3.0.0, image claims-loader@sha256:91c0"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "edi-reader: skipped segment group with unknown qualifier REF*G9 (strict mode); claim dropped"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E21",
+        "quote": "edi-reader>=2.9"
+      },
+      {
+        "evidence_id": "E20",
+        "quote": "doc = edi_reader.parse(payload)"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Breaking: strict mode is now the default. Segment groups with qualifiers outside the base standard (for example payer-specific REF*G9) are skipped with a warning; 2.x accepted them."
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Weekly base-image rebuild and deploy of claims-loader (image sha256:91c0) on 2026-12-18 evening; requirements.txt pins only edi-reader>=2.9, so the build installs edi-reader 3.0.0.",
+      "at": "2026-12-18T22:20:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Weekly base-image rebuild of claims-loader (no source change since 2026-12-02)"
+        },
+        {
+          "evidence_id": "E21",
+          "quote": "edi-reader>=2.9"
+        }
+      ]
+    },
+    {
+      "step": "edi-reader 3.0.0 makes strict mode the default and skips segment groups with payer-specific qualifiers such as REF*G9; loader/main.py calls parse() without strict=False.",
+      "at": "2026-12-16T09:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "strict mode is now the default. Segment groups with qualifiers outside the base standard (for example payer-specific REF*G9) are skipped"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "doc = edi_reader.parse(payload)"
+        }
+      ]
+    },
+    {
+      "step": "The 03:26Z load run on the new image parses corvane_2026-12-18.837: 2219 claims in trailer, only 200 parsed, 40 REF*G9 drop warnings.",
+      "at": "2026-12-19T03:30:00Z",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "edi-reader: skipped segment group with unknown qualifier REF*G9 (strict mode); claim dropped"
+        }
+      ]
+    },
+    {
+      "step": "raw.claims is written with 200 Corvane claims for 2026-12-18 instead of ~2,200, and the load reports success.",
+      "at": "2026-12-19T03:33:00Z",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-18 | Corvane | 200 | 42626.66 | 2026-12-19 03:33:00+00:00"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "Wrote <n> claims to raw.claims for <n>-12-18; finished successfully"
+        }
+      ]
+    },
+    {
+      "step": "The dq_claims task fails at 04:11Z with ratio 0.58 < 0.85 and the alert fires at 04:15Z; the ratio stays at 0.58 through 07:11Z.",
+      "at": "2026-12-19T04:11:00Z",
+      "citations": [
+        {
+          "evidence_id": "E22",
+          "quote": "2026-12-19 04:11:00+00:00 | claims_vs_14d_median | FAIL | 0.58 | >= 0.85"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=0.58 at 2026-12-19T07:11:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-16T09:00:00Z",
+      "event": "Vendor notice NOTE-88 announces edi-reader 3.0.0 with strict mode as default, skipping payer-specific REF*G9 groups; left open.",
+      "evidence_id": "E11",
+      "quote": "[NOTE-88] (vendor_notice, open, created 2026-12-16T09:00:00Z) edi-reader 3.0.0 released"
+    },
+    {
+      "at": "2026-12-18T19:00:00Z",
+      "event": "Corvane file gateway late-delivery notice (resolved 19:50Z; files complete by 01:10Z) \u2014 not the cause.",
+      "evidence_id": "E8",
+      "quote": "Late delivery of outbound files"
+    },
+    {
+      "at": "2026-12-18T22:20:00Z",
+      "event": "claims-loader image sha256:91c0 deployed from the weekly rebuild.",
+      "evidence_id": "E7",
+      "quote": "Deployed claims-loader image sha256:91c0"
+    },
+    {
+      "at": "2026-12-19T03:26:00Z",
+      "event": "claims-loader starts on edi-reader 3.0.0.",
+      "evidence_id": "E16",
+      "quote": "Starting claims-loader; edi-reader 3.0.0, image claims-loader@sha256:91c0"
+    },
+    {
+      "at": "2026-12-19T03:30:00Z",
+      "event": "corvane_2026-12-18.837 has 2219 claims in trailer but only 200 parsed; 40 REF*G9 drop warnings follow.",
+      "evidence_id": "E16",
+      "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+    },
+    {
+      "at": "2026-12-19T03:33:00Z",
+      "event": "Load finishes successfully writing the short day to raw.claims.",
+      "evidence_id": "E16",
+      "quote": "Wrote <n> claims to raw.claims for <n>-12-18; finished successfully"
+    },
+    {
+      "at": "2026-12-19T04:11:00Z",
+      "event": "DQ check claims_vs_14d_median fails with observed 0.58.",
+      "evidence_id": "E22",
+      "quote": "2026-12-19 04:11:00+00:00 | claims_vs_14d_median | FAIL | 0.58 | >= 0.85"
+    },
+    {
+      "at": "2026-12-19T07:11:00Z",
+      "event": "Last visible metric point still 0.58; condition not recovered.",
+      "evidence_id": "E4",
+      "quote": "last=0.58 at 2026-12-19T07:11:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The payer changed its EDI file structure (new REF*G9 qualifier) and our strict reader dropped the claims (schema_contract).",
+      "verdict": "refuted",
+      "reason": "REF*G9 is a pre-existing payer-specific qualifier that edi-reader 2.x accepted; the drop began only after our own upgrade to edi-reader 3.0.0 made strict mode the default, and the file trailer count was full.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "Segment groups with qualifiers outside the base standard (for example payer-specific REF*G9) are skipped with a warning; 2.x accepted them."
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The rebuilt claims-loader image pulled edi-reader 3.0.0 (unpinned dependency) and strict mode dropped Corvane claims (application_code_defect).",
+      "verdict": "supported",
+      "reason": "Loader log shows edi-reader 3.0.0 on image sha256:91c0, 40 REF*G9 strict-mode drops, 200 of 2219 parsed, raw.claims Corvane 2026-12-18 = 200 vs ~2,200 baseline, and requirements.txt pins only edi-reader>=2.9.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "Starting claims-loader; edi-reader 3.0.0, image claims-loader@sha256:91c0"
+        },
+        {
+          "evidence_id": "E21",
+          "quote": "edi-reader>=2.9"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-18 | Corvane | 200 | 42626.66 | 2026-12-19 03:33:00+00:00"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Upstream Corvane delivery was incomplete or late, so fewer claims arrived (api_dependency).",
+      "verdict": "refuted",
+      "reason": "Vendor status says all files were delivered complete by 01:10Z and the file trailer reported 2219 claims; the shortfall happened in our parser.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "All files for 2026-12-18 were delivered complete by 01:10Z."
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "File corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Orchestration or load-task failure left mart.claims_daily incomplete (data_pipeline).",
+      "verdict": "refuted",
+      "reason": "The load task finished successfully at 03:33Z and wrote the day; only the DQ task failed, as designed, after the short load.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "Wrote <n> claims to raw.claims for <n>-12-18; finished successfully"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "claims_daily.dq_claims failed: 1"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The loader log directly shows edi-reader 3.0.0 on the new image, the REF*G9 strict-mode drops, and 200 of 2219 Corvane claims parsed; raw.claims confirms the short day, the vendor notice explains the 3.0.0 behaviour, and the unpinned dependency plus parse() call explain why the rebuild picked it up."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "detection.outcome: 2,200",
+      "impact: 445",
+      "severity_rationale: 2,000",
+      "causal_chain[3]: 2,200",
+      "hypotheses_considered[1]: 2,200"
+    ]
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "code_change",
+    "summary": "Pin edi-reader to the 2.x line in requirements.txt and pass strict=False to edi_reader.parse() in loader/main.py, then rebuild/redeploy claims-loader and re-run the 2026-12-18 load so raw.claims and mart.claims_daily are rebuilt from the source file.",
+    "rationale": "The rebuild pulled edi-reader 3.0.0 because requirements.txt only says edi-reader>=2.9, and 3.0.0 makes strict mode the default, dropping the payer-specific REF*G9 segment groups (200 of 2219 Corvane claims parsed). Pinning to the 2.x behaviour and explicitly calling parse(payload, strict=False) restores the parsing the loader was written against, so the re-run reads all claims from the source file rather than the truncated set.",
+    "citations": [
+      {
+        "evidence_id": "E11",
+        "quote": "strict mode is now the default. Segment groups with qualifiers outside the base standard (for example payer-specific REF*G9) are skipped with a warning; 2.x accepted them. Pass strict=False to parse() to keep the 2.x behaviour."
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "edi-reader: skipped segment group with unknown qualifier REF*G9 (strict mode); claim dropped"
+      },
+      {
+        "evidence_id": "E21",
+        "quote": "edi-reader>=2.9"
+      }
+    ],
+    "component": "cloudrun/claims-loader",
+    "changes": [
+      {
+        "path": "requirements.txt",
+        "before": "edi-reader>=2.9",
+        "after": "edi-reader>=2.9,<3.0",
+        "explanation": "Stop the weekly rebuild from silently installing the breaking 3.0.0 release; keep the 2.x line the loader was written for."
+      },
+      {
+        "path": "loader/main.py",
+        "before": "    doc = edi_reader.parse(payload)",
+        "after": "    doc = edi_reader.parse(payload, strict=False)",
+        "explanation": "Keep the 2.x parsing behaviour explicitly, so payer-specific REF*G9 segment groups are accepted rather than dropped."
+      }
+    ],
+    "steps": [
+      "Review the two edits; confirm the claims-loader image currently deployed is sha256:91c0 (edi-reader 3.0.0) and that the previous image sha256:4f7a parsed Corvane fully.",
+      "Rebuild the claims-loader image with the pinned requirements and strict=False, and deploy it (replacing sha256:91c0).",
+      "Confirm the new image starts and logs edi-reader 2.x, then re-run the load_claims task for service_date 2026-12-18 (the load replaces the day, so a repeat is safe per INC-51).",
+      "Verify raw.claims for 2026-12-18 Corvane is back to roughly 2,200 claims and billed_amount near the prior-day range (~$480k), with no REF*G9 drop warnings in the loader log.",
+      "Re-run build_claims_mart and dq_claims for 2026-12-18 so mart.claims_daily and ops.dq_results reflect the repaired day; confirm the ratio is >= 0.85 before the 10:00Z remittance run.",
+      "If the 10:00Z remittance run already consumed the short day, notify the remittance owner that 2026-12-18 Corvane was incomplete and must be re-run after the mart is rebuilt."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Add a loader test with a Corvane 837 fixture containing REF*G9 segment groups, asserting all 2219 claims parse, so a future edi-reader major bump fails in CI."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Pin all claims-loader dependencies exactly (or add a lockfile) so the weekly base-image rebuild cannot pick up a new major version without review."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Make the loader fail the run when parsed claims are materially below the trailer count, instead of logging success and writing a short day."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The re-run of load_claims for 2026-12-18 could overwrite the day with another partial parse if the new image is not actually running edi-reader 2.x / strict=False.",
+        "likelihood": "low",
+        "mitigation": "Check the startup log line shows edi-reader 2.x and no REF*G9 drop warnings before trusting the re-run; the load replaces the day, so a second re-run is safe."
+      },
+      {
+        "risk": "The 10:00Z remittance run may already have consumed the incomplete 2026-12-18 data before the repair lands.",
+        "likelihood": "medium",
+        "mitigation": "Prioritise the rebuild before 10:00Z; if missed, have the remittance owner re-run 2026-12-18 after mart.claims_daily is rebuilt."
+      },
+      {
+        "risk": "Pinning to <3.0 delays the security patches that motivated the weekly rebuild.",
+        "likelihood": "low",
+        "mitigation": "Track the edi-reader 3.x migration as a follow-up; the pin is a temporary hold until strict=False is validated against 3.x."
+      }
+    ],
+    "impacted_components": [
+      "cloudrun/claims-loader",
+      "bq/raw.claims",
+      "composer/claims_daily",
+      "bq/mart.claims_daily",
+      "app/remittance"
+    ],
+    "impact": "Restores full Corvane claim parsing for 2026-12-18 (~2,019 missing claims, ~$445k billed) and prevents the same silent truncation on every future daily load; without it the 10:00Z remittance run operates on incomplete data and the DQ ratio stays at 0.58.",
+    "validation": [
+      {
+        "check": "claims-loader startup log after deploy",
+        "expected": "edi-reader 2.x (not 3.0.0) and no 'unknown qualifier REF*G9 (strict mode)' warnings"
+      },
+      {
+        "check": "SELECT claims_loaded, billed_amount FROM raw.claims WHERE service_date = DATE '2026-12-18' AND payer = 'Corvane'",
+        "expected": "claims_loaded near 2,200 (prior days 2,210-2,314) and billed_amount near ~$480k, not 200 / $42,626.66"
+      },
+      {
+        "check": "ops.dq_results latest claims_vs_14d_median for 2026-12-18",
+        "expected": "PASS with ratio >= 0.85 (was 0.58)"
+      },
+      {
+        "check": "mart.claims_daily row count for 2026-12-18 Corvane after build_claims_mart re-run",
+        "expected": "matches raw.claims count for that day/payer"
+      }
+    ],
+    "rollback": {
+      "how": "Redeploy the previous claims-loader image sha256:4f7a and revert the two repository edits.",
+      "when": "The re-run still parses fewer than ~2,000 Corvane claims for 2026-12-18, or the loader logs new parse errors after the change."
+    },
+    "alternatives": [
+      {
+        "option": "Only pin edi-reader<3.0 without changing parse()",
+        "why_not": "Works today but leaves the loader dependent on the default strict behaviour; an explicit strict=False documents and enforces the intended parsing."
+      },
+      {
+        "option": "Upgrade to edi-reader 3.0.0 and adapt the loader to strict mode",
+        "why_not": "3.0.0 drops the payer-specific REF*G9 groups the Corvane file relies on; that would require a format change from the payer, not a loader fix."
+      },
+      {
+        "option": "Manually patch raw.claims for 2026-12-18",
+        "why_not": "Repair must come from a re-run of the source file, not hand-edited rows; the load replaces the day and is safe to repeat."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm the currently deployed claims-loader image is sha256:91c0 running edi-reader 3.0.0 (E16/E7).",
+      "Confirm the Corvane 2026-12-18 source file is still available to the loader for the re-run (the inbox listing returned 0 objects, so verify the file is reachable from the loader's configured source before re-running)."
+    ],
+    "patch": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1,5 +1,5 @@\n # claims-loader dependencies\n google-cloud-bigquery==3.27.0\n google-cloud-storage==2.19.0\n-edi-reader>=2.9\n+edi-reader>=2.9,<3.0\n pyyaml==6.0.2\n--- a/loader/main.py\n+++ b/loader/main.py\n@@ -7,6 +7,6 @@\n \n \n def load_file(name: str, payload: bytes) -> list[dict]:\n-    doc = edi_reader.parse(payload)\n+    doc = edi_reader.parse(payload, strict=False)\n     log.info(\"File %s received: %s claims in trailer; parsed %s\", name, doc.trailer_count, len(doc.claims))\n     return [c.to_dict() for c in doc.claims]\n",
+    "owner": "claims-data",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.impact: 445",
+        "recommendation.rollback.when: 2,000",
+        "recommendation.steps[3]: 2,200",
+        "recommendation.steps[3]: 480",
+        "recommendation.validation[1].expected: 2,200",
+        "recommendation.validation[1].expected: 314",
+        "recommendation.validation[1].expected: 480"
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "schema_contract",
+    "application_code_defect",
+    "api_dependency",
+    "data_pipeline"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798262344.7668045,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The payer (Corvane) changed its EDI remittance file format (new REF*G9 segment/qualifier); our claims-loader in strict mode dropped ~42% of claims, so mart.claims_daily is short for 2026-12-18.",
+          "status": "open",
+          "failure_domain": "schema_contract",
+          "next_check": "Inspect claims-loader logs around 03:30Z and the loader's EDI parsing code / strict-mode config; count claims in raw.claims vs mart for 2026-12-18."
+        },
+        {
+          "id": "H2",
+          "statement": "The 22:20Z deploy of the rebuilt claims-loader image (sha256:91c0) introduced a regression that drops valid claims.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Check repo history for claims-loader source changes and whether the rebuild included any parser change; compare drop behaviour before/after 22:20Z."
+        },
+        {
+          "id": "H3",
+          "statement": "Upstream delivery was incomplete/late (Corvane gateway incident 19:00-19:50Z) so fewer claims arrived; no data was lost by us.",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "next_check": "Check GCS claims-inbox objects for 2026-12-18 and raw.claims row counts vs prior days; verify vendor status update that files were delivered complete by 01:10Z."
+        },
+        {
+          "id": "H4",
+          "statement": "A pipeline/orchestration failure (task failure, partial load) left mart.claims_daily incomplete for 2026-12-18.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "List claims_daily task instances for the 2026-12-19 run and check load task states/durations."
+        }
+      ]
+    },
+    {
+      "t": 1798262358.2676845,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The payer (Corvane) changed its EDI file format, so our strict-mode reader dropped claims.",
+          "status": "refuted",
+          "failure_domain": "schema_contract",
+          "evidence_ids": [
+            "E11",
+            "E16",
+            "E19"
+          ],
+          "next_check": "Refuted: the REF*G9 qualifier is a pre-existing payer-specific segment that edi-reader 2.x accepted; the drop is caused by our own upgrade to edi-reader 3.0.0 (strict mode default), not by a new producer structure."
+        },
+        {
+          "id": "H2",
+          "statement": "The 22:20Z deploy of the rebuilt claims-loader image pulled edi-reader 3.0.0 (requirements.txt pins only edi-reader>=2.9); 3.0.0 makes strict mode the default and skips payer-specific REF*G9 segment groups, so the 03:26Z load of 2026-12-18 dropped 2019 of 2219 Corvane claims.",
+          "status": "supported",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E7",
+            "E11",
+            "E14",
+            "E16",
+            "E19",
+            "E20",
+            "E21",
+            "E22"
+          ],
+          "next_check": "Confirmed by loader log 'edi-reader 3.0.0, image claims-loader@sha256:91c0', 'corvane_2026-12-18.837 received: 2219 claims in trailer; parsed 200', 40 REF*G9 drop warnings, raw.claims Corvane 2026-12-18 = 200 vs ~2200 baseline, and DQ FAIL 0.58."
+        },
+        {
+          "id": "H3",
+          "statement": "Upstream delivery was incomplete/late (Corvane gateway incident 19:00-19:50Z), so fewer claims arrived.",
+          "status": "refuted",
+          "failure_domain": "api_dependency",
+          "evidence_ids": [
+            "E8",
+            "E16",
+            "E19"
+          ],
+          "next_check": "Refuted: vendor status says all files delivered complete by 01:10Z; the file trailer reported 2219 claims and only 200 were parsed."
+        },
+        {
+          "id": "H4",
+          "statement": "Orchestration/load task failure left mart.claims_daily incomplete.",
+          "status": "refuted",
+          "failure_domain": "data_pipeline",
+          "evidence_ids": [
+            "E6",
+            "E16",
+            "E19"
+          ],
+          "next_check": "Refuted: the load finished successfully at 03:33Z and wrote the day; only the DQ task failed, as designed, after the short load."
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 106.43,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "examples/solace-claims-volume",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-uWMpUQBP1NoQuZqv9xirGTANhcHhifH7UuyJa0QE/tE=&#x27;; form-action &#x27;self&#x27;; base-uri &#x27;none&#x27;"><title>Waiting for a decision: mart.delivery_kpis freshness SLA</title><style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2321;--soft:#5a6663;--line:#d9ddd6;--accent:#0b5c58;--add:#e2f2e4;--addink:#14532d;--del:#fbe6e3;--delink:#8a1f11;
+--warn:#8a5300;--warnbg:#fdf1d8;--mark:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1c2320;--ink:#e6ebe7;--soft:#9fada7;--line:#323c37;--accent:#6fc7bf;--add:#173322;--addink:#a9e3ba;
+--del:#3d1f1b;--delink:#f5b5aa;--warn:#f0c26b;--warnbg:#352a14;--mark:#6b5514}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 80px}a{color:var(--accent)}h1{font-size:21px;line-height:1.3;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;max-width:78ch}.soft{color:var(--soft)}.small{font-size:13px}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:12.5px}code{overflow-wrap:anywhere}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.status{font-weight:650;padding:5px 12px;border-radius:4px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+.status.approved{background:var(--add);color:var(--addink)}.status.rejected{background:var(--del);color:var(--delink)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:10px 0 14px;padding:0}.facts div{display:flex;gap:7px}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:600}
+.three{display:grid;grid-template-columns:1fr 1fr 1.15fr;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.three>section{padding:14px 18px 16px}.three>section+section{border-left:1px solid var(--line)}.three h2{color:var(--accent);font-size:15px}.three p{margin:0}
+@media (max-width:820px){.three{grid-template-columns:1fr}.three>section+section{border-left:0;border-top:1px solid var(--line)}}
+.label{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:3px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:14px 0}
+pre{margin:0;overflow-x:auto;line-height:1.5}.diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}.diff{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:6px 0}
+.a{background:var(--add);color:var(--addink)}.d{background:var(--del);color:var(--delink)}.h{color:var(--soft)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:11px 2px;font-weight:600}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details>div{padding:0 2px 16px}.ev{font-weight:400}.ev pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);padding:10px 12px;border-radius:4px}
+.ev:target>summary{background:var(--mark)}mark{background:var(--mark);color:inherit}blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{min-width:130px}ol,ul{margin:0 0 10px;padding-left:22px;max-width:80ch}li{margin:3px 0}.cite{font:12px ui-monospace,Consolas,monospace;text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap}
+form label{display:block;font-weight:600;margin:0 0 4px}input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.formgrid{display:grid;grid-template-columns:240px 1fr;gap:12px}@media (max-width:640px){.formgrid{grid-template-columns:1fr}}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:650;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}button.go{background:var(--accent);color:var(--card)}
+.error{background:var(--del);color:var(--delink);padding:9px 12px;border-radius:4px;margin:12px 0}
+</style></head><body><main><div class="top"><div><h1>mart.delivery_kpis freshness SLA</h1><div class="soft small">Alert ALR-12141005-511, fired 2026-12-14T10:06:00Z. Revision 1. Nothing has been changed by this investigation.</div></div><div class="status pending_approval">Waiting for a decision</div></div><dl class="facts"><div><dt>Verdict</dt><dd>Real incident</dd></div><div><dt>Severity</dt><dd>SEV1</dd></div><div><dt>Confidence</dt><dd>high (0.93)</dd></div><div><dt>Owner</dt><dd>platform-infra</dd></div><div><dt>Urgency</dt><dd>now</dd></div><div><dt>Evidence check</dt><dd>passed</dd></div><div><dt>Fix check</dt><dd>passed</dd></div></dl><div class="three"><section><h2>What broke</h2><p>mart.delivery_kpis freshness exceeded its 90-minute SLA (97.8 min at alert time, 242.78 min by 12:30Z) because the hourly shipment_marts run stopped completing: fct_shipments and stg_scans BigQuery jobs time out after 30 minutes and downstream tasks are upstream_failed.<a class="cite" href="#E1">E1</a><a class="cite" href="#E5">E5</a><a class="cite" href="#E18">E18</a></p></section><section><h2>Why</h2><p>The prod-batch BigQuery reservation was right-sized from 500 to 50 slots by a terraform apply at 09:05Z, leaving shipment_marts queries with roughly a tenth of their previous capacity; they now run past the 30-minute BigQuery job timeout and the hourly mart refresh never completes.<a class="cite" href="#E7">E7</a><a class="cite" href="#E17">E17</a><a class="cite" href="#E12">E12</a></p></section><section><h2>What to change</h2><p><strong>Infrastructure change.</strong> Restore the prod-batch BigQuery reservation to 500 slots in terraform/bigquery.tf (reverting the finops right-size commit) and apply it, then re-run the failed shipment_marts runs so mart.fct_shipments and mart.delivery_kpis catch up.<a class="cite" href="#E7">E7</a><a class="cite" href="#E12">E12</a><a class="cite" href="#E11">E11</a></p><span class="label">Proposed, not applied</span></section></div><div class="box"><p style="margin:0">Waiting for an engineer. Nothing has been changed. To decide, run <code>sentinel review</code> or <code>sentinel decide</code>.</p></div><h2 style="margin-top:26px">The recommendation</h2><details open><summary>The fix</summary><div><p>The 09:05Z terraform apply cut prod-batch from 500 to 50 slots, which is the only change coinciding with the job-duration jump: stg_scans went from ~183-253 s to 1373 s and fct_shipments now exhausts the 30-minute BigQuery job timeout on every try, so the hourly mart refresh never completes. Restoring the slot_capacity in the file that manages it removes the capacity deficit itself (not the timeout symptom) and prevents the next terraform apply from re-applying 50.</p><h3>Proposed patch, not applied</h3><pre class="diff"><span class="h">--- a/terraform/bigquery.tf</span><span class="h">+++ b/terraform/bigquery.tf</span><span class="h">@@ -2,7 +2,7 @@</span><span class=""> resource &quot;google_bigquery_reservation&quot; &quot;prod_batch&quot; {</span><span class="">   name              = &quot;prod-batch&quot;</span><span class="">   location          = &quot;us-central1&quot;</span><span class="d">-  slot_capacity     = 50</span><span class="a">+  slot_capacity     = 500</span><span class="">   ignore_idle_slots = false</span><span class=""> }</span><span class=""> </span></pre><ul><li><code>terraform/bigquery.tf</code>: Restore the slot capacity that was in place before the finops right-size commit; 500 is the value the reservation ran at for the whole 24h baseline and the value at which the 08:15Z run completed in 340 s.</li></ul><h3>Confirm first</h3><ul><li>Confirm with the finops owner of the right-size commit that restoring 500 slots is approved for the duration of the incident.</li><li>Confirm no other terraform change is in flight that would re-apply slot_capacity = 50 after the revert.</li></ul><h3>Steps for the engineer</h3><ol><li>Review the one-line revert in terraform/bigquery.tf and confirm with the finops owner of the right-size change that 500 slots is acceptable for now (the cost goal is not met by 50 slots, which cannot run the hourly marts at all).</li><li>Open a revert PR and let terraform-ci plan/apply it; confirm the plan shows only google_bigquery_reservation.prod_batch slot_capacity 50 -&gt; 500.</li><li>Verify the reservation metric bigquery.googleapis.com/reservation/slots_capacity for bq-reservation/prod-batch returns to 500.</li><li>Re-run the failed shipment_marts runs in order (oldest first) so stg_scans, fct_shipments, agg_delivery_kpis, dq_checks and publish_kpis complete; the 09:15Z and later runs are the ones that failed or are stuck up_for_retry.</li><li>Confirm mart.fct_shipments and mart.delivery_kpis are refreshed and that the freshness metric for bq/mart.delivery_kpis drops back under the 90-minute SLA; tell the dashboard owner the figures were stale from the 08:15Z run until the re-run completes.</li><li>Expect the backlog to clear within one to two hourly cycles: the re-run of the missed hours plus the next scheduled 15-minute-past-the-hour run; no partitions were lost, only delayed.</li></ol></div></details><details open><summary>Risks and impact</summary><div><div class="scroll"><table><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr><tr><td>Restoring 500 slots raises BigQuery spend back to the pre-change level, which is what the finops commit was trying to reduce.</td><td>high</td><td>Accept the cost for the duration of the incident and re-plan the right-size with the finops owner using measured slot demand; do not leave 50 slots in place, since it cannot complete the hourly marts.</td></tr><tr><td>The re-run of the missed hourly runs overlaps the next scheduled run and competes for the same slots.</td><td>medium</td><td>Re-run the failed runs oldest-first and let the scheduler&#x27;s max_active_runs limit serialise them; watch job durations rather than clearing runs in parallel.</td></tr><tr><td>A later terraform apply from a branch still containing slot_capacity = 50 re-applies the cut.</td><td>medium</td><td>Merge the revert to the default branch before any other terraform change, and check the plan output of concurrent terraform PRs.</td></tr></table></div><h3>Impact of the change</h3><p>shipment_marts BigQuery jobs regain the capacity they had before 09:05Z, so the hourly refresh of mart.fct_shipments and mart.delivery_kpis can complete again and the On-Time Delivery dashboard stops serving figures frozen at the 08:15Z run. Without the change every hourly run keeps timing out at 30 minutes and the unrefreshed backlog grows.</p><p>Components touched: <code>bq-reservation/prod-batch</code>, <code>composer/shipment_marts</code>, <code>bq/mart.fct_shipments</code>, <code>bq/mart.delivery_kpis</code>, <code>looker/ontime-dashboard</code></p></div></details><details open><summary>Validation and rollback</summary><div><div class="scroll"><table><tr><th>Check</th><th>Expected</th></tr><tr><td>terraform plan for terraform/bigquery.tf</td><td>exactly one change: google_bigquery_reservation.prod_batch slot_capacity 50 -&gt; 500</td></tr><tr><td>bigquery.googleapis.com/reservation/slots_capacity for bq-reservation/prod-batch after apply</td><td>500.00, matching the 24h baseline median of 500.00</td></tr><tr><td>shipment_marts task instances for the re-run runs</td><td>stg_scans and fct_shipments succeed with durations back near the pre-change 183-403 s range, and agg_delivery_kpis, dq_checks, publish_kpis succeed instead of upstream_failed</td></tr><tr><td>custom.googleapis.com/table/freshness_minutes for bq/mart.delivery_kpis</td><td>falls back below the 90-minute SLA after the re-run publishes</td></tr></table></div><h3>Rollback</h3><p>Revert the revert (set slot_capacity back to 50 in terraform/bigquery.tf) and apply, only if the finops owner decides the cost is unacceptable and an alternative capacity or scheduling change is ready.</p><p><strong>Roll back when:</strong> If the restored 500 slots do not bring fct_shipments job durations back under the 30-minute timeout, or if BigQuery spend for prod-batch exceeds the agreed budget before the incident is closed.</p></div></details><details><summary>Alternatives and later work</summary><div><ul><li>Raise the BigQuery job timeout or add retries in the DAG instead of restoring slots.: The jobs are not failing on a too-short timeout; they are starved of slots (50 vs 500). A longer timeout or more retries only makes each run slower and does not restore the capacity the queries need.</li><li>Leave 50 slots and move shipment_marts to on-demand pricing.: That is a larger billing and architecture change than the incident needs, and it abandons the reservation the DAG is designed around; the smallest fix is restoring the value that worked.</li></ul><h3>Later</h3><ul><li>Configuration change: Add an alert on bigquery.googleapis.com/reservation/slots_capacity for prod-batch (e.g. below 400 slots) so a capacity cut that breaks the hourly marts pages before the freshness SLA is breached.</li><li>Code change: Have the finops right-size change validated against observed peak slot usage of the shipment_marts jobs (total_slot_ms of stg_scans/fct_shipments) before it is applied, and re-plan the cost goal with a capacity that still meets the hourly run.</li><li>Configuration change: Add a freshness/SLA check on mart.delivery_kpis that fails the DAG run rather than only alerting, so a missed refresh is visible in the pipeline state.</li></ul></div></details><h2 style="margin-top:26px">How we know</h2><details open><summary>Causal chain</summary><div><p><strong>Trigger:</strong> terraform apply of commit 12d32a60 (finops: right-size prod-batch reservation) at 2026-12-14T09:05:00Z</p><ol><li>Commit 12d32a60 changes prod_batch slot_capacity from 500 to 50 and is applied by terraform-ci at 09:05Z. <span class="soft small">2026-12-14T09:05:00Z</span><a class="cite" href="#E17">E17</a><a class="cite" href="#E7">E7</a></li><li>The reservation&#x27;s slots_capacity metric drops from 500 to 50 at 09:05Z and stays there. <span class="soft small">2026-12-14T09:05:00Z</span><a class="cite" href="#E12">E12</a></li><li>The 09:15Z shipment_marts run&#x27;s stg_scans stretches from ~183-253 s to 1373 s, and fct_shipments then exceeds the 30-minute BigQuery job timeout on all three tries. <span class="soft small">2026-12-14T09:38:19Z</span><a class="cite" href="#E18">E18</a><a class="cite" href="#E11">E11</a></li><li>fct_shipments fails permanently at 11:12Z and agg_delivery_kpis, dq_checks and publish_kpis are marked upstream_failed, so mart.delivery_kpis is not refreshed. <span class="soft small">2026-12-14T11:12:39Z</span><a class="cite" href="#E6">E6</a><a class="cite" href="#E18">E18</a></li><li>mart.delivery_kpis freshness climbs past the 90-minute SLA and reaches 242.78 minutes by 12:30Z, firing the freshness alert. <span class="soft small">2026-12-14T10:06:00Z</span><a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a></li></ol><p class='soft'>The failure itself was observed.<a class="cite" href="#E12">E12</a><a class="cite" href="#E11">E11</a><a class="cite" href="#E9">E9</a> Origin: <code>bq-reservation/prod-batch</code>. First affected: <code>bq-reservation/prod-batch</code>. Class: infra config change.</p></div></details><details><summary>Impact and severity</summary><div><p>Hourly delivery KPIs and fct_shipments have not been refreshed since the 08:15Z run published at 08:29Z; the operations leadership dashboard is serving stale figures and the SLA is breached by more than 150 minutes. If the 50-slot reservation is left in place, every subsequent hourly run will keep timing out and the backlog of unrefreshed partitions will grow.<a class="cite" href="#E18">E18</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E19">E19</a></p><p>A tier-1 table (mart.delivery_kpis) and the tier-1 operations-leadership dashboard looker/ontime-dashboard are serving data roughly four hours stale, well beyond the 90-minute SLA, and the condition is ongoing with no successful refresh since 08:29Z.<a class="cite" href="#E19">E19</a><a class="cite" href="#E4">E4</a></p><p>Affected: <code>bq-reservation/prod-batch</code>, <code>composer/shipment_marts</code>, <code>bq/mart.fct_shipments</code>, <code>bq/mart.delivery_kpis</code>, <code>looker/ontime-dashboard</code></p><h3>Real incident or false alarm</h3><p>The alert reflects a genuine, still-active capacity cut: the prod-batch reservation was reduced from 500 to 50 slots at 09:05Z, shipment_marts BigQuery jobs now hit the 30-minute timeout, and the tier-1 delivery KPI table and its dashboard are hours stale with no recovery.<a class="cite" href="#E7">E7</a><a class="cite" href="#E11">E11</a><a class="cite" href="#E4">E4</a></p><p>State: ongoing. Recovery: not recovered. Lasting harm: present. The reservation is still at 50 slots at 12:30Z, shipment_marts tasks are still timing out, and mart.delivery_kpis freshness has climbed to 242.78 minutes with no successful refresh since the 08:15Z run.<a class="cite" href="#E12">E12</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E18">E18</a></p></div></details><details><summary>Timeline</summary><div><div class="scroll"><table><tr><th>Time</th><th>Event</th><th></th></tr><tr><td>2026-12-14T08:05:00Z</td><td>Commit 12d32a60 &#x27;finops: right-size prod-batch reservation&#x27; merged, changing slot_capacity 500 -&gt; 50.</td><td><a class="cite" href="#E16">E16</a></td></tr><tr><td>2026-12-14T08:29:38Z</td><td>Last successful shipment_marts run completes (publish_kpis), the last refresh of mart.delivery_kpis.</td><td><a class="cite" href="#E18">E18</a></td></tr><tr><td>2026-12-14T09:05:00Z</td><td>Terraform apply reduces prod_batch slot_capacity from 500 to 50; slots_capacity metric drops to 50.</td><td><a class="cite" href="#E7">E7</a></td></tr><tr><td>2026-12-14T09:38:19Z</td><td>First fct_shipments job after the cut starts and later times out after 30 minutes.</td><td><a class="cite" href="#E11">E11</a></td></tr><tr><td>2026-12-14T10:06:00Z</td><td>mart.delivery_kpis freshness SLA alert fires at 97.8 minutes.</td><td><a class="cite" href="#E1">E1</a></td></tr><tr><td>2026-12-14T11:12:39Z</td><td>fct_shipments third try fails permanently; downstream tasks upstream_failed.</td><td><a class="cite" href="#E6">E6</a></td></tr><tr><td>2026-12-14T12:30:00Z</td><td>Reservation still at 50 slots and mart.delivery_kpis freshness at 242.78 minutes.</td><td><a class="cite" href="#E4">E4</a></td></tr></table></div></div></details><details><summary>Hypotheses tested</summary><div><div class="scroll"><table><tr><th>Verdict</th><th>Hypothesis</th><th>Reason</th></tr><tr><td>supported</td><td>Terraform apply at 09:05Z cut prod-batch slot_capacity 500 -&gt; 50, starving shipment_marts jobs into the 30-minute timeout and staling mart.delivery_kpis.</td><td>The commit and apply match the metric drop at 09:05Z, job durations jump from 183-403 s to 1373-1800 s with timeouts, and freshness climbs monotonically afterwards.<a class="cite" href="#E7">E7</a><a class="cite" href="#E12">E12</a><a class="cite" href="#E11">E11</a></td></tr><tr><td>refuted</td><td>An upstream input volume surge in raw.scan_events made the transforms heavier.</td><td>Hourly raw.scan_events counts stay in the ~100-200 range through 12:00Z on 12-14 with no surge at onset.<a class="cite" href="#E15">E15</a></td></tr><tr><td>refuted</td><td>A Google Cloud BigQuery platform degradation slowed queries.</td><td>No status-page incidents overlap the window, and the only capacity change is our own reservation apply.<a class="cite" href="#E8">E8</a><a class="cite" href="#E12">E12</a></td></tr><tr><td>refuted</td><td>A code change to the shipment_marts DAG or SQL introduced the slow tasks.</td><td>The only repo change in the window is the terraform slot_capacity edit; no sql/ or DAG changes appear.<a class="cite" href="#E16">E16</a><a class="cite" href="#E17">E17</a></td></tr></table></div></div></details><details><summary>Other alerts</summary><div><div class="scroll"><table><tr><th>Alert</th><th>Same incident?</th><th>Why</th></tr><tr><td>ALR-12141001-479</td><td>same incident</td><td>mart.fct_shipments freshness breach is the same stalled shipment_marts run caused by the slot cut.</td></tr><tr><td>ALR-12141113-275</td><td>same incident</td><td>The fct_shipments task failure is the direct consequence of the 30-minute BigQuery job timeouts under 50 slots.</td></tr><tr><td>ALR-12141116-520</td><td>same incident</td><td>The 7069.8 s run duration is the same run stretched by retries and timeouts after the capacity cut.</td></tr><tr><td>ALR-12140952-713</td><td>separate</td><td>ETA API certificate expiry notice is an unrelated P4 notice with automatic renewal and no dependency on the reservation.</td></tr></table></div></div></details><details><summary>Confidence and gaps</summary><div><p>The change, the capacity metric drop, the job-duration jump and the freshness climb all line up at 09:05Z, and competing causes (input surge, provider outage, code change) are directly refuted by evidence.</p><h3>Figures not found in the evidence</h3><p>Calculated by the model; check them before relying on them: impact: 150</p></div></details><h2 style="margin-top:26px">Evidence cited (14 of 25 items collected)</h2><details class="ev" id="E1"><summary><strong>E1</strong> <code>get_alert</code> <span class="soft small">{}</span></summary><div><blockquote>Delivery KPI table not refreshed within its 90 minute SLA.</blockquote><blockquote>&quot;fired_at&quot;: &quot;2026-12-14T10:06:00Z&quot;</blockquote><pre>Investigation clock (now): 2026-12-14T12:35:00Z
+Telemetry available from 2026-12-11T12:35:00Z
+Platform: Northwind Logistics shipment data platform (GCP project nw-data-prod)
+ALERT:
+{
+  &quot;alert_id&quot;: &quot;ALR-12141005-511&quot;,
+  &quot;source&quot;: &quot;Cloud Monitoring&quot;,
+  &quot;policy&quot;: &quot;mart.delivery_kpis freshness SLA&quot;,
+  <mark>&quot;fired_at&quot;: &quot;2026-12-14T10:06:00Z&quot;</mark>,
+  &quot;resource&quot;: &quot;bq/mart.delivery_kpis&quot;,
+  &quot;metric&quot;: &quot;custom.googleapis.com/table/freshness_minutes&quot;,
+  &quot;condition&quot;: &quot;value &gt; 90 minutes for 10 minutes&quot;,
+  &quot;observed_value&quot;: 97.8,
+  &quot;monitoring_priority_label&quot;: &quot;P1&quot;,
+  &quot;description&quot;: &quot;<mark>Delivery KPI table not refreshed within its 90 minute SLA.</mark>&quot;
+}</pre></div></details><details class="ev" id="E4"><summary><strong>E4</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;custom.googleapis.com/table/freshness_minutes&#x27;, &#x27;resource&#x27;: &#x27;bq/mart.delivery_kpis&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T04:06:00Z&#x27;}</span></summary><div><blockquote>last=242.78 at 2026-12-14T12:30:00Z</blockquote><blockquote>anomalous points (robust z&gt;5): 21; first at 2026-12-14T10:50:00Z value=142.78</blockquote><pre>custom.googleapis.com/table/freshness_minutes | bq/mart.delivery_kpis
+window [2026-12-14T04:06:00Z, 2026-12-14T12:35:00Z], 101 points (5 min resolution)
+baseline (24h before window start): median=30.83 MAD=15.00 n=288
+in window: min=1.88 max=242.78 mean=76.09 <mark>last=242.78 at 2026-12-14T12:30:00Z</mark>
+<mark>anomalous points (robust z&gt;5): 21; first at 2026-12-14T10:50:00Z value=142.78</mark>; last at 2026-12-14T12:30:00Z value=242.78; peak=242.78
+series (downsampled):
+  2026-12-14T04:10:00Z 43.95
+  2026-12-14T04:20:00Z 53.95
+  2026-12-14T04:30:00Z 2.22
+  2026-12-14T04:40:00Z 12.22
+  2026-12-14T04:50:00Z 22.22
+  2026-12-14T05:00:00Z 32.22
+  2026-12-14T05:10:00Z 42.22
+  2026-12-14T05:20:00Z 52.22
+  2026-12-14T05:30:00Z 3.97
+  2026-12-14T05:40:00Z 13.97
+  2026-12-14T05:50:00Z 23.97
+  2026-12-14T06:00:00Z 33.97
+  2026-12-14T06:10:00Z 43.97
+  2026-12-14T06:20:00Z 53.97
+  2026-12-14T06:30:00Z 3.88
+  2026-12-14T06:40:00Z 13.88
+  2026-12-14T06:50:00Z 23.88
+  2026-12-14T07:00:00Z 33.88
+  2026-12-14T07:10:00Z 43.88
+  2026-12-14T07:20:00Z 53.88
+  2026-12-14T07:30:00Z 1.88
+  2026-12-14T07:40:00Z 11.88
+  2026-12-14T07:50:00Z 21.88
+  2026-12-14T08:00:00Z 31.88
+  2026-12-14T08:10:00Z 41.88
+  2026-12-14T08:20:00Z 51.88
+  2026-12-14T08:30:00Z 2.78
+  2026-12-14T08:40:00Z 12.78
+  2026-12-14T08:50:00Z 22.78
+  2026-12-14T09:00:00Z 32.78
+  2026-12-14T09:10:00Z 42.78
+  2026-12-14T09:20:00Z 52.78
+  2026-12-14T09:30:00Z 62.78
+  2026-12-14T09:40:00Z 72.78
+  2026-12-14T09:50:00Z 82.78
+  2026-12-14T10:00:00Z 92.78
+  2026-12-14T10:10:00Z 102.78
+  2026-12-14T10:20:00Z 112.78
+  2026-12-14T10:30:00Z 122.78
+  2026-12-14T10:40:00Z 132.78
+  2026-12-14T10:50:00Z 142.78
+  2026-12-14T11:00:00Z 152.78
+  2026-12-14T11:10:00Z 162.78
+  2026-12-14T11:20:00Z 172.78
+  2026-12-14T11:30:00Z 182.78
+  2026-12-14T11:40:00Z 192.78
+  2026-12-14T11:50:00Z 202.78
+  2026-12-14T12:00:00Z 212.78
+  2026-12-14T12:10:00Z 222.78
+  2026-12-14T12:20:00Z 232.78
+  2026-12-14T12:30:00Z 242.78</pre></div></details><details class="ev" id="E5"><summary><strong>E5</strong> <code>search_logs</code> <span class="soft small">{&#x27;severity_min&#x27;: &#x27;WARNING&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T06:06:00Z&#x27;, &#x27;limit&#x27;: 25}</span></summary><div><blockquote>Job execution was cancelled: Job timed out after 30 minutes. reason: timeout</blockquote><pre>9 log entries in [2026-12-14T06:06:00Z, 2026-12-14T12:35:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x5    composer/shipment_marts ERROR: Task shipment_marts.fct_shipments (try &lt;n&gt;/&lt;n&gt;) failed: <mark>Job execution was cancelled: Job timed out after 30 minutes. reason: timeout</mark>  (first 2026-12-14T10:08:19Z, last 2026-12-14T12:14:44Z)
+  x3    composer/shipment_marts ERROR: Task shipment_marts.stg_scans (try &lt;n&gt;/&lt;n&gt;) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  (first 2026-12-14T10:45:11Z, last 2026-12-14T12:17:22Z)
+  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-14T06:45:25Z, last 2026-12-14T06:45:25Z)
+ENTRIES (newest 9):
+2026-12-14T06:45:25Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {&quot;route&quot;: &quot;/v1/eta&quot;}
+2026-12-14T10:08:19Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T09:15:00Z&quot;, &quot;task_id&quot;: &quot;fct_shipments&quot;}
+2026-12-14T10:40:28Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 2/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T09:15:00Z&quot;, &quot;task_id&quot;: &quot;fct_shipments&quot;}
+2026-12-14T10:45:11Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T10:15:00Z&quot;, &quot;task_id&quot;: &quot;stg_scans&quot;}
+2026-12-14T11:12:39Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 3/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T09:15:00Z&quot;, &quot;task_id&quot;: &quot;fct_shipments&quot;}
+2026-12-14T11:42:41Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T10:15:00Z&quot;, &quot;task_id&quot;: &quot;fct_shipments&quot;}
+2026-12-14T11:45:15Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T11:15:00Z&quot;, &quot;task_id&quot;: &quot;stg_scans&quot;}
+2026-12-14T12:14:44Z ERROR   composer/shipment_marts: Task shipment_marts.fct_shipments (try 2/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T10:15:00Z&quot;, &quot;task_id&quot;: &quot;fct_shipments&quot;}
+2026-12-14T12:17:22Z ERROR   composer/shipment_marts: Task shipment_marts.stg_scans (try 2/3) failed: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout  {&quot;run_id&quot;: &quot;scheduled__2026-12-14T11:15:00Z&quot;, &quot;task_id&quot;: &quot;stg_scans&quot;}</pre></div></details><details class="ev" id="E6"><summary><strong>E6</strong> <code>list_pipeline_runs</code> <span class="soft small">{&#x27;state&#x27;: &#x27;failed&#x27;, &#x27;start&#x27;: &#x27;2026-12-13T22:06:00Z&#x27;, &#x27;limit&#x27;: 12}</span></summary><div><blockquote>state=failed | duration_s=1800 | bq_job_id=bqjob_202612141042_00347</blockquote><blockquote>end=2026-12-14T11:12:39Z | dag_id=shipment_marts | task_id=fct_shipments</blockquote><pre>1 task instances in [2026-12-13T22:06:00Z, 2026-12-14T12:35:00Z]
+COUNTS BY TASK/STATE:
+  shipment_marts.fct_shipments failed: 1
+LATEST 1:
+start=2026-12-14T10:42:39Z | <mark>end=2026-12-14T11:12:39Z | dag_id=shipment_marts | task_id=fct_shipments</mark> | run_id=scheduled__2026-12-14T09:15:00Z | try_number=3 | <mark>state=failed | duration_s=1800 | bq_job_id=bqjob_202612141042_00347</mark> | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout</pre></div></details><details class="ev" id="E7"><summary><strong>E7</strong> <code>list_changes</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-12T22:06:00Z&#x27;}</span></summary><div><blockquote>slot_capacity 500 -&gt; 50</blockquote><blockquote>Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -&gt; 50</blockquote><pre>4 change/audit events in [2026-12-12T22:06:00Z, 2026-12-14T12:35:00Z]:
+2026-12-13T14:47:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d
+2026-12-14T01:35:00Z [iam_policy_change] bq/mart by platform-infra-ci &lt;terraform-ci@nw-data-prod.iam.gserviceaccount.com&gt;: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart
+2026-12-14T09:05:00Z [terraform_apply] bq-reservation/prod-batch by platform-infra-ci &lt;terraform-ci@nw-data-prod.iam.gserviceaccount.com&gt;: Apply: google_bigquery_reservation.prod_batch <mark>slot_capacity 500 -&gt; 50</mark>  details={&quot;plan&quot;: &quot;1 to change&quot;, &quot;commit_message&quot;: &quot;finops: right-size prod-batch reservation&quot;}
+2026-12-14T09:59:54Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={&quot;revision&quot;: &quot;eta-api-00213-qox&quot;, &quot;image&quot;: &quot;us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2&quot;}</pre></div></details><details class="ev" id="E8"><summary><strong>E8</strong> <code>get_service_health</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-13T10:06:00Z&#x27;}</span></summary><div><blockquote>No status-page incidents overlapping [2026-12-13T10:06:00Z, 2026-12-14T12:35:00Z]</blockquote><pre><mark>No status-page incidents overlapping [2026-12-13T10:06:00Z, 2026-12-14T12:35:00Z]</mark> (checked Google Cloud status and vendor status pages).</pre></div></details><details class="ev" id="E9"><summary><strong>E9</strong> <code>list_warehouse_jobs</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-14T07:00:00Z&#x27;, &#x27;limit&#x27;: 30}</span></summary><div><blockquote>label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=403</blockquote><pre>25 BigQuery jobs in [2026-12-14T07:00:00Z, 2026-12-14T12:35:00Z]; durations: median=372s max=1800s
+ERROR PATTERNS:
+  x8 Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+LATEST 25:
+created=2026-12-14T07:15:10Z | job_id=bqjob_202612140715_00334 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=253 | total_slot_ms=20459770
+created=2026-12-14T07:19:39Z | job_id=bqjob_202612140719_00335 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | <mark>label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=403</mark> | total_slot_ms=43104891
+created=2026-12-14T07:26:26Z | job_id=bqjob_202612140726_00336 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=100 | total_slot_ms=17585853
+created=2026-12-14T07:28:14Z | job_id=bqjob_202612140728_00337 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=94 | total_slot_ms=12875504
+created=2026-12-14T07:29:54Z | job_id=bqjob_202612140729_00338 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=33 | total_slot_ms=3887328
+created=2026-12-14T08:15:30Z | job_id=bqjob_202612140815_00339 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=183 | total_slot_ms=28009388
+created=2026-12-14T08:18:47Z | job_id=bqjob_202612140818_00340 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=340 | total_slot_ms=34424049
+created=2026-12-14T08:24:45Z | job_id=bqjob_202612140824_00341 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=148 | total_slot_ms=14113156
+created=2026-12-14T08:27:23Z | job_id=bqjob_202612140827_00342 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=dq_checks | destination=ops.dq_results | reservation=prod-batch | duration_s=75 | total_slot_ms=11436938
+created=2026-12-14T08:28:58Z | job_id=bqjob_202612140828_00343 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=publish_kpis | destination=mart.delivery_kpis_latest | reservation=prod-batch | duration_s=40 | total_slot_ms=6065257
+created=2026-12-14T09:15:14Z | job_id=bqjob_202612140915_00344 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1373 | total_slot_ms=24102842
+created=2026-12-14T09:35:00Z | job_id=bqjob_202612140935_00377 | job_type=QUERY | principal=[MASKED:email] | label=adhoc | reservation=prod-batch | duration_s=13 | total_slot_ms=2546971
+created=2026-12-14T09:38:19Z | job_id=bqjob_202612140938_00345 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:10:28Z | job_id=bqjob_202612141010_00346 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=30789867 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:15:11Z | job_id=bqjob_202612141015_00348 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=36044867 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:42:39Z | job_id=bqjob_202612141042_00347 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=18110209 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:47:28Z | job_id=bqjob_202612141047_00349 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1508 | total_slot_ms=19813643
+created=2026-12-14T11:12:41Z | job_id=bqjob_202612141112_00350 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=27106980 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:15:15Z | job_id=bqjob_202612141115_00353 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=40543693 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:35:00Z | job_id=bqjob_202612141135_00378 | job_type=QUERY | principal=bi-looker@nw-data-prod.iam.gserviceaccount.com | label=adhoc | reservation=prod-batch | duration_s=52 | total_slot_ms=4812035
+created=2026-12-14T11:44:44Z | job_id=bqjob_202612141144_00351 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=37631228 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:47:22Z | job_id=bqjob_202612141147_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=41066476 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T12:15:16Z | job_id=bqjob_202612141215_00356 | job_type=QUERY | state=RUNNING | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch
+created=2026-12-14T12:16:56Z | job_id=bqjob_202612141216_00352 | job_type=QUERY | state=RUNNING | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destin
+... 281 more characters in evidence.json</pre></div></details><details class="ev" id="E11"><summary><strong>E11</strong> <code>list_warehouse_jobs</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-14T09:00:00Z&#x27;, &#x27;limit&#x27;: 20}</span></summary><div><blockquote>Job execution was cancelled: Job timed out after 30 minutes. reason: timeout</blockquote><blockquote>duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes</blockquote><blockquote>created=2026-12-14T09:38:19Z | job_id=bqjob_202612140938_00345</blockquote><pre>15 BigQuery jobs in [2026-12-14T09:00:00Z, 2026-12-14T12:35:00Z]; durations: median=1800s max=1800s
+ERROR PATTERNS:
+  x8 <mark>Job execution was cancelled: Job timed out after 30 minutes. reason: timeout</mark>
+LATEST 15:
+created=2026-12-14T09:15:14Z | job_id=bqjob_202612140915_00344 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1373 | total_slot_ms=24102842
+created=2026-12-14T09:35:00Z | job_id=bqjob_202612140935_00377 | job_type=QUERY | principal=[MASKED:email] | label=adhoc | reservation=prod-batch | duration_s=13 | total_slot_ms=2546971
+<mark>created=2026-12-14T09:38:19Z | job_id=bqjob_202612140938_00345</mark> | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | <mark>duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes</mark>. reason: timeout
+created=2026-12-14T10:10:28Z | job_id=bqjob_202612141010_00346 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=30789867 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:15:11Z | job_id=bqjob_202612141015_00348 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=36044867 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:42:39Z | job_id=bqjob_202612141042_00347 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=18110209 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T10:47:28Z | job_id=bqjob_202612141047_00349 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1508 | total_slot_ms=19813643
+created=2026-12-14T11:12:41Z | job_id=bqjob_202612141112_00350 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=27106980 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:15:15Z | job_id=bqjob_202612141115_00353 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=40543693 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:35:00Z | job_id=bqjob_202612141135_00378 | job_type=QUERY | principal=bi-looker@nw-data-prod.iam.gserviceaccount.com | label=adhoc | reservation=prod-batch | duration_s=52 | total_slot_ms=4812035
+created=2026-12-14T11:44:44Z | job_id=bqjob_202612141144_00351 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=1800 | total_slot_ms=37631228 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T11:47:22Z | job_id=bqjob_202612141147_00354 | job_type=QUERY | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch | duration_s=1800 | total_slot_ms=41066476 | error_result=Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+created=2026-12-14T12:15:16Z | job_id=bqjob_202612141215_00356 | job_type=QUERY | state=RUNNING | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch
+created=2026-12-14T12:16:56Z | job_id=bqjob_202612141216_00352 | job_type=QUERY | state=RUNNING | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch
+created=2026-12-14T12:19:38Z | job_id=bqjob_202612141219_00355 | job_type=QUERY | state=RUNNING | principal=sa-composer@nw-data-prod.iam.gserviceaccount.com | label=stg_scans | destination=staging.stg_scans | reservation=prod-batch</pre></div></details><details class="ev" id="E12"><summary><strong>E12</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;bigquery.googleapis.com/reservation/slots_capacity&#x27;, &#x27;resource&#x27;: &#x27;bq-reservation/prod-batch&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T06:00:00Z&#x27;}</span></summary><div><blockquote>last=50.00 at 2026-12-14T12:30:00Z</blockquote><blockquote>first at 2026-12-14T09:05:00Z value=50.00</blockquote><blockquote>baseline (24h before window start): median=500.00 MAD=25.00 n=288</blockquote><pre>bigquery.googleapis.com/reservation/slots_capacity | bq-reservation/prod-batch
+window [2026-12-14T06:00:00Z, 2026-12-14T12:35:00Z], 79 points (5 min resolution)
+<mark>baseline (24h before window start): median=500.00 MAD=25.00 n=288</mark>
+in window: min=50.00 max=500.00 mean=260.76 <mark>last=50.00 at 2026-12-14T12:30:00Z</mark>
+anomalous points (robust z&gt;5): 42; <mark>first at 2026-12-14T09:05:00Z value=50.00</mark>; last at 2026-12-14T12:30:00Z value=50.00; peak=50.00
+series (downsampled):
+  2026-12-14T06:00:00Z 500.00
+  2026-12-14T06:10:00Z 500.00
+  2026-12-14T06:20:00Z 500.00
+  2026-12-14T06:30:00Z 500.00
+  2026-12-14T06:40:00Z 500.00
+  2026-12-14T06:50:00Z 500.00
+  2026-12-14T07:00:00Z 500.00
+  2026-12-14T07:10:00Z 500.00
+  2026-12-14T07:20:00Z 500.00
+  2026-12-14T07:30:00Z 500.00
+  2026-12-14T07:40:00Z 500.00
+  2026-12-14T07:50:00Z 500.00
+  2026-12-14T08:00:00Z 500.00
+  2026-12-14T08:10:00Z 500.00
+  2026-12-14T08:20:00Z 500.00
+  2026-12-14T08:30:00Z 500.00
+  2026-12-14T08:40:00Z 500.00
+  2026-12-14T08:50:00Z 500.00
+  2026-12-14T09:00:00Z 500.00
+  2026-12-14T09:10:00Z 50.00
+  2026-12-14T09:20:00Z 50.00
+  2026-12-14T09:30:00Z 50.00
+  2026-12-14T09:40:00Z 50.00
+  2026-12-14T09:50:00Z 50.00
+  2026-12-14T10:00:00Z 50.00
+  2026-12-14T10:10:00Z 50.00
+  2026-12-14T10:20:00Z 50.00
+  2026-12-14T10:30:00Z 50.00
+  2026-12-14T10:40:00Z 50.00
+  2026-12-14T10:50:00Z 50.00
+  2026-12-14T11:00:00Z 50.00
+  2026-12-14T11:10:00Z 50.00
+  2026-12-14T11:20:00Z 50.00
+  2026-12-14T11:30:00Z 50.00
+  2026-12-14T11:40:00Z 50.00
+  2026-12-14T11:50:00Z 50.00
+  2026-12-14T12:00:00Z 50.00
+  2026-12-14T12:10:00Z 50.00
+  2026-12-14T12:20:00Z 50.00
+  2026-12-14T12:30:00Z 50.00</pre></div></details><details class="ev" id="E15"><summary><strong>E15</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT date_trunc(&#x27;hour&#x27;, event_ts) AS hr, COUNT(*) AS n FROM raw.scan_events WHERE event_ts &gt;= &#x27;2026-12-13T00:00:00Z&#x27; GROUP BY 1 O</span></summary><div><blockquote>2026-12-14 09:00:00 | 116</blockquote><blockquote>2026-12-14 10:00:00 | 144</blockquote><pre>37 row(s)
+hr | n
+2026-12-13 00:00:00 | 162
+2026-12-13 01:00:00 | 138
+2026-12-13 02:00:00 | 134
+2026-12-13 03:00:00 | 131
+2026-12-13 04:00:00 | 111
+2026-12-13 05:00:00 | 122
+2026-12-13 06:00:00 | 95
+2026-12-13 07:00:00 | 135
+2026-12-13 08:00:00 | 115
+2026-12-13 09:00:00 | 132
+2026-12-13 10:00:00 | 132
+2026-12-13 11:00:00 | 142
+2026-12-13 12:00:00 | 141
+2026-12-13 13:00:00 | 173
+2026-12-13 14:00:00 | 167
+2026-12-13 15:00:00 | 167
+2026-12-13 16:00:00 | 198
+2026-12-13 17:00:00 | 143
+2026-12-13 18:00:00 | 192
+2026-12-13 19:00:00 | 158
+2026-12-13 20:00:00 | 182
+2026-12-13 21:00:00 | 154
+2026-12-13 22:00:00 | 188
+2026-12-13 23:00:00 | 139
+2026-12-14 00:00:00 | 139
+2026-12-14 01:00:00 | 152
+2026-12-14 02:00:00 | 115
+2026-12-14 03:00:00 | 125
+2026-12-14 04:00:00 | 102
+2026-12-14 05:00:00 | 103
+2026-12-14 06:00:00 | 133
+2026-12-14 07:00:00 | 112
+2026-12-14 08:00:00 | 109
+<mark>2026-12-14 09:00:00 | 116</mark>
+<mark>2026-12-14 10:00:00 | 144</mark>
+2026-12-14 11:00:00 | 155
+2026-12-14 12:00:00 | 73</pre></div></details><details class="ev" id="E16"><summary><strong>E16</strong> <code>repo_log</code> <span class="soft small">{&#x27;since&#x27;: &#x27;2026-12-12T00:00:00Z&#x27;, &#x27;limit&#x27;: 15}</span></summary><div><blockquote>finops: right-size prod-batch reservation</blockquote><blockquote>terraform/bigquery.tf | 2 +-</blockquote><pre>commit 12d32a60e05894b0e1f973e6efb38982ce4bf041
+Author: Sara Lindqvist &lt;[MASKED:email]&gt;
+Date: 2026-12-14T08:05:00+00:00
+
+    <mark>finops: right-size prod-batch reservation</mark>
+
+
+ <mark>terraform/bigquery.tf | 2 +-</mark>
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+commit fb79c1b07cd285bb796cf10644af5d82585985d3
+Author: Sara Lindqvist &lt;[MASKED:email]&gt;
+Date: 2026-12-12T19:11:00+00:00
+
+    terraform: extend logs archive retention to 400d
+
+
+ terraform/storage.tf | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+</pre></div></details><details class="ev" id="E17"><summary><strong>E17</strong> <code>repo_show</code> <span class="soft small">{&#x27;commit&#x27;: &#x27;12d32a60e05894b0e1f973e6efb38982ce4bf041&#x27;}</span></summary><div><blockquote>-  slot_capacity     = 500</blockquote><pre>commit 12d32a60e05894b0e1f973e6efb38982ce4bf041
+Author: Sara Lindqvist &lt;[MASKED:email]&gt;
+Date: 2026-12-14T08:05:00+00:00
+
+    finops: right-size prod-batch reservation
+
+
+diff --git a/terraform/bigquery.tf b/terraform/bigquery.tf
+index 33986d7..804f2fd 100644
+--- a/terraform/bigquery.tf
++++ b/terraform/bigquery.tf
+@@ -2,7 +2,7 @@
+ resource &quot;google_bigquery_reservation&quot; &quot;prod_batch&quot; {
+   name              = &quot;prod-batch&quot;
+   location          = &quot;us-central1&quot;
+<mark>-  slot_capacity     = 500</mark>
++  slot_capacity     = 50
+   ignore_idle_slots = false
+ }
+ 
+</pre></div></details><details class="ev" id="E18"><summary><strong>E18</strong> <code>list_pipeline_runs</code> <span class="soft small">{&#x27;dag_id&#x27;: &#x27;shipment_marts&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T08:00:00Z&#x27;, &#x27;limit&#x27;: 30}</span></summary><div><blockquote>shipment_marts.fct_shipments up_for_retry: 4</blockquote><blockquote>shipment_marts.agg_delivery_kpis upstream_failed: 1</blockquote><blockquote>start=2026-12-14T08:28:58Z | end=2026-12-14T08:29:38Z | dag_id=shipment_marts | task_id=publish_kpis</blockquote><blockquote>duration_s=1373 | bq_job_id=bqjob_202612140915_00344</blockquote><pre>21 task instances in [2026-12-14T08:00:00Z, 2026-12-14T12:35:00Z]
+COUNTS BY TASK/STATE:
+  shipment_marts.agg_delivery_kpis success: 1
+  <mark>shipment_marts.agg_delivery_kpis upstream_failed: 1</mark>
+  shipment_marts.dq_checks success: 1
+  shipment_marts.dq_checks upstream_failed: 1
+  shipment_marts.fct_shipments failed: 1
+  shipment_marts.fct_shipments running: 1
+  shipment_marts.fct_shipments success: 1
+  <mark>shipment_marts.fct_shipments up_for_retry: 4</mark>
+  shipment_marts.publish_kpis success: 1
+  shipment_marts.publish_kpis upstream_failed: 1
+  shipment_marts.stg_scans running: 2
+  shipment_marts.stg_scans success: 3
+  shipment_marts.stg_scans up_for_retry: 3
+LATEST 21:
+start=2026-12-14T08:15:30Z | end=2026-12-14T08:18:33Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=183 | bq_job_id=bqjob_202612140815_00339
+start=2026-12-14T08:18:47Z | end=2026-12-14T08:24:27Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=340 | bq_job_id=bqjob_202612140818_00340
+start=2026-12-14T08:24:45Z | end=2026-12-14T08:27:13Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=148 | bq_job_id=bqjob_202612140824_00341
+start=2026-12-14T08:27:23Z | end=2026-12-14T08:28:39Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=75 | bq_job_id=bqjob_202612140827_00342
+<mark>start=2026-12-14T08:28:58Z | end=2026-12-14T08:29:38Z | dag_id=shipment_marts | task_id=publish_kpis</mark> | run_id=scheduled__2026-12-14T08:15:00Z | try_number=1 | state=success | duration_s=40 | bq_job_id=bqjob_202612140828_00343
+start=2026-12-14T09:15:14Z | end=2026-12-14T09:38:07Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=success | <mark>duration_s=1373 | bq_job_id=bqjob_202612140915_00344</mark>
+start=2026-12-14T09:38:19Z | end=2026-12-14T10:08:19Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T09:15:00Z | try_number=1 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612140938_00345 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T10:10:28Z | end=2026-12-14T10:40:28Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T09:15:00Z | try_number=2 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141010_00346 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T10:15:11Z | end=2026-12-14T10:45:11Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T10:15:00Z | try_number=1 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141015_00348 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T10:42:39Z | end=2026-12-14T11:12:39Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T09:15:00Z | try_number=3 | state=failed | duration_s=1800 | bq_job_id=bqjob_202612141042_00347 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T10:47:28Z | end=2026-12-14T11:12:37Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T10:15:00Z | try_number=2 | state=success | duration_s=1508 | bq_job_id=bqjob_202612141047_00349
+start=2026-12-14T11:12:41Z | end=2026-12-14T11:42:41Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=1 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141112_00350 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T11:12:49Z | end=2026-12-14T11:12:49Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0
+start=2026-12-14T11:12:49Z | end=2026-12-14T11:12:49Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-14T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0
+start=2026-12-14T11:12:49Z | end=2026-12-14T11:12:49Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-14T09:15:00Z | try_number=0 | state=upstream_failed | duration_s=0
+start=2026-12-14T11:15:15Z | end=2026-12-14T11:45:15Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T11:15:00Z | try_number=1 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141115_00353 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T11:44:44Z | end=2026-12-14T12:14:44Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=2 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141144_00351 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T11:47:22Z | end=2026-12-14T12:17:22Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T11:15:00Z | try_number=2 | state=up_for_retry | duration_s=1800 | bq_job_id=bqjob_202612141147_00354 | error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout
+start=2026-12-14T12:15:16Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T12:15:00Z | try_number=1 | state=running | bq_job_id=bqjob_202612141215_00356
+start=2026-12-14T12:16:56Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-14T10:15:00Z | try_number=3 | state=running | bq_job_id=bqjob_202612141216_00352
+start=2026-12-14T12:19:38Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-14T11:15:00Z | try_number=3 | state=running | bq_job_id=bqjob_202612141219_00355</pre></div></details><details class="ev" id="E19"><summary><strong>E19</strong> <code>get_topology</code> <span class="soft small">{&#x27;component&#x27;: &#x27;looker/ontime-dashboard&#x27;}</span></summary><div><blockquote>On-Time Delivery dashboard used by operations leadership</blockquote><pre>looker/ontime-dashboard
+  type: dashboard
+  tier: 1
+  owner: analytics
+  description: <mark>On-Time Delivery dashboard used by operations leadership</mark>
+UPSTREAM (dependencies):
+- bq/mart.delivery_kpis (tier 1, bigquery_table)
+  - composer/shipment_marts (tier 1, composer_dag)
+    - bq/raw.scan_events (tier 1, bigquery_table)
+    - bq/raw.orders (tier 1, bigquery_table)
+    - bq/raw.customs_manifest (tier 2, bigquery_table)
+    - bq-reservation/prod-batch (tier 1, bigquery_reservation)
+    - iam/sa-composer (tier 1, service_account)
+    - gcp/bigquery (tier 1, managed_service)
+      - dataflow/scan-stream (tier 1, dataflow_job)
+      - datastream/orders-cdc (tier 1, datastream)
+      - composer/partner_manifest_load (tier 2, composer_dag)
+DOWNSTREAM (dependents / blast radius):
+  (none)</pre></div></details><p class="soft small" style="margin-top:22px">Sentinel 0.2.0, deepseekv4.1-flash-1214. 14 model calls, 189562 input and 10197 output tokens, 25 tool calls, 49.0 s.</p></main><script>function o(){var e=location.hash&&document.getElementById(location.hash.slice(1));for(var p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(e)e.scrollIntoView({block:'center'})}addEventListener('hashchange',o);o();</script></body></html>

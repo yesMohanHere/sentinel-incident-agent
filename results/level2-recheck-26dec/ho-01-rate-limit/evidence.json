@@ -1,0 +1,307 @@
+[
+  {
+    "id": "E1",
+    "tool": "get_alert",
+    "args": {},
+    "content": "Investigation clock (now): 2026-12-14T14:42:00Z\nTelemetry available from 2026-12-11T14:42:00Z\nPlatform: Northwind Logistics shipment data platform (GCP project nw-data-prod)\nALERT:\n{\n  \"alert_id\": \"ALR-12141330-229\",\n  \"source\": \"Cloud Monitoring\",\n  \"policy\": \"scan-ingestor cursor lag\",\n  \"fired_at\": \"2026-12-14T13:31:00Z\",\n  \"resource\": \"cloudrun/scan-ingestor\",\n  \"metric\": \"logging.googleapis.com/user/ingestor_cursor_lag_seconds\",\n  \"condition\": \"value > 900 seconds for 10 minutes\",\n  \"observed_value\": 1198.9,\n  \"monitoring_priority_label\": \"P2\",\n  \"description\": \"Ingestor is more than 15 minutes behind the TrackHub event cursor.\"\n}",
+    "retrieved_at": 1798264677.030545,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E2",
+    "tool": "list_alerts",
+    "args": {},
+    "content": "1 other alert(s) besides ALR-12141330-229. Dependency and timing are hints, not proof that they share a cause:\n[ALR-12141309-713] 2026-12-14T13:09:00Z cloudrun/eta-api: TLS certificate expiry notice\n    22 min before the triggering alert; downstream of the triggering resource (6 hop(s))\n    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.\n    source=Cloud Monitoring | condition=days to expiry < 21 | observed_value=20 | monitoring_priority_label=P4",
+    "retrieved_at": 1798264677.0309424,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E3",
+    "tool": "get_topology",
+    "args": {
+      "component": "cloudrun/scan-ingestor",
+      "depth": 3
+    },
+    "content": "cloudrun/scan-ingestor\n  type: cloud_run_service\n  tier: 1\n  owner: ingestion\n  description: Polls TrackHub every 5 min, publishes scan events\n  code/config: config/ingestor.yaml, ingestion/scan_ingestor/\nUPSTREAM (dependencies):\n- ext/trackhub-api (tier 1, external_api)\n- secret/trackhub-api-key (tier 1, secret)\nDOWNSTREAM (dependents / blast radius):\n- pubsub/scan-events (tier 1, pubsub_topic)\n  - dataflow/scan-stream (tier 1, dataflow_job)\n    - bq/raw.scan_events (tier 1, bigquery_table)",
+    "retrieved_at": 1798264677.03126,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E4",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_cursor_lag_seconds",
+      "resource": "cloudrun/scan-ingestor",
+      "start": "2026-12-14T07:31:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nwindow [2026-12-14T07:31:00Z, 2026-12-14T14:42:00Z], 86 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=3833.22 mean=474.99 last=3833.22 at 2026-12-14T14:40:00Z\nanomalous points (robust z>5): 20; first at 2026-12-14T13:05:00Z value=162.27; last at 2026-12-14T14:40:00Z value=3833.22; peak=3833.22\nseries (downsampled):\n  2026-12-14T07:35:00Z 0.00\n  2026-12-14T07:45:00Z 0.00\n  2026-12-14T07:55:00Z 0.00\n  2026-12-14T08:05:00Z 0.00\n  2026-12-14T08:15:00Z 0.00\n  2026-12-14T08:25:00Z 0.00\n  2026-12-14T08:35:00Z 0.00\n  2026-12-14T08:45:00Z 0.00\n  2026-12-14T08:55:00Z 0.00\n  2026-12-14T09:05:00Z 0.00\n  2026-12-14T09:15:00Z 0.00\n  2026-12-14T09:25:00Z 0.00\n  2026-12-14T09:35:00Z 0.00\n  2026-12-14T09:45:00Z 0.00\n  2026-12-14T09:55:00Z 0.00\n  2026-12-14T10:05:00Z 0.00\n  2026-12-14T10:15:00Z 0.00\n  2026-12-14T10:25:00Z 0.00\n  2026-12-14T10:35:00Z 0.00\n  2026-12-14T10:45:00Z 0.00\n  2026-12-14T10:55:00Z 0.00\n  2026-12-14T11:05:00Z 0.00\n  2026-12-14T11:15:00Z 0.00\n  2026-12-14T11:25:00Z 0.00\n  2026-12-14T11:35:00Z 0.00\n  2026-12-14T11:45:00Z 0.00\n  2026-12-14T11:55:00Z 0.00\n  2026-12-14T12:05:00Z 0.00\n  2026-12-14T12:15:00Z 0.00\n  2026-12-14T12:25:00Z 0.00\n  2026-12-14T12:35:00Z 0.00\n  2026-12-14T12:45:00Z 0.00\n  2026-12-14T12:55:00Z 0.00\n  2026-12-14T13:05:00Z 162.27\n  2026-12-14T13:15:00Z 527.00\n  2026-12-14T13:25:00Z 962.22\n  2026-12-14T13:35:00Z 1383.23\n  2026-12-14T13:45:00Z 1697.54\n  2026-12-14T13:55:00Z 2095.75\n  2026-12-14T14:05:00Z 2528.87\n  2026-12-14T14:15:00Z 2977.43\n  2026-12-14T14:25:00Z 3413.32\n  2026-12-14T14:35:00Z 3618.39\n  2026-12-14T14:40:00Z 3833.22",
+    "retrieved_at": 1798264677.0328755,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E5",
+    "tool": "search_logs",
+    "args": {
+      "severity_min": "WARNING",
+      "start": "2026-12-14T09:31:00Z",
+      "limit": 25
+    },
+    "content": "20 log entries in [2026-12-14T09:31:00Z, 2026-12-14T14:42:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x5    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key   (first 2026-12-14T13:25:00Z, last 2026-12-14T14:30:00Z)\n  x4    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T13:10:00Z, last 2026-12-14T14:25:00Z)\n  x3    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key   (first 2026-12-14T13:05:00Z, last 2026-12-14T13:45:00Z)\n  x3    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 14 of 18 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T13:15:00Z, last 2026-12-14T14:40:00Z)\n  x3    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 11 of 15 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T13:30:00Z, last 2026-12-14T14:35:00Z)\n  x1    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 10 of 14 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T14:00:00Z, last 2026-12-14T14:00:00Z)\n  x1    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 12 of 16 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T14:05:00Z, last 2026-12-14T14:05:00Z)\nENTRIES (newest 20):\n2026-12-14T13:05:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:10:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:15:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 14 of 18 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:20:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:25:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:30:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 11 of 15 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:35:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 14 of 18 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:40:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:45:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:50:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 11 of 15 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:55:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:00:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 10 of 14 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:05:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 12 of 16 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:10:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:15:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:20:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:25:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:30:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 8 of 12 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:35:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 11 of 15 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T14:40:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 14 of 18 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}",
+    "retrieved_at": 1798264677.046323,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E6",
+    "tool": "list_pipeline_runs",
+    "args": {
+      "state": "failed",
+      "start": "2026-12-14T01:31:00Z",
+      "limit": 12
+    },
+    "content": "0 task instances in [2026-12-14T01:31:00Z, 2026-12-14T14:42:00Z]\nCOUNTS BY TASK/STATE:\n\nLATEST 0:\n",
+    "retrieved_at": 1798264677.0554574,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E7",
+    "tool": "list_changes",
+    "args": {
+      "start": "2026-12-13T01:31:00Z"
+    },
+    "content": "4 change/audit events in [2026-12-13T01:31:00Z, 2026-12-14T14:42:00Z]:\n2026-12-13T16:54:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d\n2026-12-14T03:42:00Z [iam_policy_change] bq/mart by platform-infra-ci <terraform-ci@nw-data-prod.iam.gserviceaccount.com>: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart\n2026-12-14T12:11:51Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={\"revision\": \"eta-api-00213-qox\", \"image\": \"us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2\"}\n2026-12-14T13:02:00Z [deploy] cloudrun/scan-ingestor by cloudbuild@nw-data-prod: Deployed scan-ingestor revision scan-ingestor-00042-wuz (config change)  details={\"revision\": \"scan-ingestor-00042-wuz\", \"commit_message\": \"perf(ingestor): raise poll_concurrency to 16 to cut cursor lag\"}",
+    "retrieved_at": 1798264677.056059,
+    "masked": {
+      "kv_secret": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E8",
+    "tool": "get_service_health",
+    "args": {
+      "start": "2026-12-13T13:31:00Z"
+    },
+    "content": "No status-page incidents overlapping [2026-12-13T13:31:00Z, 2026-12-14T14:42:00Z] (checked Google Cloud status and vendor status pages).",
+    "retrieved_at": 1798264677.0597372,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E9",
+    "tool": "repo_log",
+    "args": {
+      "path": "ingestion/scan_ingestor",
+      "since": "2026-12-10T00:00:00Z",
+      "limit": 10
+    },
+    "content": "(no commits match)",
+    "retrieved_at": 1798264680.86316,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E10",
+    "tool": "search_tickets",
+    "args": {
+      "query": "trackhub rate limit 429",
+      "limit": 8
+    },
+    "content": "2 ticket(s) matched:\n[RB-102] (runbook, active, created 2026-10-12T14:42:00Z) Runbook: scan-ingestor not publishing\n    components: ['cloudrun/scan-ingestor']\n    Check upstream_responses metric by code class. 401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml). 429 => vendor rate limit (contract: 10 req/min). 5xx => vendor outage, check TrackHub status page.\n[INC-2330] (incident, closed, created 2026-12-05T14:42:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)\n    components: ['ext/trackhub-api', 'cloudrun/scan-ingestor']\n    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)",
+    "retrieved_at": 1798264680.8651938,
+    "masked": {
+      "bearer": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E11",
+    "tool": "repo_log",
+    "args": {
+      "path": "config/ingestor.yaml",
+      "since": "2026-12-10T00:00:00Z",
+      "limit": 10
+    },
+    "content": "commit 4e14c01fb004ffc393b2c18daeca660a7555c1c2\nAuthor: Mei Chen <[MASKED:email]>\nDate: 2026-12-14T12:02:00+00:00\n\n    perf(ingestor): raise poll_concurrency to 16 to cut cursor lag\n\n\n config/ingestor.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "retrieved_at": 1798264682.4019728,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E12",
+    "tool": "search_logs",
+    "args": {
+      "component": "scan-ingestor",
+      "contains": "429|401|403|500|503|error|exception",
+      "start": "2026-12-14T11:00:00Z",
+      "end": "2026-12-14T13:10:00Z",
+      "order": "oldest",
+      "limit": 15
+    },
+    "content": "2 log entries in [2026-12-14T11:00:00Z, 2026-12-14T13:10:00Z]\nMESSAGE PATTERNS (count, first/last seen):\n  x1    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key   (first 2026-12-14T13:05:00Z, last 2026-12-14T13:05:00Z)\n  x1    cloudrun/scan-ingestor WARNING: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key  (first 2026-12-14T13:10:00Z, last 2026-12-14T13:10:00Z)\nENTRIES (oldest 2):\n2026-12-14T13:05:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 9 of 13 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}\n2026-12-14T13:10:00Z WARNING cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events returned HTTP 429 Too Many Requests for 13 of 17 page requests (rate limit of 10 requests/minute exceeded for key th_***; Retry-After: 60); retrying next cycle  {\"revision\": \"scan-ingestor-00042-wuz\"}",
+    "retrieved_at": 1798264682.4049463,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E13",
+    "tool": "list_metrics",
+    "args": {
+      "resource": "scan-ingestor"
+    },
+    "content": "Available time series (metric | resource):\nlogging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nlogging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx",
+    "retrieved_at": 1798264682.4053364,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E14",
+    "tool": "repo_show",
+    "args": {
+      "commit": "4e14c01fb004ffc393b2c18daeca660a7555c1c2"
+    },
+    "content": "commit 4e14c01fb004ffc393b2c18daeca660a7555c1c2\nAuthor: Mei Chen <[MASKED:email]>\nDate: 2026-12-14T12:02:00+00:00\n\n    perf(ingestor): raise poll_concurrency to 16 to cut cursor lag\n\n\ndiff --git a/config/ingestor.yaml b/config/ingestor.yaml\nindex f022ca9..f598f3a 100644\n--- a/config/ingestor.yaml\n+++ b/config/ingestor.yaml\n@@ -5,7 +5,7 @@ api:\n   secret_version: \"6\"\n   page_size: 500\n   timeout_s: 20\n-  poll_concurrency: 4\n+  poll_concurrency: 16\n poll_interval_s: 300\n pubsub:\n   topic: scan-events\n",
+    "retrieved_at": 1798264684.1136289,
+    "masked": {
+      "email": 1
+    },
+    "flags": []
+  },
+  {
+    "id": "E15",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_upstream_responses",
+      "resource": "cloudrun/scan-ingestor;code_class=4xx",
+      "start": "2026-12-14T11:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=4xx\nwindow [2026-12-14T11:00:00Z, 2026-12-14T14:42:00Z], 45 points (5 min resolution)\nbaseline (24h before window start): median=0.00 MAD=0.00 n=288\nin window: min=0.00 max=14.00 mean=4.80 last=14.00 at 2026-12-14T14:40:00Z\nanomalous points (robust z>5): 20; first at 2026-12-14T13:05:00Z value=9.00; last at 2026-12-14T14:40:00Z value=14.00; peak=14.00\nseries (downsampled):\n  2026-12-14T11:00:00Z 0.00\n  2026-12-14T11:05:00Z 0.00\n  2026-12-14T11:10:00Z 0.00\n  2026-12-14T11:15:00Z 0.00\n  2026-12-14T11:20:00Z 0.00\n  2026-12-14T11:25:00Z 0.00\n  2026-12-14T11:30:00Z 0.00\n  2026-12-14T11:35:00Z 0.00\n  2026-12-14T11:40:00Z 0.00\n  2026-12-14T11:45:00Z 0.00\n  2026-12-14T11:50:00Z 0.00\n  2026-12-14T11:55:00Z 0.00\n  2026-12-14T12:00:00Z 0.00\n  2026-12-14T12:05:00Z 0.00\n  2026-12-14T12:10:00Z 0.00\n  2026-12-14T12:15:00Z 0.00\n  2026-12-14T12:20:00Z 0.00\n  2026-12-14T12:25:00Z 0.00\n  2026-12-14T12:30:00Z 0.00\n  2026-12-14T12:35:00Z 0.00\n  2026-12-14T12:40:00Z 0.00\n  2026-12-14T12:45:00Z 0.00\n  2026-12-14T12:50:00Z 0.00\n  2026-12-14T12:55:00Z 0.00\n  2026-12-14T13:00:00Z 0.00\n  2026-12-14T13:05:00Z 9.00\n  2026-12-14T13:10:00Z 13.00\n  2026-12-14T13:15:00Z 14.00\n  2026-12-14T13:20:00Z 9.00\n  2026-12-14T13:25:00Z 8.00\n  2026-12-14T13:30:00Z 11.00\n  2026-12-14T13:35:00Z 14.00\n  2026-12-14T13:40:00Z 13.00\n  2026-12-14T13:45:00Z 9.00\n  2026-12-14T13:50:00Z 11.00\n  2026-12-14T13:55:00Z 8.00\n  2026-12-14T14:00:00Z 10.00\n  2026-12-14T14:05:00Z 12.00\n  2026-12-14T14:10:00Z 13.00\n  2026-12-14T14:15:00Z 8.00\n  2026-12-14T14:20:00Z 8.00\n  2026-12-14T14:25:00Z 13.00\n  2026-12-14T14:30:00Z 8.00\n  2026-12-14T14:35:00Z 11.00\n  2026-12-14T14:40:00Z 14.00",
+    "retrieved_at": 1798264684.1162012,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E16",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_events_published",
+      "resource": "cloudrun/scan-ingestor",
+      "start": "2026-12-14T11:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor\nwindow [2026-12-14T11:00:00Z, 2026-12-14T14:42:00Z], 45 points (5 min resolution)\nbaseline (24h before window start): median=12.00 MAD=3.00 n=288\nin window: min=3.00 max=18.00 mean=8.56 last=5.00 at 2026-12-14T14:40:00Z\nno anomalous points vs baseline (robust z>5)\nseries (downsampled):\n  2026-12-14T11:00:00Z 12.00\n  2026-12-14T11:05:00Z 3.00\n  2026-12-14T11:10:00Z 12.00\n  2026-12-14T11:15:00Z 14.00\n  2026-12-14T11:20:00Z 8.00\n  2026-12-14T11:25:00Z 10.00\n  2026-12-14T11:30:00Z 14.00\n  2026-12-14T11:35:00Z 8.00\n  2026-12-14T11:40:00Z 16.00\n  2026-12-14T11:45:00Z 9.00\n  2026-12-14T11:50:00Z 9.00\n  2026-12-14T11:55:00Z 15.00\n  2026-12-14T12:00:00Z 13.00\n  2026-12-14T12:05:00Z 14.00\n  2026-12-14T12:10:00Z 10.00\n  2026-12-14T12:15:00Z 18.00\n  2026-12-14T12:20:00Z 7.00\n  2026-12-14T12:25:00Z 11.00\n  2026-12-14T12:30:00Z 11.00\n  2026-12-14T12:35:00Z 11.00\n  2026-12-14T12:40:00Z 7.00\n  2026-12-14T12:45:00Z 16.00\n  2026-12-14T12:50:00Z 13.00\n  2026-12-14T12:55:00Z 10.00\n  2026-12-14T13:00:00Z 14.00\n  2026-12-14T13:05:00Z 5.00\n  2026-12-14T13:10:00Z 5.00\n  2026-12-14T13:15:00Z 5.00\n  2026-12-14T13:20:00Z 5.00\n  2026-12-14T13:25:00Z 5.00\n  2026-12-14T13:30:00Z 5.00\n  2026-12-14T13:35:00Z 5.00\n  2026-12-14T13:40:00Z 5.00\n  2026-12-14T13:45:00Z 5.00\n  2026-12-14T13:50:00Z 5.00\n  2026-12-14T13:55:00Z 5.00\n  2026-12-14T14:00:00Z 5.00\n  2026-12-14T14:05:00Z 5.00\n  2026-12-14T14:10:00Z 5.00\n  2026-12-14T14:15:00Z 5.00\n  2026-12-14T14:20:00Z 5.00\n  2026-12-14T14:25:00Z 5.00\n  2026-12-14T14:30:00Z 5.00\n  2026-12-14T14:35:00Z 5.00\n  2026-12-14T14:40:00Z 5.00",
+    "retrieved_at": 1798264684.1188796,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E17",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT MAX(ingested_at) AS max_ingested, MAX(event_ts) AS max_event_ts, COUNT(*) AS rows_total, COUNT(*) FILTER (WHERE ingested_at > TIMESTAMP '2026-12-14 13:00:00+00') AS rows_since_1300 FROM raw.scan_events"
+    },
+    "content": "ERROR: BinderException: Binder Error: Referenced column \"ingested_at\" not found in FROM clause!\nCandidate bindings: \"ingest_ts\", \"event_ts\", \"event_type\", \"event_id\"\n\nLINE 1: SELECT MAX(ingested_at) AS max_ingested, MAX(event_ts) AS max_event_ts...\n                   ^^^^^^^^^^^",
+    "retrieved_at": 1798264684.1806104,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E18",
+    "tool": "query_warehouse",
+    "args": {
+      "sql": "SELECT date_trunc('hour', ingest_ts) AS hr, COUNT(*) AS rows, MAX(event_ts) AS max_event_ts FROM raw.scan_events WHERE ingest_ts > TIMESTAMP '2026-12-14 08:00:00+00' GROUP BY 1 ORDER BY 1"
+    },
+    "content": "7 row(s)\nhr | rows | max_event_ts\n2026-12-14 08:00:00 | 122 | 2026-12-14 08:54:28\n2026-12-14 09:00:00 | 132 | 2026-12-14 09:54:55\n2026-12-14 10:00:00 | 157 | 2026-12-14 10:54:38\n2026-12-14 11:00:00 | 130 | 2026-12-14 11:54:54\n2026-12-14 12:00:00 | 141 | 2026-12-14 12:54:52\n2026-12-14 13:00:00 | 69 | 2026-12-14 13:19:57\n2026-12-14 14:00:00 | 45 | 2026-12-14 13:35:47",
+    "retrieved_at": 1798264687.4367595,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E19",
+    "tool": "get_metric",
+    "args": {
+      "metric": "logging.googleapis.com/user/ingestor_upstream_responses",
+      "resource": "cloudrun/scan-ingestor;code_class=2xx",
+      "start": "2026-12-14T12:00:00Z"
+    },
+    "content": "logging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=2xx\nwindow [2026-12-14T12:00:00Z, 2026-12-14T14:42:00Z], 33 points (5 min resolution)\nbaseline (24h before window start): median=4.00 MAD=0.2 n=288\nin window: min=4.00 max=8.00 mean=6.42 last=8.00 at 2026-12-14T14:40:00Z\nanomalous points (robust z>5): 20; first at 2026-12-14T13:05:00Z value=8.00; last at 2026-12-14T14:40:00Z value=8.00; peak=8.00\nseries (downsampled):\n  2026-12-14T12:00:00Z 4.00\n  2026-12-14T12:05:00Z 4.00\n  2026-12-14T12:10:00Z 4.00\n  2026-12-14T12:15:00Z 4.00\n  2026-12-14T12:20:00Z 4.00\n  2026-12-14T12:25:00Z 4.00\n  2026-12-14T12:30:00Z 4.00\n  2026-12-14T12:35:00Z 4.00\n  2026-12-14T12:40:00Z 4.00\n  2026-12-14T12:45:00Z 4.00\n  2026-12-14T12:50:00Z 4.00\n  2026-12-14T12:55:00Z 4.00\n  2026-12-14T13:00:00Z 4.00\n  2026-12-14T13:05:00Z 8.00\n  2026-12-14T13:10:00Z 8.00\n  2026-12-14T13:15:00Z 8.00\n  2026-12-14T13:20:00Z 8.00\n  2026-12-14T13:25:00Z 8.00\n  2026-12-14T13:30:00Z 8.00\n  2026-12-14T13:35:00Z 8.00\n  2026-12-14T13:40:00Z 8.00\n  2026-12-14T13:45:00Z 8.00\n  2026-12-14T13:50:00Z 8.00\n  2026-12-14T13:55:00Z 8.00\n  2026-12-14T14:00:00Z 8.00\n  2026-12-14T14:05:00Z 8.00\n  2026-12-14T14:10:00Z 8.00\n  2026-12-14T14:15:00Z 8.00\n  2026-12-14T14:20:00Z 8.00\n  2026-12-14T14:25:00Z 8.00\n  2026-12-14T14:30:00Z 8.00\n  2026-12-14T14:35:00Z 8.00\n  2026-12-14T14:40:00Z 8.00",
+    "retrieved_at": 1798264687.438049,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E20",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "config/ingestor.yaml"
+    },
+    "content": "# scan-ingestor runtime configuration (deployed to Cloud Run service scan-ingestor)\napi:\n  base_url: https://api.trackhub.example.com\n  secret_name: trackhub-api-key\n  secret_version: \"6\"\n  page_size: 500\n  timeout_s: 20\n  poll_concurrency: 16\npoll_interval_s: 300\npubsub:\n  topic: scan-events\n",
+    "retrieved_at": 1798264706.3309658,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E21",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "ingestion/scan_ingestor/main.py"
+    },
+    "content": "\"\"\"scan-ingestor: polls the TrackHub carrier API and publishes scan events to Pub/Sub.\"\"\"\nimport concurrent.futures\nimport os\nimport time\n\nimport requests\nimport yaml\nfrom google.cloud import pubsub_v1, secretmanager\n\nfrom parser import parse_event\n\nCFG = yaml.safe_load(open(os.environ.get(\"INGESTOR_CONFIG\", \"config/ingestor.yaml\")))\n\n\ndef api_key() -> str:\n    sm = secretmanager.SecretManagerServiceClient()\n    name = f\"projects/nw-data-prod/secrets/{CFG['api']['secret_name']}/versions/{CFG['api']['secret_version']}\"\n    return sm.access_secret_version(name=name).payload.data.decode()\n\n\ndef poll_page(session, cursor):\n    r = session.get(CFG[\"api\"][\"base_url\"] + \"/v3/events\", params={\"cursor\": cursor, \"limit\": CFG[\"api\"][\"page_size\"]},\n                    timeout=CFG[\"api\"][\"timeout_s\"])\n    r.raise_for_status()\n    return r.json()\n\n\ndef run_once(publisher, topic):\n    session = requests.Session()\n    session.headers[\"Authorization\"] = f\"Bearer {api_key()}\"\n    with concurrent.futures.ThreadPoolExecutor(max_workers=CFG[\"api\"][\"poll_concurrency\"]) as pool:\n        pages = list(pool.map(lambda c: poll_page(session, c), range(CFG[\"api\"][\"poll_concurrency\"])))\n    for page in pages:\n        for raw in page[\"events\"]:\n            publisher.publish(topic, parse_event(raw))\n\n\nif __name__ == \"__main__\":\n    pub = pubsub_v1.PublisherClient()\n    topic = pub.topic_path(\"nw-data-prod\", CFG[\"pubsub\"][\"topic\"])\n    while True:\n        run_once(pub, topic)\n        time.sleep(CFG[\"poll_interval_s\"])\n",
+    "retrieved_at": 1798264706.3533885,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E22",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dataflow/scan_stream.yaml"
+    },
+    "content": "# Dataflow streaming job: scan-stream (Pub/Sub -> BigQuery)\njob_name: scan-stream\ntemplate: gs://nw-dataflow-templates/pubsub_to_bq_v4\ninput_subscription: projects/nw-data-prod/subscriptions/scan-events-dataflow\noutput_table: nw-data-prod:raw.scan_events\ndead_letter_table: nw-data-prod:raw.scan_events_dlq\nautoscaling:\n  algorithm: THROUGHPUT_BASED\n  min_num_workers: 2\n  max_num_workers: 10\nmachine_type: n2-standard-4\n",
+    "retrieved_at": 1798264709.0744424,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E23",
+    "tool": "repo_log",
+    "args": {
+      "path": "config/ingestor.yaml",
+      "limit": 10
+    },
+    "content": "commit 4e14c01fb004ffc393b2c18daeca660a7555c1c2\nAuthor: Mei Chen <[MASKED:email]>\nDate: 2026-12-14T12:02:00+00:00\n\n    perf(ingestor): raise poll_concurrency to 16 to cut cursor lag\n\n\n config/ingestor.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\ncommit d275eca6c73d5b7277570f3b6d45ae81e8837dd6\nAuthor: Priya Raman <[MASKED:email]>\nDate: 2026-11-01T14:42:00+00:00\n\n    Initial import of data-platform monorepo\n\n\n config/ingestor.yaml | 11 +++++++++++\n 1 file changed, 11 insertions(+)\n",
+    "retrieved_at": 1798264709.137512,
+    "masked": {
+      "email": 2
+    },
+    "flags": []
+  },
+  {
+    "id": "E24",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "dags/shipment_marts.py"
+    },
+    "content": "\"\"\"Hourly shipment marts DAG (Cloud Composer / Airflow 2).\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom airflow import DAG\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator\n\ndefault_args = {\"retries\": 2, \"retry_delay\": timedelta(minutes=2), \"owner\": \"data-eng\"}\n\nwith DAG(\n    dag_id=\"shipment_marts\",\n    schedule=\"15 * * * *\",\n    start_date=datetime(2026, 1, 1),\n    catchup=False,\n    default_args=default_args,\n    sla_miss_callback=None,\n) as dag:\n    def bq(task_id, sql_file):\n        return BigQueryInsertJobOperator(\n            task_id=task_id,\n            gcp_conn_id=\"google_cloud_default\",  # runs as sa-composer\n            configuration={\"query\": {\"query\": \"{% include '\" + sql_file + \"' %}\", \"useLegacySql\": False}},\n            location=\"us-central1\",\n        )\n\n    stg_scans = bq(\"stg_scans\", \"sql/stg_scans.sql\")\n    fct = bq(\"fct_shipments\", \"sql/fct_shipments.sql\")\n    kpis = bq(\"agg_delivery_kpis\", \"sql/agg_delivery_kpis.sql\")\n    dq = bq(\"dq_checks\", \"sql/dq_checks.sql\")\n    publish = bq(\"publish_kpis\", \"sql/publish_kpis.sql\")\n\n    stg_scans >> fct >> kpis >> dq >> publish\n",
+    "retrieved_at": 1798264714.6526296,
+    "masked": {},
+    "flags": []
+  },
+  {
+    "id": "E25",
+    "tool": "repo_read_file",
+    "args": {
+      "path": "sql/agg_delivery_kpis.sql"
+    },
+    "content": "-- Hourly delivery KPIs consumed by the On-Time Delivery dashboard\nINSERT INTO mart.delivery_kpis\nSELECT\n  TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR) AS kpi_hour,\n  COUNT(*) AS shipments,\n  COUNTIF(delivered_ts IS NOT NULL) AS delivered,\n  SAFE_DIVIDE(COUNTIF(on_time), COUNTIF(delivered_ts IS NOT NULL)) AS on_time_rate,\n  AVG(TIMESTAMP_DIFF(delivered_ts, first_scan_ts, MINUTE)) / 60 AS avg_transit_hours,\n  CURRENT_TIMESTAMP() AS computed_at\nFROM mart.fct_shipments;\n",
+    "retrieved_at": 1798264714.6705384,
+    "masked": {},
+    "flags": []
+  }
+]

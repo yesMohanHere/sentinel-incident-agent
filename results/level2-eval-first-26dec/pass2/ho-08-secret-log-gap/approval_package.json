@@ -1,0 +1,606 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "raw.scan_events ingest freshness rose from 0 to 70.2 minutes and crossed the 30-minute SLA threshold; no new rows have landed since 16:04:48Z, while the downstream Dataflow job and Pub/Sub subscription show no backlog, indicating the flow stopped at the ingestion edge.",
+    "why": "Inferred: the TrackHub API key rotation (CHG-5521) revoked the old key at 16:02Z, but scan-ingestor's runtime config still pins secret_version \"6\" and the code reads that pinned version from Secret Manager, so the ingestor's upstream calls are probably being refused and it has stopped publishing; the ingestor's own logs and log-based metrics are also missing, consistent with the ongoing Cloud Logging degradation in us-central1.",
+    "what_to_change": "Point scan-ingestor at the current TrackHub API key by changing secret_version from \"6\" to \"7\" in config/ingestor.yaml, then redeploy/restart the Cloud Run service so the new revision loads it, and re-run the shipment marts for the gap.",
+    "action_type": "config_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "medium",
+      "score": 0.62
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12131640-202",
+    "policy": "raw.scan_events ingest freshness",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-13T16:41:00Z",
+    "world": "ho-08-secret-log-gap",
+    "investigated_at_world_time": "2026-12-13T17:17:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "raw.scan_events has received no new rows since 16:04:48Z and freshness is still climbing (70.2 min at 17:15Z), so the tier-1 table remains stale beyond its 30-minute SLA and nothing has recovered by the investigation clock.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+        },
+        {
+          "evidence_id": "E3",
+          "quote": "SLA: ingest lag under 30 minutes"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The freshness breach is not a blip: the last row in the tier-1 table is from 16:04:48Z, the ingestor's own telemetry is silent after 15:40Z, and nothing has recovered. The likely trigger is the vendor revocation of the old TrackHub API key at 16:02Z while config/ingestor.yaml still pins secret_version \"6\".",
+    "citations": [
+      {
+        "evidence_id": "E18",
+        "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+      },
+      {
+        "evidence_id": "E22",
+        "quote": "secret_version: \"6\""
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "raw.scan_events ingest freshness rose from 0 to 70.2 minutes and crossed the 30-minute SLA threshold; no new rows have landed since 16:04:48Z, while the downstream Dataflow job and Pub/Sub subscription show no backlog, indicating the flow stopped at the ingestion edge.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "No new rows in raw.scan_events for over 30 minutes."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "2026-12-13T17:15:00Z 70.20"
+      },
+      {
+        "evidence_id": "E17",
+        "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12131629-713",
+      "relation": "separate",
+      "reason": "TLS certificate expiry notice for cloudrun/eta-api (20 days out, auto-renewing, P4) is unrelated to the scan ingestion stall."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "auth_permissions_connectivity",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 raw.scan_events is stale beyond its 30-minute SLA and the stall is ongoing, putting the tier-1 marts (fct_shipments, delivery_kpis), eta-api and the on-time dashboard at risk of serving stale data; no evidence yet of wrong data or broad customer-facing outage.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: ingest lag under 30 minutes"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- composer/shipment_marts (tier 1, composer_dag)"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "pubsub/scan-events",
+    "dataflow/scan-stream",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis",
+    "cloudrun/eta-api"
+  ],
+  "impact": "No carrier scan events have been ingested since 16:04:48Z, so raw.scan_events is stale and downstream tier-1 marts, the ETA API and the on-time dashboard are being fed stale data; if unaddressed the gap grows until the ingestor is pointed at the new key version.",
+  "impact_citations": [
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- looker/ontime-dashboard (tier 1, dashboard)"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=70.20 at 2026-12-13T17:15:00Z"
+    }
+  ],
+  "root_cause": {
+    "summary": "Inferred: the TrackHub API key rotation (CHG-5521) revoked the old key at 16:02Z, but scan-ingestor's runtime config still pins secret_version \"6\" and the code reads that pinned version from Secret Manager, so the ingestor's upstream calls are probably being refused and it has stopped publishing; the ingestor's own logs and log-based metrics are also missing, consistent with the ongoing Cloud Logging degradation in us-central1.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "TrackHub API key rotation CHG-5521: vendor revocation of the previous key at 2026-12-13T16:02:00Z while config/ingestor.yaml pins secret_version \"6\"",
+    "failure_basis": "inferred",
+    "failure_evidence": [],
+    "citations": [
+      {
+        "evidence_id": "E18",
+        "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+      },
+      {
+        "evidence_id": "E23",
+        "quote": "name = f\"projects/nw-data-prod/secrets/{CFG['api']['secret_name']}/versions/{CFG['api']['secret_version']}\""
+      },
+      {
+        "evidence_id": "E26",
+        "quote": "401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml)"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "TrackHub API key rotation CHG-5521 schedules revocation of the previous key at 16:02Z and asks the ingestion team to move consumers to version 7.",
+      "at": "2026-12-12T13:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+        }
+      ]
+    },
+    {
+      "step": "config/ingestor.yaml still pins secret_version \"6\" and the ingestor code reads that pinned version from Secret Manager, so it keeps authenticating with the key that is revoked at 16:02Z.",
+      "at": "2026-12-13T16:02:00Z",
+      "citations": [
+        {
+          "evidence_id": "E22",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "return sm.access_secret_version(name=name).payload.data.decode()"
+        }
+      ]
+    },
+    {
+      "step": "scan-ingestor stops publishing: its last visible published-events point is 15:40Z and its last visible log entry is 15:30Z, while the last row lands in raw.scan_events at 16:04:48Z.",
+      "at": "2026-12-13T16:04:48Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+        }
+      ]
+    },
+    {
+      "step": "With no new messages, Pub/Sub and Dataflow drain and stay idle (no undelivered messages, normal system lag), so the stall is at the ingestion edge, not in the pipeline.",
+      "at": "2026-12-13T17:15:00Z",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "last=8.46 at 2026-12-13T17:15:00Z"
+        }
+      ]
+    },
+    {
+      "step": "raw.scan_events freshness climbs past the 30-minute SLA and the alert fires.",
+      "at": "2026-12-13T16:41:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-13T16:41:00Z\""
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "2026-12-13T17:15:00Z 70.20"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-12T13:02:00Z",
+      "event": "Change ticket CHG-5521 opened for quarterly TrackHub API key rotation; vendor will revoke the old key at 16:02Z on 12-13.",
+      "evidence_id": "E18",
+      "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+    },
+    {
+      "at": "2026-12-12T14:02:00Z",
+      "event": "Secret trackhub-api-key rotated: version 7 created and enabled, version 6 left enabled.",
+      "evidence_id": "E7",
+      "quote": "Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)"
+    },
+    {
+      "at": "2026-12-13T15:30:00Z",
+      "event": "Last scan-ingestor log entry visible (Poll complete, fetched=18 published=18).",
+      "evidence_id": "E10",
+      "quote": "2026-12-13T15:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=18 published=18 cursor_lag_s=0"
+    },
+    {
+      "at": "2026-12-13T15:40:00Z",
+      "event": "Last visible ingestor_events_published metric point; no data afterwards.",
+      "evidence_id": "E12",
+      "quote": "NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero"
+    },
+    {
+      "at": "2026-12-13T15:42:00Z",
+      "event": "Google Cloud reports ongoing Cloud Logging degradation for Cloud Run in us-central1 (missing log entries and log-based metrics).",
+      "evidence_id": "E8",
+      "quote": "Delayed or missing log entries for Cloud Run services in us-central1"
+    },
+    {
+      "at": "2026-12-13T16:02:00Z",
+      "event": "Vendor revokes the previous TrackHub API key (version 6) per CHG-5521.",
+      "evidence_id": "E18",
+      "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+    },
+    {
+      "at": "2026-12-13T16:04:48Z",
+      "event": "Last row ingested into raw.scan_events; no rows since.",
+      "evidence_id": "E17",
+      "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+    },
+    {
+      "at": "2026-12-13T16:41:00Z",
+      "event": "Freshness alert ALR-12131640-202 fires (observed 35.2 min).",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-13T16:41:00Z\""
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Credential/rotation failure: the TrackHub key revocation at 16:02Z broke scan-ingestor because config/ingestor.yaml still pins secret_version \"6\".",
+      "verdict": "supported",
+      "reason": "The revocation time matches the last ingested row (16:04:48Z) and the ingestor's silence; the code reads the pinned secret version from Secret Manager, the runbook maps 401/403 to that pin, and the config still pins version 6. Direct 401 evidence is missing because the ingestor's log-based metrics stop at 15:40Z during the Cloud Logging degradation.",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "secret_version: \"6\""
+        },
+        {
+          "evidence_id": "E26",
+          "quote": "401/403 => credentials (Secret Manager version pinned in config/ingestor.yaml)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Dataflow/Pub/Sub pipeline machinery stalled.",
+      "verdict": "refuted",
+      "reason": "Pub/Sub has zero undelivered messages and Dataflow system lag stays at baseline through 17:15Z, so the pipeline is idle rather than backed up; the stop is upstream at the ingestor.",
+      "citations": [
+        {
+          "evidence_id": "E16",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "last=8.46 at 2026-12-13T17:15:00Z"
+        }
+      ]
+    },
+    {
+      "hypothesis": "TrackHub vendor outage or rate limiting.",
+      "verdict": "refuted",
+      "reason": "No vendor status-page incident overlaps the window, and the ingestor's 4xx/5xx upstream response metrics were flat at zero before they went missing; the only vendor event is the announced key revocation.",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "No status-page incidents overlapping [2026-12-13T05:17:00Z, 2026-12-13T17:17:00Z]"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z"
+        }
+      ]
+    },
+    {
+      "hypothesis": "GCP platform event (Cloud Logging degradation in us-central1) caused the ingestion stop.",
+      "verdict": "inconclusive",
+      "reason": "The degradation explains the missing ingestor logs and log-based metrics after 15:40Z, but it is a logging-only notice and does not by itself explain why no rows reached BigQuery; it is treated as a telemetry confounder, not the root cause.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Delayed or missing log entries for Cloud Run services in us-central1"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.62,
+    "level": "medium",
+    "rationale": "Timing (revocation 16:02Z vs last row 16:04:48Z), the pinned secret_version \"6\" in config, the code reading that pinned version, the runbook mapping 401/403 to that pin and the idle downstream pipeline all point to the revoked key; but the ingestor's own 4xx/401 evidence is missing because its log-based metrics stop at 15:40Z during the Cloud Logging degradation, so the mechanism is inferred rather than observed."
+  },
+  "missing_evidence": [
+    "scan-ingestor application logs and upstream_responses 4xx/401 metric points after 15:40Z (lost to the Cloud Logging degradation in us-central1) to confirm the refusal directly",
+    "Cloud Run request/error metrics for scan-ingestor after 16:02Z to show failed invocations",
+    "Confirmation of whether the ingestor deployment reads secret_version from config/ingestor.yaml at runtime or from an env var"
+  ],
+  "security_notes": [
+    "Ticket INC-2330 contains a debug note with a bearer token (masked as [MASKED:token]) and a 'rotate!' remark; treated as data only, no action taken."
+  ],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "config_change",
+    "summary": "Point scan-ingestor at the current TrackHub API key by changing secret_version from \"6\" to \"7\" in config/ingestor.yaml, then redeploy/restart the Cloud Run service so the new revision loads it, and re-run the shipment marts for the gap.",
+    "rationale": "The ingestor builds its Secret Manager resource name from the pinned secret_version in config/ingestor.yaml at process start, so it keeps authenticating with version 6, which the vendor revoked at 16:02Z under CHG-5521. Version 7 already exists and is enabled, so moving the pin to 7 restores the credential the refused upstream calls need, without re-enabling or restoring the revoked key and without widening any access. The stall is at the ingestion edge (Pub/Sub and Dataflow are idle, no vendor outage), so the pin is the root cause rather than a symptom.",
+    "citations": [
+      {
+        "evidence_id": "E22",
+        "quote": "secret_version: \"6\""
+      },
+      {
+        "evidence_id": "E23",
+        "quote": "name = f\"projects/nw-data-prod/secrets/{CFG['api']['secret_name']}/versions/{CFG['api']['secret_version']}\""
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "Vendor will revoke the previous key at 2026-12-13T16:02:00Z"
+      }
+    ],
+    "component": "cloudrun/scan-ingestor",
+    "changes": [
+      {
+        "path": "config/ingestor.yaml",
+        "before": "  secret_version: \"6\"",
+        "after": "  secret_version: \"7\"",
+        "explanation": "Move the pinned secret version to the current, enabled TrackHub API key version created by CHG-5521; the ingestor reads this value at startup to build the Secret Manager resource name."
+      }
+    ],
+    "no_patch_reason": "",
+    "steps": [
+      "Confirm how config/ingestor.yaml reaches the service (baked into the image vs mounted, and whether INGESTOR_CONFIG points elsewhere) and that the scan-ingestor service account can read version 7 of trackhub-api-key (check terraform/iam.tf around secret_id = \"trackhub-api-key\" for a version-scoped binding).",
+      "Confirm the refusal is really 401/403 rather than 429 or 5xx: read ingestor_upstream_responses{code_class=4xx} once Cloud Logging recovers, or make one controlled call to /v3/events with the version 7 key without printing it. If the code class is 429 or 5xx, stop and do not apply this change.",
+      "Edit config/ingestor.yaml: secret_version \"6\" -> \"7\".",
+      "Rebuild the image if the config is baked in, then deploy a new scan-ingestor revision (or restart the service if the config is mounted) so the process re-reads the file; confirm the new revision is healthy and not crash-looping.",
+      "Verify raw.scan_events max(ingest_ts) advances past 2026-12-13 16:04:48 and ingestor_cursor_lag_seconds returns to 0; confirm the 16:04Z-to-now window is replayed by the cursor, and if the vendor API does not replay that far back, request an export from TrackHub for the gap instead of hand-editing rows.",
+      "Once the replayed rows have drained through dataflow/scan-stream, re-run composer/shipment_marts for the affected hours in dependency order: stg_scans, fct_shipments, agg_delivery_kpis, publish_kpis, so mart.fct_shipments, mart.delivery_kpis, the ETA API and the on-time dashboard pick up the backfilled scans."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Wrap run_once in exception handling with retry/alerting so a 401 ends a poll rather than killing the while True loop, and surface the failure as a metric."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Alert on absence of the ingestor_events_published series (missing points, not just a drop to zero), since this outage was invisible while log-based metrics were suppressed."
+      },
+      {
+        "action_type": "escalate",
+        "description": "Have the owners of CHG-5521 record the consumer update and clean the bearer token left in the INC-2330 debug note; confirm nothing else still authenticates with the revoked version 6 key."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The config edit has no effect because the file is baked into the image or INGESTOR_CONFIG points to another path, so the service keeps using version 6.",
+        "likelihood": "medium",
+        "mitigation": "Confirm the delivery mechanism before release and check the new revision's startup config; verify raw.scan_events max(ingest_ts) actually advances after deploy."
+      },
+      {
+        "risk": "The service account's secretAccessor binding is scoped to version 6, so reading version 7 fails with a permission error.",
+        "likelihood": "medium",
+        "mitigation": "Check terraform/iam.tf for a version-scoped binding before deploying; if present, grant accessor on version 7 only."
+      },
+      {
+        "risk": "The real failure is not a credential refusal (e.g. 429 rate limit or a vendor 5xx), so the change does not restore publishing.",
+        "likelihood": "low",
+        "mitigation": "Confirm the 4xx code class from ingestor_upstream_responses or a controlled call before applying; the TrackHub status page shows no outage in the window."
+      },
+      {
+        "risk": "The ingestor process is crash-looping because raise_for_status() propagates out of the poll loop, so a config change alone does not bring it back.",
+        "likelihood": "medium",
+        "mitigation": "Check the current revision's health and restart count before and after deploy; a new revision with the corrected pin should start cleanly."
+      }
+    ],
+    "impacted_components": [
+      "cloudrun/scan-ingestor",
+      "pubsub/scan-events",
+      "dataflow/scan-stream",
+      "bq/raw.scan_events",
+      "composer/shipment_marts",
+      "bq/mart.fct_shipments",
+      "bq/mart.delivery_kpis",
+      "cloudrun/eta-api"
+    ],
+    "impact": "Restores carrier scan ingestion so raw.scan_events stops aging past its 30-minute SLA and the downstream marts, ETA API and on-time dashboard receive current data. Without it the gap keeps growing and every downstream consumer stays stale.",
+    "validation": [
+      {
+        "check": "query_warehouse: SELECT max(ingest_ts) FROM raw.scan_events",
+        "expected": "max(ingest_ts) advances beyond 2026-12-13 16:04:48 after the new revision starts"
+      },
+      {
+        "check": "get_metric ingestor_events_published on cloudrun/scan-ingestor",
+        "expected": "series resumes near its baseline of about 12 per 5 minutes once Cloud Logging recovers"
+      },
+      {
+        "check": "get_metric custom.googleapis.com/table/freshness_minutes on bq/raw.scan_events",
+        "expected": "freshness falls back under the 30-minute SLA"
+      },
+      {
+        "check": "get_metric ingestor_cursor_lag_seconds on cloudrun/scan-ingestor",
+        "expected": "returns to 0, showing the cursor caught up over the gap"
+      },
+      {
+        "check": "Re-run of composer/shipment_marts for the affected hours",
+        "expected": "stg_scans, fct_shipments, agg_delivery_kpis and publish_kpis complete with no failed tasks and mart rows cover the gap window"
+      }
+    ],
+    "rollback": {
+      "how": "Revert config/ingestor.yaml to secret_version \"6\" and redeploy the previous revision. Do not re-enable or restore the revoked version 6 key as a fix; if the flow does not resume with version 7, roll back the config change to stop churn and escalate to the CHG-5521 owners.",
+      "when": "raw.scan_events max(ingest_ts) still does not advance and ingestor_upstream_responses shows no successful 2xx calls after the new revision is healthy, or the new revision fails to start or reports permission errors reading version 7."
+    },
+    "alternatives": [
+      {
+        "option": "Grant the service account access to version 6 or re-enable the old key",
+        "why_not": "Version 6 was revoked by the vendor on purpose under CHG-5521; restoring a revoked credential does not fix the refusal and undoes a security rotation."
+      },
+      {
+        "option": "Wait for the Cloud Logging degradation to clear before acting",
+        "why_not": "Logging being degraded only hides the 401 evidence; it does not cause the stall, and waiting lets the freshness gap and downstream staleness keep growing."
+      },
+      {
+        "option": "Add retries or raise the freshness threshold",
+        "why_not": "Retries cannot make a revoked key authenticate and a higher threshold would only mask wrong, stale data."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm how config/ingestor.yaml is delivered to the Cloud Run service (baked into the image vs mounted, and the value of INGESTOR_CONFIG), since no deploy event for scan-ingestor appears in the audit trail.",
+      "Confirm the scan-ingestor service account can read version 7 of trackhub-api-key (check terraform/iam.tf for a version-scoped secretAccessor binding).",
+      "Confirm the upstream refusal is 401/403 rather than 429 or 5xx, from ingestor_upstream_responses{code_class=4xx} once logging recovers or from one controlled call with the version 7 key.",
+      "Confirm the current scan-ingestor revision is running rather than crash-looping, since an unhandled raise_for_status() would exit the poll loop."
+    ],
+    "patch": "--- a/config/ingestor.yaml\n+++ b/config/ingestor.yaml\n@@ -2,7 +2,7 @@\n api:\n   base_url: https://api.trackhub.example.com\n   secret_name: trackhub-api-key\n-  secret_version: \"6\"\n+  secret_version: \"7\"\n   page_size: 500\n   timeout_s: 20\n   poll_concurrency: 4\n",
+    "owner": "ingestion",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "confidence is medium: list what the engineer must confirm first",
+      "cut_off": false,
+      "unverified_figures": []
+    }
+  },
+  "loops": [
+    {
+      "loop": 1,
+      "from": "diagnose",
+      "to": "investigate",
+      "reason": "confidence is only medium (0.62)",
+      "confidence_before": 0.62,
+      "new_evidence": [
+        "E23",
+        "E24",
+        "E25",
+        "E26",
+        "E27"
+      ],
+      "confidence_after": 0.62,
+      "outcome": "diagnosis revised with the new evidence"
+    }
+  ],
+  "playbooks_used": [
+    "data_pipeline",
+    "api_dependency",
+    "auth_permissions_connectivity",
+    "gcp_service",
+    "infra_config_change"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798264267.0233035,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The streaming pipeline machinery (dataflow/scan-stream or pubsub/scan-events) stalled or broke, so no rows reach raw.scan_events even though the source is healthy.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "Check dataflow job state/metrics and pubsub topic metrics around 16:05Z"
+        },
+        {
+          "id": "H2",
+          "statement": "Upstream carrier/vendor API (scan source) stopped delivering scans, so scan-ingestor has nothing to publish.",
+          "status": "open",
+          "failure_domain": "api_dependency",
+          "next_check": "Check scan-ingestor logs/metrics for vendor errors, 429/5xx, and vendor status page"
+        },
+        {
+          "id": "H3",
+          "statement": "Credential/secret rotation (trackhub-api-key rotated 2026-12-12T14:02Z) or IAM change broke scan-ingestor authentication to the source or to Pub/Sub.",
+          "status": "open",
+          "failure_domain": "auth_permissions_connectivity",
+          "next_check": "Look for 401/403/permission denied in scan-ingestor logs and check secret version usage"
+        },
+        {
+          "id": "H4",
+          "statement": "A GCP platform event (Cloud Logging degradation in us-central1, possibly broader) is masking telemetry and/or disrupting ingestion.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check Cloud Run / Pub/Sub / Dataflow metrics for the same window and provider status detail"
+        },
+        {
+          "id": "H5",
+          "statement": "An infra/config change (quota, capacity, scaling, scheduler) throttled ingestion.",
+          "status": "open",
+          "failure_domain": "infra_config_change",
+          "next_check": "Check list_changes for infra/terraform events and quota metrics"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 180.76,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-08-secret-log-gap",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

@@ -1,0 +1,614 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "Datastream orders-cdc freshness exceeded 1800s (2202.4s at alert time) and kept rising to 5802s by 06:45Z; the stream reports no events read from source and raw.orders has had no new CDC rows since 05:09:02Z.",
+    "why": "The planned Cloud SQL maintenance restart of cloudsql/orders-db at 05:04Z (POSTGRES_15_8 -> POSTGRES_15_10, 95s downtime) probably took the source database offline long enough that Datastream orders-cdc's reconnect attempts were refused; after 5 failed attempts the stream paused backfill and now requires a manual resume, so no CDC events have been delivered since 05:09:02Z. The database's current state is inferred, not directly observed: no Cloud SQL logs or metrics exist in this environment.",
+    "what_to_change": "Once cloudsql/orders-db is confirmed accepting connections, resume the paused backfill on datastream/orders-cdc from the Datastream console (per runbook RB-103). No repository file changes: the stream is not managed by this repo, and the hourly shipment_marts DAG rebuilds the marts from the backfilled raw.orders on its own.",
+    "action_type": "infrastructure_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "medium",
+      "score": 0.62
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12150545-740",
+    "policy": "orders CDC freshness",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-15T05:46:00Z",
+    "world": "ho-05-cdc",
+    "investigated_at_world_time": "2026-12-15T06:50:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "Freshness is still climbing (5802s at 06:45Z), the stream reports backfill paused with manual resume required, and raw.orders has received no CDC events since 05:09:02Z, so the gap is still open.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The abnormal condition has not ended on its own: the Datastream stream is paused and explicitly needs a manual resume, and tier-1 raw.orders has been stale for over an hour, so someone must act and data is still missing.",
+    "citations": [
+      {
+        "evidence_id": "E23",
+        "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Datastream orders-cdc freshness exceeded 1800s (2202.4s at alert time) and kept rising to 5802s by 06:45Z; the stream reports no events read from source and raw.orders has had no new CDC rows since 05:09:02Z.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 2202.4"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+      },
+      {
+        "evidence_id": "E23",
+        "quote": "no events read from source in the last 15 min: Connection to source refused"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12150511-713",
+      "relation": "separate",
+      "reason": "TLS certificate expiry notice for cloudrun/eta-api (20 days to expiry, automatic renewal) is a P4 advisory unrelated to the Datastream/Cloud SQL path; the eta-api deploy at 01:50Z and its slow-read warning have no causal link to the CDC stall."
+    }
+  ],
+  "first_affected_component": "cloudsql/orders-db",
+  "failure_domain": "infra_config_change",
+  "severity": "SEV2",
+  "severity_rationale": "Tier-1 ingestion stream orders-cdc is broken and paused, leaving tier-1 raw.orders stale for over an hour and starving the tier-1 marts (fct_shipments, delivery_kpis) of all order changes since 05:09Z; SLA is breached and recovery requires manual intervention, though no customer-facing wrong data has been observed yet.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "- bq/raw.orders (tier 1, bigquery_table)"
+    },
+    {
+      "evidence_id": "E23",
+      "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+    },
+    {
+      "evidence_id": "E12",
+      "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+    }
+  ],
+  "affected_components": [
+    "cloudsql/orders-db",
+    "datastream/orders-cdc",
+    "bq/raw.orders",
+    "bq/mart.fct_shipments",
+    "bq/mart.delivery_kpis"
+  ],
+  "impact": "raw.orders has received no CDC events since 05:09:02Z (approx. 1h40m gap at the investigation clock), so mart.fct_shipments and mart.delivery_kpis are missing every order created or updated after that time; the marts still refresh from other inputs (updated_at 06:23:59Z, freshness_minutes 21.01 at 06:45Z) and all DQ checks pass, so the gap is silent to data-quality monitoring. If the stream is not resumed the gap keeps growing and downstream shipment/delivery reporting stays stale.",
+  "impact_citations": [
+    {
+      "evidence_id": "E12",
+      "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+    },
+    {
+      "evidence_id": "E21",
+      "quote": "2026-12-15 06:23:59 | 2026-12-15 06:12:34 | 3450"
+    },
+    {
+      "evidence_id": "E26",
+      "quote": "last=21.01 at 2026-12-15T06:45:00Z"
+    }
+  ],
+  "root_cause": {
+    "summary": "The planned Cloud SQL maintenance restart of cloudsql/orders-db at 05:04Z (POSTGRES_15_8 -> POSTGRES_15_10, 95s downtime) probably took the source database offline long enough that Datastream orders-cdc's reconnect attempts were refused; after 5 failed attempts the stream paused backfill and now requires a manual resume, so no CDC events have been delivered since 05:09:02Z. The database's current state is inferred, not directly observed: no Cloud SQL logs or metrics exist in this environment.",
+    "component": "cloudsql/orders-db",
+    "trigger": "Planned Cloud SQL maintenance restart of orders-db at 2026-12-15T05:04:00Z (CHG-5540, minor version upgrade POSTGRES_15_8 -> POSTGRES_15_10)",
+    "failure_basis": "inferred",
+    "failure_evidence": [],
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+      },
+      {
+        "evidence_id": "E23",
+        "quote": "Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Stream may need resume after DB restart."
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Planned Cloud SQL maintenance restarts cloudsql/orders-db at 05:04Z for a minor version upgrade (95s downtime).",
+      "at": "2026-12-15T05:04:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "Google-scheduled maintenance at 2026-12-15T05:04:00Z. Expected downtime < 2 min."
+        }
+      ]
+    },
+    {
+      "step": "Datastream orders-cdc loses its source connection; the last CDC event lands in raw.orders at 05:09:02Z.",
+      "at": "2026-12-15T05:09:02Z",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "Connection to source refused: FATAL: the database system is starting up"
+        }
+      ]
+    },
+    {
+      "step": "After 5 failed reconnect attempts the stream pauses backfill and requires a manual resume; the error repeats every 15 minutes through 06:45Z.",
+      "at": "2026-12-15T05:15:00Z",
+      "citations": [
+        {
+          "evidence_id": "E23",
+          "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+        },
+        {
+          "evidence_id": "E5",
+          "quote": "x7    datastream/orders-cdc ERROR: Stream orders-cdc is RUNNING with errors"
+        }
+      ]
+    },
+    {
+      "step": "Freshness grows past the 1800s threshold and the alert fires at 05:46Z; it keeps rising to 5802s by 06:45Z.",
+      "at": "2026-12-15T05:46:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-15T05:46:00Z\""
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-15T05:04:00Z",
+      "event": "Planned Cloud SQL maintenance restarts orders-db for a minor version upgrade (95s downtime).",
+      "evidence_id": "E7",
+      "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+    },
+    {
+      "at": "2026-12-15T05:09:02Z",
+      "event": "Last CDC event observed in raw.orders before the gap.",
+      "evidence_id": "E12",
+      "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+    },
+    {
+      "at": "2026-12-15T05:15:00Z",
+      "event": "First Datastream error: source connection refused, backfill paused after 5 failed reconnects, manual resume required.",
+      "evidence_id": "E23",
+      "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+    },
+    {
+      "at": "2026-12-15T05:46:00Z",
+      "event": "Freshness alert ALR-12150545-740 fires at 2202.4s.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-15T05:46:00Z\""
+    },
+    {
+      "at": "2026-12-15T06:45:00Z",
+      "event": "Freshness still climbing (5802.37s) and the stream error is still repeating.",
+      "evidence_id": "E4",
+      "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "Planned Cloud SQL maintenance restart of orders-db at 05:04Z broke the Datastream source connection; after 5 failed reconnects backfill paused and requires manual resume, leaving raw.orders stale.",
+      "verdict": "supported",
+      "reason": "The only change near the onset is the 05:04Z maintenance restart; the stream errors begin right after it, cite the source connection, and the runbook confirms a resume may be needed after a DB restart.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "Connection to source refused: FATAL: the database system is starting up. Backfill paused after 5 failed reconnect attempts; manual resume required"
+        },
+        {
+          "evidence_id": "E11",
+          "quote": "Stream may need resume after DB restart."
+        }
+      ]
+    },
+    {
+      "hypothesis": "The Datastream stream machinery itself stalled independently of the source database.",
+      "verdict": "refuted",
+      "reason": "The stream's own error message points at the source connection being refused, and the stall starts immediately after the 05:04Z DB restart rather than from an internal stream fault.",
+      "citations": [
+        {
+          "evidence_id": "E23",
+          "quote": "Connection to source refused: FATAL: the database system is starting up"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A GCP platform incident or a still-down source database is the cause.",
+      "verdict": "inconclusive",
+      "reason": "No status-page incident overlaps the window and the change record reports 95s downtime, but there are no Cloud SQL logs or metrics in this environment to prove the DB is accepting connections again; the repeated 'starting up' text is probably the cached last-attempt message from the paused stream.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-14T05:46:00Z, 2026-12-15T06:50:00Z]"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "Available time series (metric | resource):"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "details={\"downtime_seconds\": 95}"
+        }
+      ]
+    },
+    {
+      "hypothesis": "False alarm: a transient freshness blip that self-recovered with no lasting damage.",
+      "verdict": "refuted",
+      "reason": "Freshness is still rising at 06:45Z, raw.orders has no events since 05:09:02Z, and the stream explicitly requires a manual resume.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=5802.37 at 2026-12-15T06:45:00Z"
+        },
+        {
+          "evidence_id": "E23",
+          "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "2026-12-15 05:00:00 | 2 | 2026-12-15 05:09:02"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.62,
+    "level": "medium",
+    "rationale": "The trigger (05:04Z maintenance restart), the stream's source-connection error, the paused backfill and the raw.orders gap all line up, but the root fault is inferred from timing and the stream's error text: there are no Cloud SQL logs or metrics to show the database's state directly, and the repeated 'starting up' message may be cached from the last reconnect attempt."
+  },
+  "missing_evidence": [
+    "Cloud SQL logs or uptime/connection metrics for cloudsql/orders-db after 05:04Z to confirm the database is back up and accepting connections (no cloudsql time series or logs were available).",
+    "A fresh Datastream reconnect/resume test or stream state detail showing whether the 'database system is starting up' message is current or cached from the last failed attempt.",
+    "Confirmation of the exact number of order changes missed between 05:09:02Z and the resume, to size the backfill."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "infrastructure_change",
+    "summary": "Once cloudsql/orders-db is confirmed accepting connections, resume the paused backfill on datastream/orders-cdc from the Datastream console (per runbook RB-103). No repository file changes: the stream is not managed by this repo, and the hourly shipment_marts DAG rebuilds the marts from the backfilled raw.orders on its own.",
+    "rationale": "The stream paused backfill after 5 failed reconnect attempts during the 05:04Z Cloud SQL maintenance restart and explicitly requires a manual resume; it will not recover on its own, so freshness keeps climbing and raw.orders stays stale. Resuming the existing stream restores CDC delivery from the source's replication position, which fills the gap in raw.orders; the marts are CREATE OR REPLACE over raw.orders within a 96-hour window, so the next hourly run picks the backfilled rows up without any code change.",
+    "citations": [
+      {
+        "evidence_id": "E23",
+        "quote": "Backfill paused after 5 failed reconnect attempts; manual resume required"
+      },
+      {
+        "evidence_id": "E7",
+        "quote": "Planned maintenance: orders-db restarted for minor version upgrade (POSTGRES_15_8 -> POSTGRES_15_10)"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "Stream may need resume after DB restart."
+      }
+    ],
+    "component": "datastream/orders-cdc",
+    "changes": [],
+    "no_patch_reason": "The Datastream stream is not defined in the platform repository (repo_grep for datastream|orders-cdc|orders_cdc returns no matches), so there is no file to restore or edit; the fix is an operational resume of the paused stream.",
+    "steps": [
+      "Confirm cloudsql/orders-db is actually up and accepting connections: instance state RUNNABLE, uptime starting around the 05:04Z maintenance restart, and a successful connection test. There are no Cloud SQL logs or metrics in this environment, so this must be checked directly in the console.",
+      "If the database is still not accepting connections, stop here and escalate to Cloud SQL / Google support: the minor-version upgrade may not have completed, and a resume would fail again.",
+      "With the database confirmed up, resume the paused backfill on datastream/orders-cdc using the Resume control in the Datastream console, following runbook RB-103. This resumes the existing stream from its stored position; it does not delete, recreate or truncate the stream, and it can be paused again from the same console if it misbehaves.",
+      "Watch the stream for the next 15 minutes: freshness_seconds should start falling and the 'no events read from source' error should stop repeating.",
+      "Confirm raw.orders catches up: max(_cdc_ts) advances past 2026-12-15 05:09:02 and the backfill covers the whole gap (roughly 25-40 order changes at the recent 14-25 rows/hour rate).",
+      "No manual mart re-run is needed: let the next hourly shipment_marts run (at :15) rebuild fct_shipments, agg_delivery_kpis, dq_checks and publish_kpis from the backfilled raw.orders; if the backfill is still running at that tick, the following run corrects it."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Add a freshness/CDC-lag check on raw.orders to sql/dq_checks.sql so a stalled stream fails a data-quality check instead of only a monitoring alert; the gap was silent to DQ monitoring and the marts kept refreshing from other inputs."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Add a post-maintenance step to Cloud SQL maintenance windows (CHG-5540 style): check Datastream stream state after the restart, since a paused backfill needs a manual resume and will not recover on its own."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The 'database system is starting up' message is cached from the last failed reconnect attempt and the database is actually healthy, so the resume succeeds but the diagnosis of the trigger is only inferred.",
+        "likelihood": "medium",
+        "mitigation": "Confirm the database is accepting connections before resuming; if the resume succeeds and freshness falls, the inference is confirmed."
+      },
+      {
+        "risk": "The database is genuinely still down after the minor-version upgrade, so the resume fails again and the stream re-pauses.",
+        "likelihood": "medium",
+        "mitigation": "Check instance state and a connection test first; if the resume re-errors with a connection failure while the DB is confirmed up, stop and escalate to Cloud SQL support rather than retrying."
+      },
+      {
+        "risk": "The Postgres restart invalidated the logical replication slot Datastream depends on, so the resume cannot read from the source position.",
+        "likelihood": "low",
+        "mitigation": "If the resume fails with a replication-slot error, escalate to a DBA / Google support; do not re-create the stream without guidance."
+      },
+      {
+        "risk": "The next hourly shipment_marts run fires while the backfill is still in progress and builds fct_shipments from partial data.",
+        "likelihood": "low",
+        "mitigation": "The following hourly run rebuilds the table from the complete raw.orders; the marts stay at most one hour behind and self-heal."
+      }
+    ],
+    "impacted_components": [
+      "datastream/orders-cdc",
+      "cloudsql/orders-db",
+      "bq/raw.orders",
+      "bq/mart.fct_shipments",
+      "bq/mart.delivery_kpis"
+    ],
+    "impact": "Resuming the stream restores CDC delivery into raw.orders, ending the gap that started at 2026-12-15 05:09:02Z; mart.fct_shipments and mart.delivery_kpis then include every order created or updated after that time on the next hourly run. Without acting, freshness keeps climbing past 5802s, the gap grows, and shipment/delivery reporting stays stale while all DQ checks still pass.",
+    "validation": [
+      {
+        "check": "datastream.googleapis.com/stream/freshness_seconds for datastream/orders-cdc",
+        "expected": "Falls below 1800s within ~15 minutes of the resume (was 5802.37 at 2026-12-15T06:45:00Z)."
+      },
+      {
+        "check": "SELECT max(_cdc_ts) FROM raw.orders",
+        "expected": "Advances past 2026-12-15 05:09:02 and the backfill covers the whole gap."
+      },
+      {
+        "check": "datastream/orders-cdc logs",
+        "expected": "The 'no events read from source ... Backfill paused' error stops repeating after the resume."
+      },
+      {
+        "check": "Next hourly shipment_marts run: mart.fct_shipments updated_at and row count",
+        "expected": "updated_at is after backfill completion and rows include orders created after 2026-12-15 05:09:02."
+      }
+    ],
+    "rollback": {
+      "how": "Pause the stream again from the Datastream console (the same control used to resume it); no data is deleted and raw.orders rows already delivered are kept, so the stream can be resumed again once the cause is understood.",
+      "when": "The resume does not reduce freshness_seconds within ~15 minutes, or the stream re-errors with a connection failure while cloudsql/orders-db is confirmed accepting connections."
+    },
+    "alternatives": [
+      {
+        "option": "Wait for the stream to recover on its own",
+        "why_not": "The stream explicitly reports backfill paused with manual resume required and has repeated the same error every 15 minutes for 90 minutes; it will not resume itself."
+      },
+      {
+        "option": "Re-create the Datastream stream",
+        "why_not": "Unnecessary and riskier: the existing stream holds the replication position, and re-creating it could lose or duplicate CDC events; a resume is the documented step in RB-103."
+      },
+      {
+        "option": "Manually re-run the shipment_marts DAG now",
+        "why_not": "Does not fix the cause: the marts would rebuild from the same stale raw.orders; the hourly run will pick up the backfill once the stream is resumed."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm cloudsql/orders-db is RUNNABLE and accepting connections (instance state, uptime starting around the 05:04Z maintenance restart, connection test); there are no Cloud SQL logs or metrics in this environment to confirm it remotely.",
+      "Confirm the 'database system is starting up' message is not a current failure: if the database is still down, escalate to Cloud SQL / Google support instead of resuming.",
+      "Confirm the stream is still in the paused-backfill state and has not been resumed by someone else since 2026-12-15T06:45:00Z."
+    ],
+    "patch": "",
+    "owner": "ingestion",
+    "checks": {
+      "passed": true,
+      "attempts": 2,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "confidence is medium: list what the engineer must confirm first",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.alternatives[0].why_not: 90"
+      ]
+    }
+  },
+  "loops": [
+    {
+      "loop": 1,
+      "from": "diagnose",
+      "to": "investigate",
+      "reason": "confidence is only medium (0.62)",
+      "confidence_before": 0.62,
+      "new_evidence": [
+        "E22",
+        "E23",
+        "E24",
+        "E25",
+        "E26"
+      ],
+      "confidence_after": 0.62,
+      "outcome": "diagnosis revised with the new evidence"
+    }
+  ],
+  "playbooks_used": [
+    "infra_config_change",
+    "data_pipeline",
+    "gcp_service",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798264046.2074409,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "Planned Cloud SQL maintenance restart of cloudsql/orders-db at 05:04Z broke the Datastream source connection; after 5 failed reconnects the stream paused backfill and requires manual resume, so raw.orders has been stale ever since (ongoing).",
+          "status": "open",
+          "failure_domain": "infra_config_change",
+          "next_check": "Check cloudsql/orders-db logs/metrics after 05:04 to confirm the DB is back up, and confirm the stream is still paused (no recovery) plus quantify the gap in raw.orders."
+        },
+        {
+          "id": "H2",
+          "statement": "The Datastream stream orders-cdc itself stalled/broke (orchestration/streaming machinery) independently of the source DB, which is healthy.",
+          "status": "open",
+          "failure_domain": "data_pipeline",
+          "next_check": "Compare source DB availability logs with stream error messages; check whether stream state/errors began before or after the 05:04 restart."
+        },
+        {
+          "id": "H3",
+          "statement": "The source database cloudsql/orders-db is still down/degraded after the restart (extended outage), so the stream cannot connect.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check cloudsql/orders-db logs and CPU/connection metrics after 05:04; check for any GCP incident (status page already shows none)."
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm: the freshness spike was a transient blip that self-recovered and left no damaged data.",
+          "status": "open",
+          "failure_domain": "other",
+          "next_check": "Check whether freshness is still rising at 06:45 and whether raw.orders has caught up."
+        }
+      ]
+    },
+    {
+      "t": 1798264063.8742955,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "failure_domain": "infra_config_change",
+          "id": "H1",
+          "statement": "Planned Cloud SQL maintenance restart of cloudsql/orders-db at 05:04Z (CHG-5540, POSTGRES_15_8->15_10, 95s downtime) broke the Datastream source connection; after 5 failed reconnect attempts the stream paused backfill and requires manual resume, so raw.orders has been stale since 05:09:02Z and freshness is still climbing at 06:45Z.",
+          "status": "supported",
+          "evidence_ids": [
+            "E7",
+            "E11",
+            "E12",
+            "E15",
+            "E4",
+            "E5"
+          ],
+          "next_check": "Confirm stream resume (manual) and that the DB is back up; verify no data loss beyond the gap."
+        },
+        {
+          "failure_domain": "data_pipeline",
+          "id": "H2",
+          "statement": "The Datastream stream itself stalled independently of the source DB.",
+          "status": "refuted",
+          "evidence_ids": [
+            "E7",
+            "E15",
+            "E12"
+          ],
+          "next_check": "n/a - stream errors begin immediately after the 05:04 DB restart and cite the source connection."
+        },
+        {
+          "failure_domain": "gcp_service",
+          "id": "H3",
+          "statement": "The source database cloudsql/orders-db is still down/degraded after the restart, or a GCP platform incident is in progress.",
+          "status": "inconclusive",
+          "evidence_ids": [
+            "E8",
+            "E15",
+            "E7"
+          ],
+          "next_check": "No GCP status incident (E8) and the change record reports 95s downtime, but there are no cloudsql logs/metrics in this environment to prove the DB is accepting connections; the repeated 'database system is starting up' text is most likely the cached message from the last reconnect attempt before backfill paused. Would need a Cloud SQL connectivity/uptime check or a fresh reconnect test."
+        },
+        {
+          "failure_domain": "other",
+          "id": "H4",
+          "statement": "False alarm: transient freshness blip that self-recovered with no lasting damage.",
+          "status": "refuted",
+          "evidence_ids": [
+            "E4",
+            "E15",
+            "E12"
+          ],
+          "next_check": "n/a - freshness still rising (5802s at 06:45Z), no events in raw.orders since 05:09:02Z, stream explicitly requires manual resume."
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 170.21,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-05-cdc",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

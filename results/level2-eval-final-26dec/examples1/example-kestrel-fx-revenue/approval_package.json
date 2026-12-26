@@ -1,0 +1,646 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "Daily USD revenue for order_date 2026-12-15 in finance.revenue_daily is ~4312x the 28-day median (total_usd 358,080,191.62 vs median 83,025.52), the DQ check revenue_total_vs_28d_median fails on all retries, and the alerting metric custom.googleapis.com/dq/revenue_ratio_to_median stays at 4312.89 from 02:15Z through 03:45Z.",
+    "why": "OpenFX v2 changed the meaning of the rates field: /latest now returns units of each symbol per 1 unit of base (USD) instead of the value of 1 unit of the symbol in the quote currency, with field names unchanged. fx-rates-sync was migrated to v2 (commit 44475a7a, deployed 15:40Z) with parsing left as is, so the 2026-12-15 rates were written to ref.fx_rates inverted (INR 84.38819 instead of approx. 0.01185, EUR 0.92472 instead of approx. 1.08, GBP 0.78788 instead of approx. 1.27) and revenue_daily multiplied local amounts by them.",
+    "what_to_change": "In jobs/fx_sync/main.py, invert the OpenFX v2 rates when parsing (v2 returns units of each symbol per 1 USD, but ref.fx_rates.rate_to_usd is USD per 1 unit of local currency), then correct the four 2026-12-15 rows in ref.fx_rates and rebuild finance.revenue_daily.",
+    "action_type": "code_change",
+    "verdict": "real_incident",
+    "severity": "SEV1",
+    "confidence": {
+      "level": "high",
+      "score": 0.93
+    }
+  },
+  "incident": {
+    "alert_id": "DQ-20261216-0320",
+    "policy": "finance.revenue_daily total vs 28-day median",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-16T03:20:00Z",
+    "world": "kestrel-fx-revenue",
+    "investigated_at_world_time": "2026-12-16T03:45:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The DQ metric is still pinned at 4312.89 at the investigation clock, the 2026-12-16 02:00Z run ended failed, and finance.revenue_daily still holds wrong USD revenue for 2026-12-15.",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "last=4312.89 at 2026-12-16T03:45:00Z"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "state=failed | duration_s=61 | error=DQ check revenue_total_vs_28d_median FAILED"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-15 | INR | 78 | 4242959.02 | 358055631.94"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The abnormal condition is still present at 03:45Z, the DQ task failed all three attempts, and the tier-1 revenue table contains wrong USD values for 2026-12-15 that the 06:00Z CFO email and finance dashboard will read unless someone acts.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "The finance dashboard and the CFO daily email read this table at 06:00Z."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "anomalous points (robust z>5): 7; first at 2026-12-16T02:15:00Z value=4312.89"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Daily USD revenue for order_date 2026-12-15 in finance.revenue_daily is ~4312x the 28-day median (total_usd 358,080,191.62 vs median 83,025.52), the DQ check revenue_total_vs_28d_median fails on all retries, and the alerting metric custom.googleapis.com/dq/revenue_ratio_to_median stays at 4312.89 from 02:15Z through 03:45Z.",
+    "citations": [
+      {
+        "evidence_id": "E5",
+        "quote": "total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "in window: min=0.86 max=4312.89 mean=1161.79 last=4312.89 at 2026-12-16T03:45:00Z"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "Daily USD revenue for 2026-12-15 is far outside its 28-day median."
+      }
+    ]
+  },
+  "related_alerts": [],
+  "first_affected_component": "cloudrun/fx-rates-sync",
+  "failure_domain": "schema_contract",
+  "severity": "SEV1",
+  "severity_rationale": "Tier-1 finance.revenue_daily is wrong for 2026-12-15 in all non-USD currencies, its DQ check is failing (SLA: previous day built by 03:00Z with DQ checks passing), and the tier-1 finance dashboard and the 06:00Z CFO daily email read this table; the runbook explicitly warns not to let the CFO email go out with a failed check.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "SLA: previous day built by 03:00Z, DQ checks passing, before the 06:00Z CFO email"
+    },
+    {
+      "evidence_id": "E19",
+      "quote": "Do not let the 06:00Z CFO email go out with a failed check."
+    },
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | INR | 78 | 4242959.02 | 358055631.94"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/fx-rates-sync",
+    "bq/ref.fx_rates",
+    "composer/finance_daily",
+    "bq/finance.revenue_daily",
+    "looker/finance-dashboard"
+  ],
+  "impact": "finance.revenue_daily for 2026-12-15 is wrong for every non-USD currency: INR revenue_usd is 358,055,631.94 instead of approx. 50,280 (local 4,242,959.02 divided by 84.388), EUR 7,460.65 instead of approx. 8,725 and GBP 3,160.55 instead of approx. 5,091; USD rows are unaffected. The DQ task failed 3/3 and the run is failed, so the 03:00Z SLA is breached and the 06:00Z CFO email and finance dashboard would be served wrong figures unless the rate rows are corrected and the day rebuilt. raw.orders is intact, so no source data is lost.",
+  "impact_citations": [
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | INR | 78 | 4242959.02 | 358055631.94"
+    },
+    {
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | EUR | 15 | 8068.01 | 7460.65"
+    },
+    {
+      "evidence_id": "E6",
+      "quote": "finance_daily.dq_revenue failed: 1"
+    }
+  ],
+  "root_cause": {
+    "summary": "OpenFX v2 changed the meaning of the rates field: /latest now returns units of each symbol per 1 unit of base (USD) instead of the value of 1 unit of the symbol in the quote currency, with field names unchanged. fx-rates-sync was migrated to v2 (commit 44475a7a, deployed 15:40Z) with parsing left as is, so the 2026-12-15 rates were written to ref.fx_rates inverted (INR 84.38819 instead of approx. 0.01185, EUR 0.92472 instead of approx. 1.08, GBP 0.78788 instead of approx. 1.27) and revenue_daily multiplied local amounts by them.",
+    "component": "cloudrun/fx-rates-sync",
+    "trigger": "commit 44475a7a33c2 (CHG-203) migrating fx-sync to the OpenFX v2 endpoint, deployed as image fx-sync:2026.12.15-1 at 2026-12-15T15:40:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E14",
+        "quote": "rates: EUR=0.92472 GBP=0.78788 INR=84.38819 USD=1.0"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "fx | 2026-12-15 | INR | 84.38819 | None | openfx | 2026-12-16 00:49:21+00"
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "fx | 2026-12-14 | INR | 0.01184 | None | openfx | 2026-12-15 00:31:17+00"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E19",
+        "quote": "In v2, /latest returns rates quoted as units of each symbol per 1 unit of the base currency (base defaults to USD). v1 returned the value of 1 unit of each symbol in the quote currency. Field names are unchanged."
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "+    url = f\"{base}/{version}/latest?base=USD&symbols={symbols}\""
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "Response shape is unchanged (rates keyed by currency),",
+        "quote_repair": "elision_trimmed"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Vendor notice VN-5 states that OpenFX v2 returns rates as units of each symbol per 1 unit of base (USD), the inverse of v1's quote-currency convention, with field names unchanged.",
+      "at": "2026-11-20T12:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "In v2, /latest returns rates quoted as units of each symbol per 1 unit of the base currency (base defaults to USD)."
+        }
+      ]
+    },
+    {
+      "step": "Commit 44475a7a switches fx-sync to v2 (base=USD) and keeps the parsing unchanged, assuming the response shape is unchanged; deployed as fx-sync:2026.12.15-1.",
+      "at": "2026-12-15T15:40:00Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "+    url = f\"{base}/{version}/latest?base=USD&symbols={symbols}\""
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "Deployed image fx-sync:2026.12.15-1"
+        }
+      ]
+    },
+    {
+      "step": "The 2026-12-16 execution requests the v2 endpoint and receives inverted rates (INR=84.38819, EUR=0.92472, GBP=0.78788) and writes them to ref.fx_rates as rate_to_usd for rate_date 2026-12-15.",
+      "at": "2026-12-16T00:49:17Z",
+      "citations": [
+        {
+          "evidence_id": "E14",
+          "quote": "Requesting https://api.openfx.example.com/v2/latest?base=USD&symbols=INR,EUR,GBP,USD"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "rates: EUR=0.92472 GBP=0.78788 INR=84.38819 USD=1.0"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "Wrote 4 rows to ref.fx_rates for rate_date 2026-12-15"
+        }
+      ]
+    },
+    {
+      "step": "build_revenue joins raw.orders to ref.fx_rates and multiplies amount_local by the inverted rate_to_usd, producing revenue_usd 358,055,631.94 for INR on 2026-12-15.",
+      "at": "2026-12-16T02:04:12Z",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "ROUND(SUM(o.amount_local * r.rate_to_usd), 2) AS revenue_usd"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "2026-12-15 | INR | 78 | 4242959.02 | 358055631.94"
+        }
+      ]
+    },
+    {
+      "step": "dq_revenue fails the revenue_total_vs_28d_median check on all three attempts (ratio 4312.89 > 3.0) and the DQ metric stays at 4312.89, firing alert DQ-20261216-0320.",
+      "at": "2026-12-16T02:10:08Z",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15: total_usd=358,080,191.62 median_28d=83,025.52 ratio=4312.89 > 3.0"
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "last=4312.89 at 2026-12-16T03:45:00Z"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "event": "OpenFX vendor notice VN-5 announces v1 retirement and the changed v2 rate convention (units of symbol per 1 unit of base).",
+      "evidence_id": "E19",
+      "quote": "API v1 will be retired on 2027-01-31; please migrate to v2."
+    },
+    {
+      "at": "2026-12-15T14:52:00Z",
+      "event": "Commit 44475a7a merges the fx-sync migration to OpenFX v2 (CHG-203).",
+      "evidence_id": "E7",
+      "quote": "fx-sync: migrate to OpenFX v2 endpoint (v1 sunset 2027-01-31)"
+    },
+    {
+      "at": "2026-12-15T15:40:00Z",
+      "event": "fx-rates-sync deployed with image fx-sync:2026.12.15-1.",
+      "evidence_id": "E7",
+      "quote": "Deployed image fx-sync:2026.12.15-1"
+    },
+    {
+      "at": "2026-12-16T00:49:17Z",
+      "event": "fx-rates-sync logs the inverted v2 rates EUR=0.92472 GBP=0.78788 INR=84.38819 USD=1.0.",
+      "evidence_id": "E14",
+      "quote": "rates: EUR=0.92472 GBP=0.78788 INR=84.38819 USD=1.0"
+    },
+    {
+      "at": "2026-12-16T00:49:21Z",
+      "event": "fx-rates-sync writes 4 rows to ref.fx_rates for rate_date 2026-12-15.",
+      "evidence_id": "E14",
+      "quote": "Wrote 4 rows to ref.fx_rates for rate_date 2026-12-15"
+    },
+    {
+      "at": "2026-12-16T02:04:12Z",
+      "event": "build_revenue rebuilds finance.revenue_daily with the inverted rates; INR revenue_usd becomes 358,055,631.94.",
+      "evidence_id": "E17",
+      "quote": "2026-12-15 | INR | 78 | 4242959.02 | 358055631.94 | 2026-12-16 02:04:12+00"
+    },
+    {
+      "at": "2026-12-16T02:10:08Z",
+      "event": "dq_revenue first attempt fails the revenue_total_vs_28d_median check (ratio 4312.89).",
+      "evidence_id": "E5",
+      "quote": "dq_revenue (try 1/3): DQ check revenue_total_vs_28d_median FAILED for order_date 2026-12-15"
+    },
+    {
+      "at": "2026-12-16T03:20:00Z",
+      "event": "Alert DQ-20261216-0320 fires on custom.googleapis.com/dq/revenue_ratio_to_median > 3 for 5 minutes.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-16T03:20:00Z\""
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "OpenFX v2 changed the meaning of the rates field (units of symbol per 1 USD instead of USD per unit of symbol) and fx-sync kept parsing unchanged, so ref.fx_rates holds inverted rates for 2026-12-15 and revenue_usd is wrong.",
+      "verdict": "supported",
+      "reason": "VN-5 documents the semantic change; the job logs and ref.fx_rates rows for 2026-12-15 are the exact inverses of prior days (INR 84.38819 vs 0.01184), and revenue_daily multiplies local amounts by them.",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "In v2, /latest returns rates quoted as units of each symbol per 1 unit of the base currency (base defaults to USD)."
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "fx | 2026-12-15 | INR | 84.38819 | None | openfx | 2026-12-16 00:49:21+00"
+        },
+        {
+          "evidence_id": "E16",
+          "quote": "fx | 2026-12-14 | INR | 0.01184 | None | openfx | 2026-12-15 00:31:17+00"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A defect in our own sql/revenue_daily.sql or fx_sync code mis-applies the rate (e.g. multiplies instead of divides).",
+      "verdict": "refuted",
+      "reason": "revenue_daily.sql correctly multiplies by rate_to_usd, which is documented as USD per 1 unit of local currency; the code was unchanged and the stored rate values themselves are inverted.",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "-- rate_to_usd = USD per 1 unit of local currency (ref.fx_rates)"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "ROUND(SUM(o.amount_local * r.rate_to_usd), 2) AS revenue_usd"
+        }
+      ]
+    },
+    {
+      "hypothesis": "The Cloud Run asia-south1 job-start latency event (00:20-01:05Z) delayed fx-rates-sync and caused the inflated revenue.",
+      "verdict": "refuted",
+      "reason": "The provider notice says executions were not lost and completed normally; fx-rates-sync started late at 00:49Z but succeeded and wrote the inverted rates, which is the actual cause.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "Some Cloud Run job executions started up to 20 minutes late. Executions were not lost and completed normally."
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "Execution completed successfully"
+        }
+      ]
+    },
+    {
+      "hypothesis": "raw.orders for 2026-12-15 is duplicated or inflated, raising the total independently of FX.",
+      "verdict": "refuted",
+      "reason": "raw.orders for 2026-12-15 has normal order counts and local amounts (INR 78 orders, 4,242,959.02 local) in line with prior days; the inflation appears only after the FX join.",
+      "citations": [
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-15 | INR | 78 | 4242959.0200000005 | 16923.79 | 97901.72"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-14 | INR | 82 | 4847451.110000002 | 17570.04 | 98550.87"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.93,
+    "level": "high",
+    "rationale": "The vendor notice, the job log values, the stored ref.fx_rates rows, the revenue_daily rows and the DQ error all agree on the inverted-rate mechanism, and the competing explanations (raw data, SQL, Cloud Run latency) were each checked and refuted."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [
+      "root_cause: quote for E10 elision trimmed to actual evidence text"
+    ],
+    "unverified_figures": [
+      "impact: 50,280",
+      "impact: 8,725",
+      "impact: 5,091",
+      "root_cause.summary: 0.01185"
+    ]
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "code_change",
+    "summary": "In jobs/fx_sync/main.py, invert the OpenFX v2 rates when parsing (v2 returns units of each symbol per 1 USD, but ref.fx_rates.rate_to_usd is USD per 1 unit of local currency), then correct the four 2026-12-15 rows in ref.fx_rates and rebuild finance.revenue_daily.",
+    "rationale": "The v2 migration (commit 44475a7a, CHG-203) kept the v1 parsing while the vendor changed the units of the rates field, so fx-rates-sync wrote inverted rates for rate_date 2026-12-15 and sql/revenue_daily.sql multiplied local amounts by them. Inverting the rate in fetch_rates restores the documented rate_to_usd contract (USD per 1 unit of local currency) while keeping the v2 endpoint that must be adopted before the v1 sunset; the stored inverted rows and the revenue table built from them are then repaired by an in-place update and a full rebuild from raw.orders.",
+    "citations": [
+      {
+        "evidence_id": "E19",
+        "quote": "In v2, /latest returns rates quoted as units of each symbol per 1 unit of the base currency (base defaults to USD)."
+      },
+      {
+        "evidence_id": "E16",
+        "quote": "fx | 2026-12-15 | INR | 84.38819 | None | openfx | 2026-12-16 00:49:21+00"
+      },
+      {
+        "evidence_id": "E24",
+        "quote": "rate_to_usd: USD per 1 unit of local currency"
+      }
+    ],
+    "component": "cloudrun/fx-rates-sync",
+    "changes": [
+      {
+        "path": "jobs/fx_sync/main.py",
+        "before": "    # OpenFX returns USD per 1 unit of each currency, which is exactly rate_to_usd.\n    return {ccy: float(payload[\"rates\"][ccy]) for ccy in cfg[\"currencies\"]}",
+        "after": "    # OpenFX v2 returns units of each symbol per 1 unit of base (USD); rate_to_usd is the inverse.\n    return {ccy: 1.0 / float(payload[\"rates\"][ccy]) for ccy in cfg[\"currencies\"]}",
+        "explanation": "Map the v2 payload to the rate_to_usd contract (USD per 1 unit of local currency). USD stays 1.0 because 1/1.0 = 1.0. config/fx_sync.yaml keeps api_version: v2, which is required before the v1 sunset."
+      }
+    ],
+    "no_patch_reason": "",
+    "steps": [
+      "Review the one-line parsing change in jobs/fx_sync/main.py and confirm config/fx_sync.yaml still has api_version: v2 (no config edit needed).",
+      "Build and deploy a new fx-rates-sync image from the commit; do not re-run the job to repair data, because it appends rows on every run and derives rate_date from utcnow()-1d.",
+      "Confirm ref.fx_rates has exactly 4 rows for rate_date 2026-12-15 (INR, EUR, GBP, USD) and then correct them in place: UPDATE ref.fx_rates SET rate_to_usd = 1.0 / rate_to_usd WHERE rate_date = DATE '2026-12-15' AND currency IN ('INR','EUR','GBP'); leave USD at 1.0.",
+      "Re-run the build_revenue task of the failed finance_daily run (sql/revenue_daily.sql is CREATE OR REPLACE TABLE over raw.orders joined to ref.fx_rates, so one run rebuilds all order dates and is safe to repeat).",
+      "Re-run the dq_revenue task (CALL ops.run_dq('revenue_daily')) and confirm the check passes before the 06:00Z CFO email and finance dashboard read the table; if it still fails, hold the email and roll back the image to fx-sync:2026.11.02-3."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Make fx-rates-sync idempotent (MERGE or delete-then-insert per rate_date) and take the rate date as a parameter instead of utcnow()-1d, so a re-run neither duplicates rows nor writes the wrong date."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a staging assertion or unit test on the magnitude of fetched rates (e.g. INR < 1, EUR around 1.1) so a vendor convention change fails the job instead of the DQ check."
+      },
+      {
+        "action_type": "escalate",
+        "description": "Confirm with OpenFX (VN-5) that v2 /latest is quoted per 1 USD and that USD=1.0 is guaranteed; recovery does not depend on their answer."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "The UPDATE inverts a row that was already correct (e.g. if a v1 run had written 2026-12-15) or hits more than the 4 expected rows.",
+        "likelihood": "low",
+        "mitigation": "Check the 4 rows for rate_date 2026-12-15 first and restrict the UPDATE to currency IN ('INR','EUR','GBP'); USD is excluded."
+      },
+      {
+        "risk": "Re-running fx-rates-sync to repair data appends duplicate rows and writes the current day's rate under yesterday's date.",
+        "likelihood": "medium",
+        "mitigation": "Do not re-run the job for the repair; correct ref.fx_rates in place and rebuild finance.revenue_daily from raw.orders."
+      },
+      {
+        "risk": "The 06:00Z CFO email or finance dashboard reads finance.revenue_daily before the rebuild completes.",
+        "likelihood": "medium",
+        "mitigation": "Complete the UPDATE, build_revenue and dq_revenue before 06:00Z; if the DQ check still fails, hold the email per RB-11."
+      },
+      {
+        "risk": "The new image is deployed but the next scheduled run still writes inverted rates if the change is not in the deployed commit.",
+        "likelihood": "low",
+        "mitigation": "Verify the deployed image is built from the commit containing the inversion and check the next run's logged rates (INR around 0.0118, EUR around 1.08)."
+      }
+    ],
+    "impacted_components": [
+      "cloudrun/fx-rates-sync",
+      "bq/ref.fx_rates",
+      "composer/finance_daily",
+      "bq/finance.revenue_daily",
+      "looker/finance-dashboard"
+    ],
+    "impact": "fx-rates-sync will write rate_to_usd in the documented units for all future days, and finance.revenue_daily for 2026-12-15 will show correct USD revenue for INR, EUR and GBP (about 50,280, 8,725 and 5,091 instead of 358,055,631.94, 7,460.65 and 3,160.55). Without the change, every subsequent day's rates are inverted and the DQ check keeps failing, so the 06:00Z CFO email and finance dashboard serve wrong figures.",
+    "validation": [
+      {
+        "check": "SELECT currency, rate_to_usd FROM ref.fx_rates WHERE rate_date = DATE '2026-12-15'",
+        "expected": "INR about 0.011850, EUR about 1.08142, GBP about 1.26923, USD 1.0"
+      },
+      {
+        "check": "SELECT currency, revenue_usd FROM finance.revenue_daily WHERE order_date = DATE '2026-12-15'",
+        "expected": "INR about 50,280, EUR about 8,725, GBP about 5,091, total about 83k instead of 358,080,191.62"
+      },
+      {
+        "check": "dq_revenue task result and custom.googleapis.com/dq/revenue_ratio_to_median",
+        "expected": "revenue_total_vs_28d_median passes and the ratio is about 1.0, well below 3.0"
+      },
+      {
+        "check": "Next fx-rates-sync run log line 'rates: ...'",
+        "expected": "INR around 0.0118, EUR around 1.08, GBP around 1.27, USD 1.0"
+      }
+    ],
+    "rollback": {
+      "how": "Redeploy the previous image fx-sync:2026.11.02-3 (v1, still live until 2027-01-31) and revert the parsing commit; the ref.fx_rates and finance.revenue_daily repairs are re-derivable by re-running the UPDATE and build_revenue.",
+      "when": "The next fx-rates-sync run logs rates that are still inverted or clearly wrong (e.g. INR > 1), or dq_revenue still fails after the rebuild with a ratio above 3.0."
+    },
+    "alternatives": [
+      {
+        "option": "Raise fail_if_ratio_above in dq/checks.yaml or add retries",
+        "why_not": "The data is wrong, not the threshold; the check is correctly detecting inverted rates and would hide the defect."
+      },
+      {
+        "option": "Revert to the v1 endpoint",
+        "why_not": "v1 is retired on 2027-01-31, so the migration must happen anyway; only the units mapping was wrong."
+      },
+      {
+        "option": "Re-run fx-rates-sync to overwrite the bad rows",
+        "why_not": "The job appends rows on every run and derives rate_date from utcnow()-1d, so it would duplicate rows and write the wrong date."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm ref.fx_rates has exactly 4 rows for rate_date 2026-12-15 before running the UPDATE.",
+      "Confirm no other consumer reads ref.fx_rates directly and would be affected by the corrected 2026-12-15 rows."
+    ],
+    "patch": "--- a/jobs/fx_sync/main.py\n+++ b/jobs/fx_sync/main.py\n@@ -18,8 +18,8 @@\n     resp = requests.get(url, headers={\"Authorization\": f\"Bearer {token}\"}, timeout=cfg[\"timeout_s\"])\n     resp.raise_for_status()\n     payload = resp.json()\n-    # OpenFX returns USD per 1 unit of each currency, which is exactly rate_to_usd.\n-    return {ccy: float(payload[\"rates\"][ccy]) for ccy in cfg[\"currencies\"]}\n+    # OpenFX v2 returns units of each symbol per 1 unit of base (USD); rate_to_usd is the inverse.\n+    return {ccy: 1.0 / float(payload[\"rates\"][ccy]) for ccy in cfg[\"currencies\"]}\n \n \n def main() -> None:\n",
+    "owner": "fin-data",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.impact: 50,280",
+        "recommendation.impact: 8,725",
+        "recommendation.impact: 5,091",
+        "recommendation.validation[0].expected: 0.011850",
+        "recommendation.validation[0].expected: 1.08142",
+        "recommendation.validation[0].expected: 1.26923",
+        "recommendation.validation[1].expected: 50,280",
+        "recommendation.validation[1].expected: 8,725",
+        "recommendation.validation[1].expected: 5,091",
+        "recommendation.validation[1].expected: 83"
+      ],
+      "reviewer_notes": [
+        "The steps repeat a run. Not every job is safe to repeat: jobs/fx_sync/main.py adds rows each time it runs, and uses the current time. Check for rows of the same period before and after."
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "schema_contract",
+    "application_code_defect",
+    "gcp_service",
+    "data_quality_source"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798266574.7451239,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The fx-sync migration to OpenFX v2 (commit 44475a7a, deployed 15:40Z) changed the meaning of the returned rates (base=USD gives local-per-USD instead of USD-per-local), so ref.fx_rates now stores inverted rates and revenue_usd is inflated ~4312x for 2026-12-15.",
+          "status": "open",
+          "failure_domain": "schema_contract",
+          "next_check": "Inspect ref.fx_rates rows for 2026-12-15 vs earlier dates and fx-rates-sync logs; compare revenue_daily by currency."
+        },
+        {
+          "id": "H2",
+          "statement": "A code defect in our own fx_sync/revenue_daily SQL (not a semantic change by the vendor) mis-applies the rate, e.g. multiplies instead of divides.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Read jobs/fx_sync/main.py and sql/revenue_daily.sql at HEAD."
+        },
+        {
+          "id": "H3",
+          "statement": "The Cloud Run asia-south1 job-start latency incident (00:20-01:05Z) delayed fx-rates-sync so revenue_daily used a stale/missing rate, inflating USD revenue.",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Check fx-rates-sync execution timing and which rate_date revenue_daily joined."
+        },
+        {
+          "id": "H4",
+          "statement": "Upstream source data (raw.orders) is wrong/duplicated for 2026-12-15, inflating the total independently of FX.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "next_check": "Aggregate raw.orders for 2026-12-14 vs 2026-12-15 by currency and row counts."
+        }
+      ]
+    },
+    {
+      "t": 1798266587.1837878,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E10",
+            "E14",
+            "E16",
+            "E17",
+            "E19"
+          ],
+          "failure_domain": "schema_contract",
+          "id": "H1",
+          "statement": "OpenFX v2 changed the meaning of the rates field (units of symbol per 1 USD instead of USD per 1 unit of symbol, as announced in VN-5). fx-sync (commit 44475a7a, deployed 15:40Z) kept parsing unchanged, so ref.fx_rates for 2026-12-15 holds inverted rates (INR 84.38819 vs ~0.01185, EUR 0.92472 vs ~1.08, GBP 0.78788 vs ~1.27) and revenue_daily revenue_usd is wrong for all non-USD currencies.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E15",
+            "E17"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H2",
+          "statement": "A defect in sql/revenue_daily.sql or fx_sync code mis-applies the rate (e.g. multiplies instead of divides).",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E8",
+            "E14",
+            "E16"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H3",
+          "statement": "The Cloud Run asia-south1 job-start latency event (00:20-01:05Z) delayed fx-rates-sync and caused the bad revenue.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E17",
+            "E18"
+          ],
+          "failure_domain": "data_quality_source",
+          "id": "H4",
+          "statement": "raw.orders for 2026-12-15 is duplicated or inflated, inflating the total independently of FX.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 200.32,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "examples/kestrel-fx-revenue",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

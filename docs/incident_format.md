@@ -6,7 +6,7 @@ Sentinel on your own incident, export what you have into this layout and run:
 
 ```bash
 uv run sentinel validate path/to/bundle      # checks the files; no model is called
-uv run sentinel investigate path/to/bundle   # writes the diagnosis package to runs/
+uv run sentinel investigate path/to/bundle   # writes the approval package to runs/
 ```
 
 **Only `alert.json` is required.** Every other source is optional. If a source is missing, the tool that needs it

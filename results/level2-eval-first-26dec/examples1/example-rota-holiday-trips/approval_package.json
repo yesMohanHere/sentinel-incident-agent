@@ -1,0 +1,557 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "custom.googleapis.com/trips/per_hour on pubsub/trip-events fell to 2,947 at 09:00Z on 25 Dec (about 70% below the previous days) and the policy 'trips per hour far below normal' fired; the series had already dropped to 261 at 03:00Z and 713 at 00:00Z.",
+    "why": "Not a fault: 25 December is a public holiday in Portugal and rider demand is forecast at 25-30% of a normal weekday, which is exactly the proportional drop observed from 00:00Z on 25 Dec. The alert policy compares against previous days without a holiday baseline, so expected seasonal demand tripped it.",
+    "what_to_change": "No change: the low trip volume is the announced 25 December holiday demand pattern (25-30% of a normal weekday per OPS-640), and gateway, Pub/Sub and the warehouse are all healthy. Close the alert as a false alarm and only re-check the 25 Dec mart row after it loads.",
+    "action_type": "wait",
+    "verdict": "false_alarm",
+    "severity": "NONE",
+    "confidence": {
+      "level": "high",
+      "score": 0.88
+    }
+  },
+  "incident": {
+    "alert_id": "TRP-1225-0900",
+    "policy": "trips per hour far below normal",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-25T09:00:00Z",
+    "world": "rota-holiday-trips",
+    "investigated_at_world_time": "2026-12-25T10:30:00Z"
+  },
+  "is_incident": false,
+  "detection": {
+    "outcome": {
+      "state": "recovered",
+      "recovered_by": "automatic",
+      "lasting_harm": "none",
+      "explanation": "The low trip volume is the announced Christmas-holiday demand pattern (approx. 27% of the previous day in every hour from 00:00Z on 25 Dec), with gateway error ratio flat, no Pub/Sub backlog, no failed runs and mart.trips_daily loaded on schedule through 24 Dec, so nothing is left missing or wrong.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "in window: min=1.00 max=5.00 mean=3.29 last=4.00 at 2026-12-25T10:00:00Z"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-24 | 208101 | 3 | 2026-12-25 00:09:00+00:00 | 2026-12-25 00:09:00+00:00"
+        }
+      ]
+    },
+    "verdict": "false_alarm",
+    "rationale": "The alerting metric really crossed its threshold, but the drop is expected, announced behaviour: the series steps down exactly at 00:00Z on 25 Dec and every hour is a near-constant ~27% of the same hour the day before, matching the OPS-640 forecast of 25-30% of a normal weekday for the Portuguese public holiday. Supply and ingestion are healthy (flat gateway error ratio, 1-5 s oldest unacked message age, zero failed task instances, no backlog logs) and the mart table loaded on schedule, so no data, run or consumer is left worse off.",
+    "citations": [
+      {
+        "evidence_id": "E9",
+        "quote": "2026-12-25T00:00:00Z 713.00"
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "Demand forecast: 25-30% of a normal weekday, as in 2024 and 2025"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "in window: min=0.0009 max=0.002 mean=0.001431 last=0.0017 at 2026-12-25T10:00:00Z"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "custom.googleapis.com/trips/per_hour on pubsub/trip-events fell to 2,947 at 09:00Z on 25 Dec (about 70% below the previous days) and the policy 'trips per hour far below normal' fired; the series had already dropped to 261 at 03:00Z and 713 at 00:00Z.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 2947"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "Trip events are about 70% below the previous days."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "2026-12-25T03:00:00Z 261.00"
+      }
+    ]
+  },
+  "related_alerts": [],
+  "first_affected_component": "pubsub/trip-events",
+  "failure_domain": "other",
+  "severity": "NONE",
+  "severity_rationale": "No business impact: the volume drop is the announced public-holiday demand pattern (25-30% of a normal weekday), the gateway error ratio stayed at baseline, ingestion kept up with no backlog and mart.trips_daily loaded on schedule, so no SLA was breached and no downstream consumer was served wrong or stale data.",
+  "severity_citations": [
+    {
+      "evidence_id": "E10",
+      "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+    },
+    {
+      "evidence_id": "E13",
+      "quote": "no anomalous points vs baseline (robust z>5)"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "2026-12-24 | 208101 | 3 | 2026-12-25 00:09:00+00:00 | 2026-12-25 00:09:00+00:00"
+    }
+  ],
+  "affected_components": [
+    "pubsub/trip-events"
+  ],
+  "impact": "None. Trip volume is approx. 27% of the previous day in every hour from 00:00Z on 25 Dec, consistent with the forecast; riders are not failing (gateway error ratio 0.0009-0.002), no messages are backing up (oldest unacked age 1-5 s), no task instances failed, and mart.trips_daily holds normal volumes through 24 Dec with the 25 Dec load not yet due (loads 00:09Z on 26 Dec).",
+  "impact_citations": [
+    {
+      "evidence_id": "E9",
+      "quote": "2026-12-25T09:00:00Z 2947.00"
+    },
+    {
+      "evidence_id": "E15",
+      "quote": "in window: min=1.00 max=5.00 mean=3.29 last=4.00 at 2026-12-25T10:00:00Z"
+    },
+    {
+      "evidence_id": "E6",
+      "quote": "0 task instances in [2026-12-24T21:00:00Z, 2026-12-25T10:30:00Z]"
+    }
+  ],
+  "root_cause": {
+    "summary": "Not a fault: 25 December is a public holiday in Portugal and rider demand is forecast at 25-30% of a normal weekday, which is exactly the proportional drop observed from 00:00Z on 25 Dec. The alert policy compares against previous days without a holiday baseline, so expected seasonal demand tripped it.",
+    "component": "pubsub/trip-events",
+    "trigger": "Public holiday (25 December) seasonal demand drop, announced in change ticket OPS-640",
+    "failure_basis": "inferred",
+    "failure_evidence": [],
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+      },
+      {
+        "evidence_id": "E9",
+        "quote": "2026-12-25T00:00:00Z 713.00"
+      },
+      {
+        "evidence_id": "E1",
+        "quote": "\"condition\": \"value < 40% of the same hour on previous days, for 1 hour\""
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "25 December is a public holiday in Portugal; demand was forecast at 25-30% of a normal weekday (OPS-640, created 18 Dec).",
+      "at": "2026-12-18T10:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+        }
+      ]
+    },
+    {
+      "step": "Trip events drop proportionally from 00:00Z on 25 Dec: 713 vs 2,496 the day before, and each later hour is approx. 27% of the same hour on 24 Dec.",
+      "at": "2026-12-25T00:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E9",
+          "quote": "2026-12-25T00:00:00Z 713.00"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "2026-12-24T00:00:00Z 2496.00"
+        }
+      ]
+    },
+    {
+      "step": "The alert policy compares the hour against the same hour on previous days with no holiday baseline, so the expected low value (2,947 at 09:00Z) breaches the <40% condition.",
+      "at": "2026-12-25T09:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"observed_value\": 2947"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "\"condition\": \"value < 40% of the same hour on previous days, for 1 hour\""
+        }
+      ]
+    },
+    {
+      "step": "Nothing downstream is harmed: gateway error ratio stays at baseline, Pub/Sub oldest unacked message age stays at 1-5 s and no task instances failed.",
+      "at": "2026-12-25T10:00:00Z",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "in window: min=0.0009 max=0.002 mean=0.001431 last=0.0017 at 2026-12-25T10:00:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "in window: min=1.00 max=5.00 mean=3.29 last=4.00 at 2026-12-25T10:00:00Z"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "0 task instances in [2026-12-24T21:00:00Z, 2026-12-25T10:30:00Z]"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-18T10:00:00Z",
+      "event": "Change ticket OPS-640 announces the 25 Dec public holiday and a demand forecast of 25-30% of a normal weekday.",
+      "evidence_id": "E10",
+      "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+    },
+    {
+      "at": "2026-12-25T00:00:00Z",
+      "event": "Trips per hour step down to 713 (from 2,496 at the same hour on 24 Dec), the start of the holiday demand pattern.",
+      "evidence_id": "E9",
+      "quote": "2026-12-25T00:00:00Z 713.00"
+    },
+    {
+      "at": "2026-12-25T03:00:00Z",
+      "event": "Trips per hour reach the day's low of 261, approx. 27% of the 959 recorded at 03:00Z on 24 Dec.",
+      "evidence_id": "E9",
+      "quote": "2026-12-25T03:00:00Z 261.00"
+    },
+    {
+      "at": "2026-12-25T06:50:00Z",
+      "event": "Maps provider (eu) status page reports slower route responses; resolved at 07:40Z, requests succeeded.",
+      "evidence_id": "E8",
+      "quote": "2026-12-25T06:50:00Z -> 2026-12-25T07:40:00Z: Slower route responses"
+    },
+    {
+      "at": "2026-12-25T07:14:00Z",
+      "event": "Single gateway WARNING about a slow maps provider response (1.9 s); request completed.",
+      "evidence_id": "E19",
+      "quote": "Slow response from maps provider (1.9 s), request completed"
+    },
+    {
+      "at": "2026-12-25T09:00:00Z",
+      "event": "Alert TRP-1225-0900 fires: trips per hour 2,947, below 40% of the same hour on previous days.",
+      "evidence_id": "E1",
+      "quote": "\"observed_value\": 2947"
+    },
+    {
+      "at": "2026-12-25T10:00:00Z",
+      "event": "Latest point: 2,460 trips/hour, gateway error ratio 0.0017 and oldest unacked message age 4 s - all healthy.",
+      "evidence_id": "E4",
+      "quote": "2026-12-25T10:00:00Z 2460.00"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The drop is expected Christmas-holiday demand (announced in OPS-640 at 25-30% of a normal weekday), not a failure.",
+      "verdict": "supported",
+      "reason": "The series steps down exactly at 00:00Z on 25 Dec and every hour is a near-constant ~27% of the same hour the day before, matching the forecast; gateway error ratio, Pub/Sub backlog and task-instance health are all normal.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "Demand forecast: 25-30% of a normal weekday, as in 2024 and 2025"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "2026-12-25T06:00:00Z 2101.00"
+        },
+        {
+          "evidence_id": "E9",
+          "quote": "2026-12-24T06:00:00Z 7709.00"
+        }
+      ]
+    },
+    {
+      "hypothesis": "Ingestion or the streaming pipeline broke (gateway errors, Pub/Sub backlog, Dataflow stall, failed orchestrator tasks), losing or delaying trip events.",
+      "verdict": "refuted",
+      "reason": "Gateway error ratio stayed at baseline, oldest unacked message age stayed at 1-5 s, no backlog/dead-letter log entries appeared, zero task instances failed and mart.trips_daily loaded on schedule.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "in window: min=0.0009 max=0.002 mean=0.001431 last=0.0017 at 2026-12-25T10:00:00Z"
+        },
+        {
+          "evidence_id": "E15",
+          "quote": "in window: min=1.00 max=5.00 mean=3.29 last=4.00 at 2026-12-25T10:00:00Z"
+        },
+        {
+          "evidence_id": "E20",
+          "quote": "0 log entries in [2026-12-24T12:00:00Z, 2026-12-25T10:30:00Z] matching filters."
+        }
+      ]
+    },
+    {
+      "hypothesis": "The maps provider degradation (06:50-07:40Z) or a recent platform change caused the low trip volume.",
+      "verdict": "refuted",
+      "reason": "The vendor incident began ~7 h after the volume drop started at 00:00Z, was resolved at 07:40Z and requests succeeded; there were no change/audit events in the 48 h before the alert.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "[RESOLVED] Maps status page / Maps provider (eu) 2026-12-25T06:50:00Z -> 2026-12-25T07:40:00Z: Slower route responses"
+        },
+        {
+          "evidence_id": "E7",
+          "quote": "0 change/audit events in [2026-12-23T21:00:00Z, 2026-12-25T10:30:00Z]:"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A code or schema change in the gateway/ingestion path reduced emitted trip events.",
+      "verdict": "refuted",
+      "reason": "No change/audit events in the window, no schema change history on mart.trips_daily, and the only gateway log entry is a benign slow-maps warning.",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "0 change/audit events in [2026-12-23T21:00:00Z, 2026-12-25T10:30:00Z]:"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "schema change history:"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "Slow response from maps provider (1.9 s), request completed"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.88,
+    "level": "high",
+    "rationale": "The holiday explanation is directly supported by an announced forecast, a midnight-aligned proportional drop in every hour, and healthy gateway, Pub/Sub and warehouse signals; the only residual uncertainty is that the 25 Dec mart load is not yet due, so its final row count could not be checked."
+  },
+  "missing_evidence": [
+    "The 25 Dec row of mart.trips_daily is not yet loaded (loads 00:09Z on 26 Dec), so the final daily total for the holiday could not be verified; it would be obtainable after 2026-12-26T00:09Z."
+  ],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": [
+      "impact: 26"
+    ]
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "wait",
+    "summary": "No change: the low trip volume is the announced 25 December holiday demand pattern (25-30% of a normal weekday per OPS-640), and gateway, Pub/Sub and the warehouse are all healthy. Close the alert as a false alarm and only re-check the 25 Dec mart row after it loads.",
+    "rationale": "The alert policy compares each hour with the same hour on previous days and has no holiday baseline, so expected seasonal demand tripped it. Every hour from 00:00Z on 25 Dec is a near-constant ~27% of the same hour on 24 Dec, matching the forecast filed on 18 Dec, while gateway error ratio, Pub/Sub oldest unacked message age and failed task instances all stay at baseline and mart.trips_daily loaded on schedule through 24 Dec. Nothing is broken, so no code, config or data change removes a root cause; the only real gap is the policy's lack of a holiday baseline, which belongs in follow-up work under the holiday change freeze.",
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "25 December is a public holiday in Portugal. Demand forecast: 25-30% of a normal weekday"
+      },
+      {
+        "evidence_id": "E22",
+        "quote": "2026-12-25T00:00:00Z 713.00"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "in window: min=0.0009 max=0.002 mean=0.001431 last=0.0017 at 2026-12-25T10:00:00Z"
+      }
+    ],
+    "component": "pubsub/trip-events",
+    "changes": [],
+    "no_patch_reason": "No repository file needs to change: the alert is a false alarm caused by expected holiday demand, not by a defect in code, config or data. The monitoring policy's missing holiday baseline is a separate improvement, deferred by the holiday change freeze.",
+    "steps": [
+      "Confirm the alert TRP-1225-0900 is the only open alert and that no change/audit event touched pubsub/trip-events or cloudrun/trip-gateway in the last 48h (only a log-only gateway commit and the holiday change freeze).",
+      "Close TRP-1225-0900 as a false alarm, referencing OPS-640 and the 25-30% holiday forecast; do not page on-call and do not raise or lower the policy threshold.",
+      "Do nothing to the pipeline or the warehouse: no re-run, no backfill, no data correction. mart.trips_daily already holds 24 Dec for Lisbon, Porto and Braga, loaded on schedule.",
+      "After the 25 Dec row of mart.trips_daily has loaded (the daily load runs shortly after midnight, as the 24 Dec row did), query it for trip_date 2026-12-25 and confirm the totals are roughly 25-30% of 24 Dec (about 52k Lisbon, 26k Porto, 13k Braga). If they are materially lower, reopen the incident."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "config_change",
+        "description": "Owner of terraform/monitoring.tf: give the trips_low policy a holiday/seasonal baseline or suppress it during announced holiday windows such as OPS-640, so the next public holiday does not page on-call. Deferred until the change freeze ends on 2027-01-02."
+      },
+      {
+        "action_type": "data_correction",
+        "description": "Once the 25 Dec row of mart.trips_daily has loaded, verify it lands at 25-30% of 24 Dec; if it does not, reopen the incident because the holiday explanation would no longer cover it."
+      },
+      {
+        "action_type": "wait",
+        "description": "Check whether the same policy paged on-call during the 2024 and 2025 holidays, to size the value of the holiday-baseline change."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "A genuine outage is hidden behind the holiday explanation, since the 25 Dec daily total is not yet loaded and cannot be compared.",
+        "likelihood": "low",
+        "mitigation": "Gateway error ratio (0.0009-0.002), Pub/Sub oldest unacked message age (1-5 s) and zero failed task instances all stay at baseline; re-check the 25 Dec mart row once it has loaded and reopen if it is below ~25% of 24 Dec."
+      },
+      {
+        "risk": "The alert keeps firing on every hour of the holiday and on 26 Dec, adding noise for on-call.",
+        "likelihood": "high",
+        "mitigation": "Close it as a false alarm with a note pointing to OPS-640, and schedule the holiday-baseline change for after the change freeze."
+      },
+      {
+        "risk": "Someone treats the low volume as a fault and re-runs or backfills the pipeline, duplicating data.",
+        "likelihood": "low",
+        "mitigation": "State in the incident record that no re-run or backfill is needed and that mart.trips_daily loaded on schedule through 24 Dec."
+      }
+    ],
+    "impacted_components": [
+      "pubsub/trip-events",
+      "cloudrun/trip-gateway"
+    ],
+    "impact": "No operational change: riders, ingestion and mart.trips_daily are unaffected and no data is missing. The cost of acting (re-running or backfilling) would be duplicated or unnecessary work; the cost of not acting is only continued alert noise until the holiday-baseline follow-up lands.",
+    "validation": [
+      {
+        "check": "custom.googleapis.com/trips/per_hour for pubsub/trip-events on 25 Dec compared hour by hour with 24 Dec",
+        "expected": "Each hour is roughly 25-30% of the same hour on 24 Dec (e.g. 713 vs 2496 at 00:00Z, 2947 vs 10975 at 09:00Z), with no hour outside that band."
+      },
+      {
+        "check": "run.googleapis.com/request_error_ratio for cloudrun/trip-gateway and pubsub oldest_unacked_message_age for pubsub/trip-events",
+        "expected": "Error ratio stays in 0.0009-0.002 and oldest unacked message age stays at 1-5 s, as on 24 Dec."
+      },
+      {
+        "check": "list_pipeline_runs failed since 2026-12-24T21:00:00Z",
+        "expected": "Zero failed task instances."
+      },
+      {
+        "check": "mart.trips_daily for trip_date 2026-12-25 once the daily load has run",
+        "expected": "One row per city, loaded shortly after midnight as the 24 Dec row was, with totals about 25-30% of 24 Dec (about 52k Lisbon, 26k Porto, 13k Braga)."
+      }
+    ],
+    "rollback": {
+      "how": "No change is applied, so there is nothing to roll back. If the 25 Dec mart row comes in materially below 25% of 24 Dec, or gateway error ratio or Pub/Sub message age leaves baseline, reopen the incident and treat it as a real fault.",
+      "when": "The 25 Dec row of mart.trips_daily is below about 25% of 24 Dec, or gateway error ratio rises above 0.002 or oldest unacked message age rises above 5 s."
+    },
+    "alternatives": [
+      {
+        "option": "Raise or lower the trips_low threshold in terraform/monitoring.tf now",
+        "why_not": "The threshold is not the fault and the change freeze on the platform runs until 2027-01-02; a holiday baseline is the right fix and belongs after the freeze."
+      },
+      {
+        "option": "Re-run or backfill the pipeline to restore trip volume",
+        "why_not": "No data is missing: mart.trips_daily holds 24 Dec for all three cities and the 25 Dec load is not yet due, so a re-run would only duplicate work."
+      }
+    ],
+    "urgency": "none",
+    "preconditions": [
+      "Confirm the 25 Dec row of mart.trips_daily has loaded before judging the holiday totals; until then the daily comparison is unavailable."
+    ],
+    "patch": "",
+    "owner": "trips",
+    "checks": {
+      "passed": true,
+      "attempts": 2,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the alert is a false alarm: nothing needs fixing",
+      "cut_off": false,
+      "unverified_figures": [
+        "recommendation.steps[3]: 52",
+        "recommendation.steps[3]: 26",
+        "recommendation.risks[1].risk: 26",
+        "recommendation.validation[3].expected: 52",
+        "recommendation.validation[3].expected: 26"
+      ]
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798262305.3360512,
+      "phase": "investigate",
+      "is_real_incident": "no",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The 25 Dec drop in trips/hour is expected Christmas-holiday demand (announced in OPS-640 at 25-30% of a normal weekday), not a failure: the drop starts exactly at 00:00Z on 25 Dec and every hour is ~27% of the same hour on 24 Dec, with no errors, no backlog and no failed runs.",
+          "status": "supported",
+          "failure_domain": "other",
+          "evidence_ids": [
+            "E9",
+            "E10",
+            "E13",
+            "E15",
+            "E18",
+            "E6",
+            "E7"
+          ],
+          "next_check": "none - confirmed by proportional drop across all hours, flat gateway error ratio and healthy ingestion"
+        },
+        {
+          "id": "H2",
+          "statement": "Ingestion or the streaming pipeline broke (gateway errors, Pub/Sub backlog, Dataflow stall, failed orchestrator tasks) so trip events were lost or delayed.",
+          "status": "refuted",
+          "failure_domain": "data_pipeline",
+          "evidence_ids": [
+            "E13",
+            "E15",
+            "E6",
+            "E20",
+            "E18"
+          ],
+          "next_check": "refuted: error ratio flat at ~0.0014, oldest unacked message age 1-5s, 0 failed task instances, mart.trips_daily loaded on time through 24 Dec"
+        },
+        {
+          "id": "H3",
+          "statement": "The maps provider degradation (06:50-07:40Z) or a recent platform change caused the low trip volume.",
+          "status": "refuted",
+          "failure_domain": "api_dependency",
+          "evidence_ids": [
+            "E8",
+            "E9",
+            "E7",
+            "E19"
+          ],
+          "next_check": "refuted: vendor incident started 06:50Z, ~7h after the volume drop began at 00:00Z, was resolved at 07:40Z and requests succeeded; no platform changes in the 48h before the alert"
+        },
+        {
+          "id": "H4",
+          "statement": "A code or schema change in the gateway/ingestion path reduced emitted trip events.",
+          "status": "refuted",
+          "failure_domain": "application_code_defect",
+          "evidence_ids": [
+            "E7",
+            "E17",
+            "E19"
+          ],
+          "next_check": "refuted: no change/audit events in the 48h window, no schema change history on mart.trips_daily, only one benign WARNING in gateway logs"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 105.12,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "examples/rota-holiday-trips",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

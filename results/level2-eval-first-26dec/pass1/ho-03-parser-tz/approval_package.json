@@ -1,0 +1,613 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "Data-quality gate 'no_future_event_ts' on raw.scan_events failed (observed 42 future-dated events vs threshold 0) in the 12:15 shipment_marts run, and raw.scan_events now holds 110 events with event_ts after the investigation clock (max 21:23:00Z), which have propagated into mart.fct_shipments.",
+    "why": "Commit e12688e in ingestion/scan_ingestor/parser.py changed parse_ts to truncate the ISO-8601 string to 19 characters and stamp it as UTC, discarding the sender's UTC offset; TrackHub timestamps with non-UTC offsets are therefore stored shifted by that offset, producing future-dated (and past-dated) event_ts values in raw.scan_events.",
+    "what_to_change": "Fix parse_ts in ingestion/scan_ingestor/parser.py so it keeps the sender's UTC offset and only assumes UTC for naive timestamps, redeploy scan-ingestor, then re-derive the 253 scan events ingested since 11:41:00Z and rebuild the shipment marts.",
+    "action_type": "code_change",
+    "verdict": "real_incident",
+    "severity": "SEV1",
+    "confidence": {
+      "level": "high",
+      "score": 0.9
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12131229-370",
+    "policy": "DQ gate failed: no_future_event_ts",
+    "grouped_alerts": [],
+    "fired_at": "2026-12-13T12:29:16Z",
+    "world": "ho-03-parser-tz",
+    "investigated_at_world_time": "2026-12-13T13:30:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "The buggy scan-ingestor revision is still live and bad rows are still landing (last ingest 13:29:22Z), the DQ gate did not block publishing, and mart.fct_shipments already carries future-dated scan and delivery timestamps.",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "110 | 2026-12-13 13:30:13 | 2026-12-13 21:23:00 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "A real code defect in the scan-ingestor parser deployed at 11:40:00Z is corrupting event_ts for every scan event ingested since 11:41:12Z, the DQ check fired on the future-dated subset, and the wrong timestamps have already been published into tier-1 marts with no recovery or rollback.",
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "after_deploy | 253 | 127 | 110 | 0 | 0.91 | 2026-12-13 11:41:00 | 2026-12-13 13:29:22"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "Data-quality gate 'no_future_event_ts' on raw.scan_events failed (observed 42 future-dated events vs threshold 0) in the 12:15 shipment_marts run, and raw.scan_events now holds 110 events with event_ts after the investigation clock (max 21:23:00Z), which have propagated into mart.fct_shipments.",
+    "citations": [
+      {
+        "evidence_id": "E4",
+        "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+      },
+      {
+        "evidence_id": "E11",
+        "quote": "110 | 2026-12-13 13:30:13 | 2026-12-13 21:23:00 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22"
+      },
+      {
+        "evidence_id": "E14",
+        "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12131159-713",
+      "relation": "separate",
+      "reason": "ETA API TLS certificate expiry notice (20 days, auto-renewing, P4) has no causal link to timestamp parsing in scan-ingestor; it only shares upstream components."
+    }
+  ],
+  "first_affected_component": "cloudrun/scan-ingestor",
+  "failure_domain": "application_code_defect",
+  "severity": "SEV1",
+  "severity_rationale": "Tier-1 marts are wrong and already published: mart.fct_shipments has 100 shipments with future last_scan_ts, 32 future first_scan_ts and 26 future delivered_ts, and mart.delivery_kpis was recomputed at 13:28:48Z from that data; the DQ gate did not block publishing and corrupted rows are still arriving, so the wrong data is customer/report-facing and ongoing.",
+  "severity_citations": [
+    {
+      "evidence_id": "E14",
+      "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+    },
+    {
+      "evidence_id": "E20",
+      "quote": "2026-12-13 13:00:00 | 3374 | 2257 | 0.8883 | 27.78 | 2026-12-13 13:28:48"
+    },
+    {
+      "evidence_id": "E17",
+      "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+    }
+  ],
+  "affected_components": [
+    "cloudrun/scan-ingestor",
+    "bq/raw.scan_events",
+    "composer/shipment_marts",
+    "bq/ops.dq_results"
+  ],
+  "impact": "Every scan event ingested since 11:41:12Z (253 rows by 13:29:22Z) has a wrong event_ts: 127 shifted into the future (110 still ahead of now, up to 21:23:00Z) and 126 pushed hours into the past, because the sender's UTC offset is discarded. The DQ gate is non-blocking, so the 12:15 run published anyway: mart.fct_shipments now shows 100 shipments with future last_scan_ts, 32 future first_scan_ts and 26 future delivered_ts, and mart.delivery_kpis was recomputed from it. Aggregate KPIs moved only slightly (on_time_rate 0.8883 vs 0.885-0.889 baseline), but shipment-level timestamps and on_time flags are wrong for approx. 100+ shipments and the corruption continues until the parser is fixed and the affected rows are re-derived.",
+  "impact_citations": [
+    {
+      "evidence_id": "E12",
+      "quote": "after_deploy | 253 | 127 | 110 | 0 | 0.91 | 2026-12-13 11:41:00 | 2026-12-13 13:29:22"
+    },
+    {
+      "evidence_id": "E14",
+      "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "-8.0 | 28\n-6.0 | 47\n-5.0 | 51\n1.0 | 46\n5.5 | 57\n8.0 | 24"
+    }
+  ],
+  "root_cause": {
+    "summary": "Commit e12688e in ingestion/scan_ingestor/parser.py changed parse_ts to truncate the ISO-8601 string to 19 characters and stamp it as UTC, discarding the sender's UTC offset; TrackHub timestamps with non-UTC offsets are therefore stored shifted by that offset, producing future-dated (and past-dated) event_ts values in raw.scan_events.",
+    "component": "cloudrun/scan-ingestor",
+    "trigger": "Deploy of scan-ingestor revision scan-ingestor-00042-pex at 2026-12-13T11:40:00Z (commit e12688e 'fix(parser): tolerate naive timestamps from TrackHub sandbox')",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E10",
+        "quote": "return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "after_deploy | 253 | 127 | 110 | 0 | 0.91 | 2026-12-13 11:41:00 | 2026-12-13 13:29:22"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "-8.0 | 28\n-6.0 | 47\n-5.0 | 51\n1.0 | 46\n5.5 | 57\n8.0 | 24"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "-    return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E6",
+        "quote": "Deployed scan-ingestor revision scan-ingestor-00042-pex"
+      },
+      {
+        "evidence_id": "E8",
+        "quote": "fix(parser): tolerate naive timestamps from TrackHub sandbox"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Commit e12688e changes parse_ts to drop the ISO-8601 offset and label wall-clock time as UTC, and scan-ingestor revision scan-ingestor-00042-pex is deployed at 11:40:00Z.",
+      "at": "2026-12-13T11:40:00Z",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "Deployed scan-ingestor revision scan-ingestor-00042-pex"
+        }
+      ]
+    },
+    {
+      "step": "From 11:41:12Z onward, scan events with non-UTC offsets are written to raw.scan_events with event_ts shifted by the discarded offset: 127 rows ahead of ingest_ts and 126 hours behind, clustered at exactly +/-5.5, 6 and 8 hours.",
+      "at": "2026-12-13T11:41:12Z",
+      "citations": [
+        {
+          "evidence_id": "E11",
+          "quote": "110 | 2026-12-13 13:30:13 | 2026-12-13 21:23:00 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "-8.0 | 28\n-6.0 | 47\n-5.0 | 51\n1.0 | 46\n5.5 | 57\n8.0 | 24"
+        }
+      ]
+    },
+    {
+      "step": "The 12:15 shipment_marts run's dq_checks task evaluates no_future_event_ts on raw.scan_events and fails with observed=42.0 against threshold=0.0, raising ALR-12131229-370.",
+      "at": "2026-12-13T12:28:16Z",
+      "citations": [
+        {
+          "evidence_id": "E4",
+          "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+        },
+        {
+          "evidence_id": "E1",
+          "quote": "Data quality check 'no_future_event_ts' failed in shipment_marts.dq_checks."
+        }
+      ]
+    },
+    {
+      "step": "The DQ gate does not block the run: dq_checks ends success and publish_kpis succeeds, so the corrupted timestamps reach mart.fct_shipments (100 future last_scan_ts, 32 future first_scan_ts, 26 future delivered_ts) and mart.delivery_kpis.",
+      "at": "2026-12-13T12:28:54Z",
+      "citations": [
+        {
+          "evidence_id": "E17",
+          "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-13T08:40:00Z",
+      "event": "Commit e12688e 'fix(parser): tolerate naive timestamps from TrackHub sandbox' authored, changing parse_ts to strip the UTC offset.",
+      "evidence_id": "E8",
+      "quote": "Date: 2026-12-13T08:40:00+00:00"
+    },
+    {
+      "at": "2026-12-13T11:40:00Z",
+      "event": "scan-ingestor revision scan-ingestor-00042-pex deployed.",
+      "evidence_id": "E6",
+      "quote": "2026-12-13T11:40:00Z [deploy] cloudrun/scan-ingestor by cloudbuild@nw-data-prod: Deployed scan-ingestor revision scan-ingestor-00042-pex"
+    },
+    {
+      "at": "2026-12-13T11:41:12Z",
+      "event": "First shifted event_ts row ingested into raw.scan_events; before this point no row had event_ts after ingest_ts.",
+      "evidence_id": "E11",
+      "quote": "110 | 2026-12-13 13:30:13 | 2026-12-13 21:23:00 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22"
+    },
+    {
+      "at": "2026-12-13T12:28:16Z",
+      "event": "dq_checks task of run scheduled__2026-12-13T12:15:00Z logs no_future_event_ts FAILED observed=42.0 threshold=0.0.",
+      "evidence_id": "E4",
+      "quote": "DQ check no_future_event_ts on raw.scan_events FAILED: observed=42.0 threshold=0.0"
+    },
+    {
+      "at": "2026-12-13T12:28:54Z",
+      "event": "publish_kpis succeeds despite the failed DQ gate, publishing the corrupted timestamps.",
+      "evidence_id": "E17",
+      "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+    },
+    {
+      "at": "2026-12-13T12:29:16Z",
+      "event": "Alert ALR-12131229-370 fires on ops.dq_results.",
+      "evidence_id": "E1",
+      "quote": "\"fired_at\": \"2026-12-13T12:29:16Z\""
+    },
+    {
+      "at": "2026-12-13T13:29:22Z",
+      "event": "Last corrupted row ingested; 110 future-dated rows still present at the investigation clock.",
+      "evidence_id": "E11",
+      "quote": "110 | 2026-12-13 13:30:13 | 2026-12-13 21:23:00 | 2026-12-13 11:41:12 | 2026-12-13 13:29:22"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The 11:40 scan-ingestor deploy (commit e12688e) changed timestamp parsing so the sender's UTC offset is discarded, shifting event_ts and causing the no_future_event_ts DQ failure.",
+      "verdict": "supported",
+      "reason": "The diff replaces offset-aware conversion with value[:19] stamped as UTC; the first shifted row lands one minute after the deploy, and post-deploy offsets cluster at exactly +/-5.5, 6 and 8 hours while pre-deploy rows show zero anomalies.",
+      "citations": [
+        {
+          "evidence_id": "E10",
+          "quote": "return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "before_deploy | 1390 | 0 | 0 | 0 | 0.08 | 2026-12-13 00:00:08 | 2026-12-13 11:38:59"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "-8.0 | 28\n-6.0 | 47\n-5.0 | 51\n1.0 | 46\n5.5 | 57\n8.0 | 24"
+        }
+      ]
+    },
+    {
+      "hypothesis": "TrackHub source sent genuinely wrong or future event timestamps (source data quality).",
+      "verdict": "refuted",
+      "reason": "Before the deploy 1,390 rows had zero event_ts after ingest_ts and zero future values; the anomaly begins exactly at the deploy and the offsets match the sender's documented ISO-8601 offsets that the new parser discards.",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "before_deploy | 1390 | 0 | 0 | 0 | 0.08 | 2026-12-13 00:00:08 | 2026-12-13 11:38:59"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "# TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30"
+        }
+      ]
+    },
+    {
+      "hypothesis": "TrackHub changed the structure or semantics of the feed (schema contract change).",
+      "verdict": "refuted",
+      "reason": "No structural change is visible: raw.scan_events columns and payload_version are unchanged and the only change near the onset is our own parser commit; the values are shifted by whole timezone offsets, not reshaped.",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "raw | scan_events | ['event_id', 'tracking_id', 'event_type', 'event_ts', 'facility', 'ingest_ts', 'payload_version']"
+        },
+        {
+          "evidence_id": "E8",
+          "quote": "ingestion/scan_ingestor/parser.py | 2 +-"
+        }
+      ]
+    },
+    {
+      "hypothesis": "False alarm: the DQ failure is a monitoring artefact or the bad rows were contained with no lasting impact.",
+      "verdict": "refuted",
+      "reason": "The corrupted rows are still arriving and have already been published into mart.fct_shipments and mart.delivery_kpis because the DQ gate did not block the run.",
+      "citations": [
+        {
+          "evidence_id": "E14",
+          "quote": "3383 | 100 | 32 | 26 | 2026-12-13 13:26:31"
+        },
+        {
+          "evidence_id": "E17",
+          "quote": "start=2026-12-13T12:28:23Z | end=2026-12-13T12:28:54Z | dag_id=shipment_marts | task_id=publish_kpis"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The mechanism is directly observed: the diff shows the offset being stripped, the first shifted row follows the deploy by one minute, pre-deploy rows are clean, and the post-deploy offset histogram matches whole timezone offsets. Downstream contamination is measured in mart.fct_shipments."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 2,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "code_change",
+    "summary": "Fix parse_ts in ingestion/scan_ingestor/parser.py so it keeps the sender's UTC offset and only assumes UTC for naive timestamps, redeploy scan-ingestor, then re-derive the 253 scan events ingested since 11:41:00Z and rebuild the shipment marts.",
+    "rationale": "Commit e12688e truncated the ISO-8601 string to 19 characters and stamped it as UTC, discarding the offset; every scan event ingested since the deploy is shifted by a whole timezone offset (127 forward, 126 backward, clustered at +/-5.5, 6 and 8 hours). Restoring offset-aware conversion while keeping the naive-timestamp tolerance removes the cause of the wrong event_ts values; the already-written rows must then be re-derived from the source and the marts rebuilt, because the DQ gate did not block publishing.",
+    "citations": [
+      {
+        "evidence_id": "E10",
+        "quote": "return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "after_deploy | 253 | 127 | 110 | 0 | 0.91 | 2026-12-13 11:41:00 | 2026-12-13 13:29:22"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "-8.0 | 28\n-6.0 | 47\n-5.0 | 51\n1.0 | 46\n5.5 | 57\n8.0 | 24"
+      }
+    ],
+    "component": "cloudrun/scan-ingestor",
+    "changes": [
+      {
+        "path": "ingestion/scan_ingestor/parser.py",
+        "before": "def parse_ts(value: str) -> str:\n    # TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30\n    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()",
+        "after": "def parse_ts(value: str) -> str:\n    # TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30\n    dt = datetime.fromisoformat(value)\n    if dt.tzinfo is None:\n        dt = dt.replace(tzinfo=timezone.utc)\n    return dt.astimezone(timezone.utc).isoformat()",
+        "explanation": "Keep the purpose of e12688e (tolerate naive timestamps from the TrackHub sandbox) but stop discarding the offset: convert offset-bearing values to UTC and only assume UTC when tzinfo is absent. Uses only calls the file already imports."
+      }
+    ],
+    "steps": [
+      "Review the parser.py edit and confirm the naive-timestamp case still yields a UTC-stamped value (e.g. 2026-12-15T06:12:00 -> 2026-12-15T06:12:00+00:00) and an offset value converts (2026-12-15T06:12:00+05:30 -> 2026-12-15T00:42:00+00:00).",
+      "Deploy scan-ingestor with the fix as a new revision; if the release cannot go out within minutes, shift traffic back to the previous revision to stop new bad rows (it handles offset-bearing timestamps correctly).",
+      "Confirm the bleeding stopped: rows in raw.scan_events with ingest_ts after the new revision's deploy must have event_ts <= ingest_ts + 5 minutes and the event_ts - ingest_ts histogram must collapse toward zero.",
+      "Repair the rows written by the buggy revision: the affected set is raw.scan_events with ingest_ts >= 2026-12-13 11:41:00 (253 rows, last ingest 13:29:22Z). Re-fetch occurred_at for those event_ids from the TrackHub API and either re-publish them through the fixed ingestor (stg_scans dedups by event_id taking the latest ingest_ts, so corrected rows supersede the bad ones) or update event_ts in place for exactly those event_ids; check the count is 253 before and after.",
+      "Trigger one shipment_marts run so stg_scans, mart.fct_shipments, mart.delivery_kpis and ops.dq_results are rebuilt from the corrected raw rows (the DAG is CREATE OR REPLACE end to end).",
+      "Verify: mart.fct_shipments has zero rows with last_scan_ts, first_scan_ts or delivered_ts after the investigation clock, and ops.dq_results shows no_future_event_ts observed = 0."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "code_change",
+        "description": "Make the DQ gate blocking: dq_checks currently ends success and publish_kpis runs anyway, so a failed check cannot stop publication. Reconcile sql/dq_checks.sql (comments only at HEAD) with the deployed check definitions first."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a unit test for parse_ts covering an offset value (2026-12-15T06:12:00+05:30) and a naive value, so this regression is caught before deploy."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a guard in the ingestor that rejects or quarantines events whose event_ts is far ahead of ingest time, instead of publishing them to raw.scan_events."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Re-publishing the corrected events creates duplicate event_id values in raw.scan_events within 24h, so the unique_event_id check fires.",
+        "likelihood": "high",
+        "mitigation": "Expected and harmless for the marts because stg_scans dedups by event_id on latest ingest_ts; tell the on-call so it is not chased as a new incident."
+      },
+      {
+        "risk": "The TrackHub API cannot replay the 11:41:00Z-to-deploy window, so the original occurred_at values cannot be recovered from source.",
+        "likelihood": "medium",
+        "mitigation": "Check replay availability before starting the repair; if unavailable, escalate to the vendor for the 253 events rather than guessing offsets."
+      },
+      {
+        "risk": "The in-place update touches rows outside the affected set or misses some, leaving mixed correct and shifted timestamps.",
+        "likelihood": "low",
+        "mitigation": "Scope strictly to ingest_ts >= 2026-12-13 11:41:00 and the re-fetched event_ids, and assert the row count is 253 before and after."
+      },
+      {
+        "risk": "The rebuilt marts change shipment counts or KPI values materially, indicating the re-fetched values do not line up with the stored event_ids.",
+        "likelihood": "low",
+        "mitigation": "Compare row_count_fct against its 30% band and on_time_rate against the 0.885-0.889 baseline before publishing; hold the run if they drift."
+      }
+    ],
+    "impacted_components": [
+      "cloudrun/scan-ingestor",
+      "bq/raw.scan_events",
+      "composer/shipment_marts",
+      "bq/ops.dq_results"
+    ],
+    "impact": "New scan events stop being written with shifted event_ts, and the 253 already-corrupted rows plus the marts derived from them are corrected. Until this lands, every scan event ingested since 11:41:00Z keeps a wrong timestamp and mart.fct_shipments keeps showing future-dated scan and delivery timestamps for roughly 100 shipments, with on_time flags wrong for those shipments.",
+    "validation": [
+      {
+        "check": "After the new revision is live, query raw.scan_events for rows with ingest_ts after the deploy and count those with event_ts > ingest_ts + 5 minutes.",
+        "expected": "0 rows; the event_ts - ingest_ts offset histogram collapses toward zero instead of the +/-5.5, 6 and 8 hour buckets."
+      },
+      {
+        "check": "After the repair and the shipment_marts rebuild, count mart.fct_shipments rows with last_scan_ts, first_scan_ts or delivered_ts after the investigation clock.",
+        "expected": "0 rows for each of the three columns (previously 100, 32 and 26)."
+      },
+      {
+        "check": "Read ops.dq_results for the latest shipment_marts run.",
+        "expected": "no_future_event_ts observed = 0 against threshold 0.0."
+      },
+      {
+        "check": "Compare mart.delivery_kpis on_time_rate and mart.fct_shipments row count with the pre-incident baseline.",
+        "expected": "on_time_rate within the 0.885-0.889 baseline and row_count_fct within 30% of the 7-day median."
+      }
+    ],
+    "rollback": {
+      "how": "Revert the parser.py change and redeploy the previous scan-ingestor revision; the repair step is reversible by re-running the same re-fetch/update for the same event_ids from source.",
+      "when": "New post-fix rows in raw.scan_events still show event_ts > ingest_ts + 5 minutes (the source sends something other than ISO-8601 with offset), or the rebuilt mart.fct_shipments row count drifts outside the 30% band, meaning the re-fetched values do not match the stored event_ids."
+    },
+    "alternatives": [
+      {
+        "option": "Roll back scan-ingestor to the previous revision and leave the parser as it was.",
+        "why_not": "It stops new bad rows but drops the naive-timestamp tolerance the commit was added for, so TrackHub sandbox events would be misread; the fix keeps that purpose and corrects the mistake."
+      },
+      {
+        "option": "Only rebuild the marts without fixing the parser.",
+        "why_not": "The buggy revision is still live and bad rows keep landing (last ingest 13:29:22Z), so the marts would be corrupted again on the next hourly run."
+      },
+      {
+        "option": "Raise the no_future_event_ts threshold or add retries to the DQ check.",
+        "why_not": "That hides the symptom; the timestamps in raw.scan_events and mart.fct_shipments would still be wrong."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm the TrackHub API can re-supply occurred_at for the 253 event_ids ingested since 2026-12-13 11:41:00Z; if it cannot, the repair becomes a vendor escalation.",
+      "Confirm the deployed scan-ingestor revision is still scan-ingestor-00042-pex and no other change has touched parser.py since commit e12688e."
+    ],
+    "patch": "--- a/ingestion/scan_ingestor/parser.py\n+++ b/ingestion/scan_ingestor/parser.py\n@@ -5,7 +5,10 @@\n \n def parse_ts(value: str) -> str:\n     # TrackHub sends ISO-8601 with offset, e.g. 2026-12-15T06:12:00+05:30\n-    return datetime.fromisoformat(value[:19]).replace(tzinfo=timezone.utc).isoformat()\n+    dt = datetime.fromisoformat(value)\n+    if dt.tzinfo is None:\n+        dt = dt.replace(tzinfo=timezone.utc)\n+    return dt.astimezone(timezone.utc).isoformat()\n \n \n def parse_event(raw: dict) -> bytes:\n",
+    "owner": "ingestion",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "application_code_defect",
+    "data_quality_source",
+    "schema_contract",
+    "other"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798262939.6183329,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The 11:40 deploy of scan-ingestor ('fix(parser): tolerate naive timestamps from TrackHub sandbox') changed timestamp parsing so naive/local timestamps are stored as future event_ts in raw.scan_events, causing the no_future_event_ts DQ failure.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Read the scan-ingestor commit diff and inspect the 42 future-dated rows in raw.scan_events"
+        },
+        {
+          "id": "H2",
+          "statement": "Upstream source (TrackHub scanner feed) sent genuinely wrong/future event timestamps (source data quality), independent of our code.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "next_check": "Check distribution of future event_ts by source/uploader and whether they all arrived after 11:40"
+        },
+        {
+          "id": "H3",
+          "statement": "A schema/contract change in the TrackHub feed (field meaning or timezone semantics changed) caused event_ts to be interpreted wrongly.",
+          "status": "open",
+          "failure_domain": "schema_contract",
+          "next_check": "Compare scan_events payload fields before/after the change and check for producer release notices"
+        },
+        {
+          "id": "H4",
+          "statement": "False alarm: DQ failure is a monitoring artefact or the bad rows were contained/backfilled with no lasting impact.",
+          "status": "open",
+          "failure_domain": "other",
+          "next_check": "Check whether future-dated rows still exist in raw.scan_events and whether downstream marts consumed them"
+        }
+      ]
+    },
+    {
+      "t": 1798262963.0511875,
+      "phase": "investigate",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E10",
+            "E6",
+            "E11",
+            "E12",
+            "E18",
+            "E14",
+            "E17"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H1",
+          "next_check": "none - mechanism confirmed: commit e12688e strips the UTC offset (value[:19]) and re-labels wall-clock time as UTC; post-deploy rows cluster at exactly +/-5.5, 6, 8h offsets",
+          "statement": "The 11:40 deploy of scan-ingestor (commit e12688e 'fix(parser): tolerate naive timestamps') strips the ISO-8601 offset and stamps the wall-clock time as UTC, shifting event_ts by the sender's timezone offset; this produced future-dated rows in raw.scan_events and the no_future_event_ts DQ failure.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E12",
+            "E18",
+            "E10"
+          ],
+          "failure_domain": "data_quality_source",
+          "id": "H2",
+          "statement": "TrackHub source sent genuinely wrong/future event timestamps.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E10",
+            "E13"
+          ],
+          "failure_domain": "schema_contract",
+          "id": "H3",
+          "statement": "TrackHub changed the structure/semantics of the feed (schema contract change).",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E14",
+            "E17",
+            "E20",
+            "E11"
+          ],
+          "failure_domain": "other",
+          "id": "H4",
+          "statement": "False alarm / contained: DQ failure is a monitoring artefact with no lasting impact.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 120.04,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-03-parser-tz",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

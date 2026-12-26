@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-uWMpUQBP1NoQuZqv9xirGTANhcHhifH7UuyJa0QE/tE=&#x27;; form-action &#x27;self&#x27;; base-uri &#x27;none&#x27;"><title>Waiting for a decision: raw.scan_events ingest freshness</title><style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2321;--soft:#5a6663;--line:#d9ddd6;--accent:#0b5c58;--add:#e2f2e4;--addink:#14532d;--del:#fbe6e3;--delink:#8a1f11;
+--warn:#8a5300;--warnbg:#fdf1d8;--mark:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1c2320;--ink:#e6ebe7;--soft:#9fada7;--line:#323c37;--accent:#6fc7bf;--add:#173322;--addink:#a9e3ba;
+--del:#3d1f1b;--delink:#f5b5aa;--warn:#f0c26b;--warnbg:#352a14;--mark:#6b5514}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 80px}a{color:var(--accent)}h1{font-size:21px;line-height:1.3;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;max-width:78ch}.soft{color:var(--soft)}.small{font-size:13px}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:12.5px}code{overflow-wrap:anywhere}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.status{font-weight:650;padding:5px 12px;border-radius:4px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+.status.approved{background:var(--add);color:var(--addink)}.status.rejected{background:var(--del);color:var(--delink)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:10px 0 14px;padding:0}.facts div{display:flex;gap:7px}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:600}
+.three{display:grid;grid-template-columns:1fr 1fr 1.15fr;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.three>section{padding:14px 18px 16px}.three>section+section{border-left:1px solid var(--line)}.three h2{color:var(--accent);font-size:15px}.three p{margin:0}
+@media (max-width:820px){.three{grid-template-columns:1fr}.three>section+section{border-left:0;border-top:1px solid var(--line)}}
+.label{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:3px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:14px 0}
+pre{margin:0;overflow-x:auto;line-height:1.5}.diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}.diff{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:6px 0}
+.a{background:var(--add);color:var(--addink)}.d{background:var(--del);color:var(--delink)}.h{color:var(--soft)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:11px 2px;font-weight:600}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details>div{padding:0 2px 16px}.ev{font-weight:400}.ev pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);padding:10px 12px;border-radius:4px}
+.ev:target>summary{background:var(--mark)}mark{background:var(--mark);color:inherit}blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{min-width:130px}ol,ul{margin:0 0 10px;padding-left:22px;max-width:80ch}li{margin:3px 0}.cite{font:12px ui-monospace,Consolas,monospace;text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap}
+form label{display:block;font-weight:600;margin:0 0 4px}input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.formgrid{display:grid;grid-template-columns:240px 1fr;gap:12px}@media (max-width:640px){.formgrid{grid-template-columns:1fr}}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:650;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}button.go{background:var(--accent);color:var(--card)}
+.error{background:var(--del);color:var(--delink);padding:9px 12px;border-radius:4px;margin:12px 0}
+</style></head><body><main><div class="top"><div><h1>raw.scan_events ingest freshness</h1><div class="soft small">Alert ALR-12131640-202, fired 2026-12-13T16:41:00Z. Revision 1. Nothing has been changed by this investigation.</div></div><div class="status pending_approval">Waiting for a decision</div></div><dl class="facts"><div><dt>Verdict</dt><dd>Real incident</dd></div><div><dt>Severity</dt><dd>SEV2</dd></div><div><dt>Confidence</dt><dd>medium (0.62)</dd></div><div><dt>Owner</dt><dd>ingestion</dd></div><div><dt>Urgency</dt><dd>now</dd></div><div><dt>Evidence check</dt><dd>passed</dd></div><div><dt>Fix check</dt><dd>passed</dd></div></dl><div class="three"><section><h2>What broke</h2><p>raw.scan_events ingest freshness rose from 0 to 70.2 minutes and crossed the 30-minute SLA threshold; no new rows have landed since 16:04:48Z, while the downstream Dataflow job and Pub/Sub subscription show no backlog, indicating the flow stopped at the ingestion edge.<a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E17">E17</a></p></section><section><h2>Why</h2><p>Inferred: the TrackHub API key rotation (CHG-5521) revoked the old key at 16:02Z, but scan-ingestor&#x27;s runtime config still pins secret_version &quot;6&quot; and the code reads that pinned version from Secret Manager, so the ingestor&#x27;s upstream calls are probably being refused and it has stopped publishing; the ingestor&#x27;s own logs and log-based metrics are also missing, consistent with the ongoing Cloud Logging degradation in us-central1.<a class="cite" href="#E18">E18</a><a class="cite" href="#E23">E23</a><a class="cite" href="#E26">E26</a></p></section><section><h2>What to change</h2><p><strong>Configuration change.</strong> Point scan-ingestor at the current TrackHub API key by changing secret_version from &quot;6&quot; to &quot;7&quot; in config/ingestor.yaml, then redeploy/restart the Cloud Run service so the new revision loads it, and re-run the shipment marts for the gap.<a class="cite" href="#E22">E22</a><a class="cite" href="#E23">E23</a><a class="cite" href="#E18">E18</a></p><span class="label">Proposed, not applied</span></section></div><div class="box"><p style="margin:0">Waiting for an engineer. Nothing has been changed. To decide, run <code>sentinel review</code> or <code>sentinel decide</code>.</p></div><h2 style="margin-top:26px">The recommendation</h2><details open><summary>The fix</summary><div><p>The ingestor builds its Secret Manager resource name from the pinned secret_version in config/ingestor.yaml at process start, so it keeps authenticating with version 6, which the vendor revoked at 16:02Z under CHG-5521. Version 7 already exists and is enabled, so moving the pin to 7 restores the credential the refused upstream calls need, without re-enabling or restoring the revoked key and without widening any access. The stall is at the ingestion edge (Pub/Sub and Dataflow are idle, no vendor outage), so the pin is the root cause rather than a symptom.</p><h3>Proposed patch, not applied</h3><pre class="diff"><span class="h">--- a/config/ingestor.yaml</span><span class="h">+++ b/config/ingestor.yaml</span><span class="h">@@ -2,7 +2,7 @@</span><span class=""> api:</span><span class="">   base_url: https://api.trackhub.example.com</span><span class="">   secret_name: trackhub-api-key</span><span class="d">-  secret_version: &quot;6&quot;</span><span class="a">+  secret_version: &quot;7&quot;</span><span class="">   page_size: 500</span><span class="">   timeout_s: 20</span><span class="">   poll_concurrency: 4</span></pre><ul><li><code>config/ingestor.yaml</code>: Move the pinned secret version to the current, enabled TrackHub API key version created by CHG-5521; the ingestor reads this value at startup to build the Secret Manager resource name.</li></ul><h3>Confirm first</h3><ul><li>Confirm how config/ingestor.yaml is delivered to the Cloud Run service (baked into the image vs mounted, and the value of INGESTOR_CONFIG), since no deploy event for scan-ingestor appears in the audit trail.</li><li>Confirm the scan-ingestor service account can read version 7 of trackhub-api-key (check terraform/iam.tf for a version-scoped secretAccessor binding).</li><li>Confirm the upstream refusal is 401/403 rather than 429 or 5xx, from ingestor_upstream_responses{code_class=4xx} once logging recovers or from one controlled call with the version 7 key.</li><li>Confirm the current scan-ingestor revision is running rather than crash-looping, since an unhandled raise_for_status() would exit the poll loop.</li></ul><h3>Steps for the engineer</h3><ol><li>Confirm how config/ingestor.yaml reaches the service (baked into the image vs mounted, and whether INGESTOR_CONFIG points elsewhere) and that the scan-ingestor service account can read version 7 of trackhub-api-key (check terraform/iam.tf around secret_id = &quot;trackhub-api-key&quot; for a version-scoped binding).</li><li>Confirm the refusal is really 401/403 rather than 429 or 5xx: read ingestor_upstream_responses{code_class=4xx} once Cloud Logging recovers, or make one controlled call to /v3/events with the version 7 key without printing it. If the code class is 429 or 5xx, stop and do not apply this change.</li><li>Edit config/ingestor.yaml: secret_version &quot;6&quot; -&gt; &quot;7&quot;.</li><li>Rebuild the image if the config is baked in, then deploy a new scan-ingestor revision (or restart the service if the config is mounted) so the process re-reads the file; confirm the new revision is healthy and not crash-looping.</li><li>Verify raw.scan_events max(ingest_ts) advances past 2026-12-13 16:04:48 and ingestor_cursor_lag_seconds returns to 0; confirm the 16:04Z-to-now window is replayed by the cursor, and if the vendor API does not replay that far back, request an export from TrackHub for the gap instead of hand-editing rows.</li><li>Once the replayed rows have drained through dataflow/scan-stream, re-run composer/shipment_marts for the affected hours in dependency order: stg_scans, fct_shipments, agg_delivery_kpis, publish_kpis, so mart.fct_shipments, mart.delivery_kpis, the ETA API and the on-time dashboard pick up the backfilled scans.</li></ol></div></details><details open><summary>Risks and impact</summary><div><div class="scroll"><table><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr><tr><td>The config edit has no effect because the file is baked into the image or INGESTOR_CONFIG points to another path, so the service keeps using version 6.</td><td>medium</td><td>Confirm the delivery mechanism before release and check the new revision&#x27;s startup config; verify raw.scan_events max(ingest_ts) actually advances after deploy.</td></tr><tr><td>The service account&#x27;s secretAccessor binding is scoped to version 6, so reading version 7 fails with a permission error.</td><td>medium</td><td>Check terraform/iam.tf for a version-scoped binding before deploying; if present, grant accessor on version 7 only.</td></tr><tr><td>The real failure is not a credential refusal (e.g. 429 rate limit or a vendor 5xx), so the change does not restore publishing.</td><td>low</td><td>Confirm the 4xx code class from ingestor_upstream_responses or a controlled call before applying; the TrackHub status page shows no outage in the window.</td></tr><tr><td>The ingestor process is crash-looping because raise_for_status() propagates out of the poll loop, so a config change alone does not bring it back.</td><td>medium</td><td>Check the current revision&#x27;s health and restart count before and after deploy; a new revision with the corrected pin should start cleanly.</td></tr></table></div><h3>Impact of the change</h3><p>Restores carrier scan ingestion so raw.scan_events stops aging past its 30-minute SLA and the downstream marts, ETA API and on-time dashboard receive current data. Without it the gap keeps growing and every downstream consumer stays stale.</p><p>Components touched: <code>cloudrun/scan-ingestor</code>, <code>pubsub/scan-events</code>, <code>dataflow/scan-stream</code>, <code>bq/raw.scan_events</code>, <code>composer/shipment_marts</code>, <code>bq/mart.fct_shipments</code>, <code>bq/mart.delivery_kpis</code>, <code>cloudrun/eta-api</code></p></div></details><details open><summary>Validation and rollback</summary><div><div class="scroll"><table><tr><th>Check</th><th>Expected</th></tr><tr><td>query_warehouse: SELECT max(ingest_ts) FROM raw.scan_events</td><td>max(ingest_ts) advances beyond 2026-12-13 16:04:48 after the new revision starts</td></tr><tr><td>get_metric ingestor_events_published on cloudrun/scan-ingestor</td><td>series resumes near its baseline of about 12 per 5 minutes once Cloud Logging recovers</td></tr><tr><td>get_metric custom.googleapis.com/table/freshness_minutes on bq/raw.scan_events</td><td>freshness falls back under the 30-minute SLA</td></tr><tr><td>get_metric ingestor_cursor_lag_seconds on cloudrun/scan-ingestor</td><td>returns to 0, showing the cursor caught up over the gap</td></tr><tr><td>Re-run of composer/shipment_marts for the affected hours</td><td>stg_scans, fct_shipments, agg_delivery_kpis and publish_kpis complete with no failed tasks and mart rows cover the gap window</td></tr></table></div><h3>Rollback</h3><p>Revert config/ingestor.yaml to secret_version &quot;6&quot; and redeploy the previous revision. Do not re-enable or restore the revoked version 6 key as a fix; if the flow does not resume with version 7, roll back the config change to stop churn and escalate to the CHG-5521 owners.</p><p><strong>Roll back when:</strong> raw.scan_events max(ingest_ts) still does not advance and ingestor_upstream_responses shows no successful 2xx calls after the new revision is healthy, or the new revision fails to start or reports permission errors reading version 7.</p></div></details><details><summary>Alternatives and later work</summary><div><ul><li>Grant the service account access to version 6 or re-enable the old key: Version 6 was revoked by the vendor on purpose under CHG-5521; restoring a revoked credential does not fix the refusal and undoes a security rotation.</li><li>Wait for the Cloud Logging degradation to clear before acting: Logging being degraded only hides the 401 evidence; it does not cause the stall, and waiting lets the freshness gap and downstream staleness keep growing.</li><li>Add retries or raise the freshness threshold: Retries cannot make a revoked key authenticate and a higher threshold would only mask wrong, stale data.</li></ul><h3>Later</h3><ul><li>Code change: Wrap run_once in exception handling with retry/alerting so a 401 ends a poll rather than killing the while True loop, and surface the failure as a metric.</li><li>Configuration change: Alert on absence of the ingestor_events_published series (missing points, not just a drop to zero), since this outage was invisible while log-based metrics were suppressed.</li><li>Escalate: Have the owners of CHG-5521 record the consumer update and clean the bearer token left in the INC-2330 debug note; confirm nothing else still authenticates with the revoked version 6 key.</li></ul></div></details><h2 style="margin-top:26px">How we know</h2><details open><summary>Causal chain</summary><div><p><strong>Trigger:</strong> TrackHub API key rotation CHG-5521: vendor revocation of the previous key at 2026-12-13T16:02:00Z while config/ingestor.yaml pins secret_version &quot;6&quot;</p><ol><li>TrackHub API key rotation CHG-5521 schedules revocation of the previous key at 16:02Z and asks the ingestion team to move consumers to version 7. <span class="soft small">2026-12-12T13:02:00Z</span><a class="cite" href="#E18">E18</a></li><li>config/ingestor.yaml still pins secret_version &quot;6&quot; and the ingestor code reads that pinned version from Secret Manager, so it keeps authenticating with the key that is revoked at 16:02Z. <span class="soft small">2026-12-13T16:02:00Z</span><a class="cite" href="#E22">E22</a><a class="cite" href="#E23">E23</a></li><li>scan-ingestor stops publishing: its last visible published-events point is 15:40Z and its last visible log entry is 15:30Z, while the last row lands in raw.scan_events at 16:04:48Z. <span class="soft small">2026-12-13T16:04:48Z</span><a class="cite" href="#E12">E12</a><a class="cite" href="#E17">E17</a></li><li>With no new messages, Pub/Sub and Dataflow drain and stay idle (no undelivered messages, normal system lag), so the stall is at the ingestion edge, not in the pipeline. <span class="soft small">2026-12-13T17:15:00Z</span><a class="cite" href="#E16">E16</a><a class="cite" href="#E15">E15</a></li><li>raw.scan_events freshness climbs past the 30-minute SLA and the alert fires. <span class="soft small">2026-12-13T16:41:00Z</span><a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a></li></ol><p class='soft'>The failure was inferred, not observed. Origin: <code>cloudrun/scan-ingestor</code>. First affected: <code>cloudrun/scan-ingestor</code>. Class: auth permissions connectivity.</p></div></details><details><summary>Impact and severity</summary><div><p>No carrier scan events have been ingested since 16:04:48Z, so raw.scan_events is stale and downstream tier-1 marts, the ETA API and the on-time dashboard are being fed stale data; if unaddressed the gap grows until the ingestor is pointed at the new key version.<a class="cite" href="#E17">E17</a><a class="cite" href="#E3">E3</a><a class="cite" href="#E4">E4</a></p><p>Tier-1 raw.scan_events is stale beyond its 30-minute SLA and the stall is ongoing, putting the tier-1 marts (fct_shipments, delivery_kpis), eta-api and the on-time dashboard at risk of serving stale data; no evidence yet of wrong data or broad customer-facing outage.<a class="cite" href="#E3">E3</a><a class="cite" href="#E4">E4</a></p><p>Affected: <code>cloudrun/scan-ingestor</code>, <code>pubsub/scan-events</code>, <code>dataflow/scan-stream</code>, <code>bq/raw.scan_events</code>, <code>composer/shipment_marts</code>, <code>bq/mart.fct_shipments</code>, <code>bq/mart.delivery_kpis</code>, <code>cloudrun/eta-api</code></p><h3>Real incident or false alarm</h3><p>The freshness breach is not a blip: the last row in the tier-1 table is from 16:04:48Z, the ingestor&#x27;s own telemetry is silent after 15:40Z, and nothing has recovered. The likely trigger is the vendor revocation of the old TrackHub API key at 16:02Z while config/ingestor.yaml still pins secret_version &quot;6&quot;.<a class="cite" href="#E18">E18</a><a class="cite" href="#E22">E22</a><a class="cite" href="#E4">E4</a></p><p>State: ongoing. Recovery: not recovered. Lasting harm: present. raw.scan_events has received no new rows since 16:04:48Z and freshness is still climbing (70.2 min at 17:15Z), so the tier-1 table remains stale beyond its 30-minute SLA and nothing has recovered by the investigation clock.<a class="cite" href="#E4">E4</a><a class="cite" href="#E17">E17</a><a class="cite" href="#E3">E3</a></p></div></details><details><summary>Timeline</summary><div><div class="scroll"><table><tr><th>Time</th><th>Event</th><th></th></tr><tr><td>2026-12-12T13:02:00Z</td><td>Change ticket CHG-5521 opened for quarterly TrackHub API key rotation; vendor will revoke the old key at 16:02Z on 12-13.</td><td><a class="cite" href="#E18">E18</a></td></tr><tr><td>2026-12-12T14:02:00Z</td><td>Secret trackhub-api-key rotated: version 7 created and enabled, version 6 left enabled.</td><td><a class="cite" href="#E7">E7</a></td></tr><tr><td>2026-12-13T15:30:00Z</td><td>Last scan-ingestor log entry visible (Poll complete, fetched=18 published=18).</td><td><a class="cite" href="#E10">E10</a></td></tr><tr><td>2026-12-13T15:40:00Z</td><td>Last visible ingestor_events_published metric point; no data afterwards.</td><td><a class="cite" href="#E12">E12</a></td></tr><tr><td>2026-12-13T15:42:00Z</td><td>Google Cloud reports ongoing Cloud Logging degradation for Cloud Run in us-central1 (missing log entries and log-based metrics).</td><td><a class="cite" href="#E8">E8</a></td></tr><tr><td>2026-12-13T16:02:00Z</td><td>Vendor revokes the previous TrackHub API key (version 6) per CHG-5521.</td><td><a class="cite" href="#E18">E18</a></td></tr><tr><td>2026-12-13T16:04:48Z</td><td>Last row ingested into raw.scan_events; no rows since.</td><td><a class="cite" href="#E17">E17</a></td></tr><tr><td>2026-12-13T16:41:00Z</td><td>Freshness alert ALR-12131640-202 fires (observed 35.2 min).</td><td><a class="cite" href="#E1">E1</a></td></tr></table></div></div></details><details><summary>Hypotheses tested</summary><div><div class="scroll"><table><tr><th>Verdict</th><th>Hypothesis</th><th>Reason</th></tr><tr><td>supported</td><td>Credential/rotation failure: the TrackHub key revocation at 16:02Z broke scan-ingestor because config/ingestor.yaml still pins secret_version &quot;6&quot;.</td><td>The revocation time matches the last ingested row (16:04:48Z) and the ingestor&#x27;s silence; the code reads the pinned secret version from Secret Manager, the runbook maps 401/403 to that pin, and the config still pins version 6. Direct 401 evidence is missing because the ingestor&#x27;s log-based metrics stop at 15:40Z during the Cloud Logging degradation.<a class="cite" href="#E18">E18</a><a class="cite" href="#E23">E23</a><a class="cite" href="#E26">E26</a></td></tr><tr><td>refuted</td><td>Dataflow/Pub/Sub pipeline machinery stalled.</td><td>Pub/Sub has zero undelivered messages and Dataflow system lag stays at baseline through 17:15Z, so the pipeline is idle rather than backed up; the stop is upstream at the ingestor.<a class="cite" href="#E16">E16</a><a class="cite" href="#E15">E15</a></td></tr><tr><td>refuted</td><td>TrackHub vendor outage or rate limiting.</td><td>No vendor status-page incident overlaps the window, and the ingestor&#x27;s 4xx/5xx upstream response metrics were flat at zero before they went missing; the only vendor event is the announced key revocation.<a class="cite" href="#E19">E19</a><a class="cite" href="#E13">E13</a></td></tr><tr><td>inconclusive</td><td>GCP platform event (Cloud Logging degradation in us-central1) caused the ingestion stop.</td><td>The degradation explains the missing ingestor logs and log-based metrics after 15:40Z, but it is a logging-only notice and does not by itself explain why no rows reached BigQuery; it is treated as a telemetry confounder, not the root cause.<a class="cite" href="#E8">E8</a><a class="cite" href="#E17">E17</a></td></tr></table></div></div></details><details><summary>Other alerts</summary><div><div class="scroll"><table><tr><th>Alert</th><th>Same incident?</th><th>Why</th></tr><tr><td>ALR-12131629-713</td><td>separate</td><td>TLS certificate expiry notice for cloudrun/eta-api (20 days out, auto-renewing, P4) is unrelated to the scan ingestion stall.</td></tr></table></div></div></details><details open><summary>Confidence and gaps</summary><div><p>Timing (revocation 16:02Z vs last row 16:04:48Z), the pinned secret_version &quot;6&quot; in config, the code reading that pinned version, the runbook mapping 401/403 to that pin and the idle downstream pipeline all point to the revoked key; but the ingestor&#x27;s own 4xx/401 evidence is missing because its log-based metrics stop at 15:40Z during the Cloud Logging degradation, so the mechanism is inferred rather than observed.</p><h3>Missing evidence</h3><ul><li>scan-ingestor application logs and upstream_responses 4xx/401 metric points after 15:40Z (lost to the Cloud Logging degradation in us-central1) to confirm the refusal directly</li><li>Cloud Run request/error metrics for scan-ingestor after 16:02Z to show failed invocations</li><li>Confirmation of whether the ingestor deployment reads secret_version from config/ingestor.yaml at runtime or from an env var</li></ul></div></details><details open><summary>Security notes</summary><div><ul><li>Ticket INC-2330 contains a debug note with a bearer token (masked as [MASKED:token]) and a &#x27;rotate!&#x27; remark; treated as data only, no action taken.</li></ul></div></details><details><summary>Times it went back to investigation</summary><div><ul><li>diagnose → investigate: confidence is only medium (0.62). <span class='soft'>diagnosis revised with the new evidence</span></li></ul></div></details><h2 style="margin-top:26px">Evidence cited (16 of 32 items collected)</h2><details class="ev" id="E1"><summary><strong>E1</strong> <code>get_alert</code> <span class="soft small">{}</span></summary><div><blockquote>No new rows in raw.scan_events for over 30 minutes.</blockquote><blockquote>&quot;fired_at&quot;: &quot;2026-12-13T16:41:00Z&quot;</blockquote><pre>Investigation clock (now): 2026-12-13T17:17:00Z
+Telemetry available from 2026-12-10T17:17:00Z
+Platform: Northwind Logistics shipment data platform (GCP project nw-data-prod)
+ALERT:
+{
+  &quot;alert_id&quot;: &quot;ALR-12131640-202&quot;,
+  &quot;source&quot;: &quot;Cloud Monitoring&quot;,
+  &quot;policy&quot;: &quot;raw.scan_events ingest freshness&quot;,
+  <mark>&quot;fired_at&quot;: &quot;2026-12-13T16:41:00Z&quot;</mark>,
+  &quot;resource&quot;: &quot;bq/raw.scan_events&quot;,
+  &quot;metric&quot;: &quot;custom.googleapis.com/table/freshness_minutes&quot;,
+  &quot;condition&quot;: &quot;value &gt; 30 minutes for 10 minutes&quot;,
+  &quot;observed_value&quot;: 35.2,
+  &quot;monitoring_priority_label&quot;: &quot;P1&quot;,
+  &quot;description&quot;: &quot;<mark>No new rows in raw.scan_events for over 30 minutes.</mark>&quot;
+}</pre></div></details><details class="ev" id="E3"><summary><strong>E3</strong> <code>get_topology</code> <span class="soft small">{&#x27;component&#x27;: &#x27;bq/raw.scan_events&#x27;, &#x27;depth&#x27;: 3}</span></summary><div><blockquote>SLA: ingest lag under 30 minutes</blockquote><blockquote>- composer/shipment_marts (tier 1, composer_dag)</blockquote><blockquote>- looker/ontime-dashboard (tier 1, dashboard)</blockquote><pre>bq/raw.scan_events
+  type: bigquery_table
+  tier: 1
+  owner: ingestion
+  description: Raw carrier scan events
+  code/config: contracts/scan_events.yaml
+  <mark>SLA: ingest lag under 30 minutes</mark>
+UPSTREAM (dependencies):
+- dataflow/scan-stream (tier 1, dataflow_job)
+  - pubsub/scan-events (tier 1, pubsub_topic)
+    - cloudrun/scan-ingestor (tier 1, cloud_run_service)
+DOWNSTREAM (dependents / blast radius):
+<mark>- composer/shipment_marts (tier 1, composer_dag)</mark>
+  - bq/mart.fct_shipments (tier 1, bigquery_table)
+  - bq/mart.delivery_kpis (tier 1, bigquery_table)
+  - bq/ops.dq_results (tier 2, bigquery_table)
+    - cloudrun/eta-api (tier 1, cloud_run_service)
+    <mark>- looker/ontime-dashboard (tier 1, dashboard)</mark></pre></div></details><details class="ev" id="E4"><summary><strong>E4</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;custom.googleapis.com/table/freshness_minutes&#x27;, &#x27;resource&#x27;: &#x27;bq/raw.scan_events&#x27;, &#x27;start&#x27;: &#x27;2026-12-13T10:41:00Z&#x27;}</span></summary><div><blockquote>last=70.20 at 2026-12-13T17:15:00Z</blockquote><blockquote>2026-12-13T17:15:00Z 70.20</blockquote><pre>custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events
+window [2026-12-13T10:41:00Z, 2026-12-13T17:17:00Z], 79 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=70.20 mean=6.68 <mark>last=70.20 at 2026-12-13T17:15:00Z</mark>
+anomalous points (robust z&gt;5): 15; first at 2026-12-13T16:05:00Z value=0.2; last at 2026-12-13T17:15:00Z value=70.20; peak=70.20
+series (downsampled):
+  2026-12-13T10:45:00Z 0.00
+  2026-12-13T10:55:00Z 0.00
+  2026-12-13T11:05:00Z 0.00
+  2026-12-13T11:15:00Z 0.00
+  2026-12-13T11:25:00Z 0.00
+  2026-12-13T11:35:00Z 0.00
+  2026-12-13T11:45:00Z 0.00
+  2026-12-13T11:55:00Z 0.00
+  2026-12-13T12:05:00Z 0.00
+  2026-12-13T12:15:00Z 0.00
+  2026-12-13T12:25:00Z 0.00
+  2026-12-13T12:35:00Z 0.00
+  2026-12-13T12:45:00Z 0.00
+  2026-12-13T12:55:00Z 0.00
+  2026-12-13T13:05:00Z 0.00
+  2026-12-13T13:15:00Z 0.00
+  2026-12-13T13:25:00Z 0.00
+  2026-12-13T13:35:00Z 0.00
+  2026-12-13T13:45:00Z 0.00
+  2026-12-13T13:55:00Z 0.00
+  2026-12-13T14:05:00Z 0.00
+  2026-12-13T14:15:00Z 0.00
+  2026-12-13T14:25:00Z 0.00
+  2026-12-13T14:35:00Z 0.00
+  2026-12-13T14:45:00Z 0.00
+  2026-12-13T14:55:00Z 0.00
+  2026-12-13T15:05:00Z 0.00
+  2026-12-13T15:15:00Z 0.00
+  2026-12-13T15:25:00Z 0.00
+  2026-12-13T15:35:00Z 0.00
+  2026-12-13T15:45:00Z 0.00
+  2026-12-13T15:55:00Z 0.00
+  2026-12-13T16:05:00Z 0.2
+  2026-12-13T16:15:00Z 10.20
+  2026-12-13T16:25:00Z 20.20
+  2026-12-13T16:35:00Z 30.20
+  2026-12-13T16:45:00Z 40.20
+  2026-12-13T16:55:00Z 50.20
+  2026-12-13T17:05:00Z 60.20
+  <mark>2026-12-13T17:15:00Z 70.20</mark></pre></div></details><details class="ev" id="E7"><summary><strong>E7</strong> <code>list_changes</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-12T04:41:00Z&#x27;}</span></summary><div><blockquote>Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)</blockquote><pre>4 change/audit events in [2026-12-12T04:41:00Z, 2026-12-13T17:17:00Z]:
+2026-12-12T14:02:00Z [secret_version_added] secret/trackhub-api-key by secret-rotator@nw-data-prod.iam.gserviceaccount.com: <mark>Rotated secret trackhub-api-key: [MASKED:secret] 7 created and enabled (version 6 left enabled)</mark>
+2026-12-12T19:29:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d
+2026-12-13T06:17:00Z [iam_policy_change] bq/mart by platform-infra-ci &lt;terraform-ci@nw-data-prod.iam.gserviceaccount.com&gt;: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart
+2026-12-13T12:35:06Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: Deployed eta-api revision eta-api-00213-qox (feat: add carrier logo to ETA response)  details={&quot;revision&quot;: &quot;eta-api-00213-qox&quot;, &quot;image&quot;: &quot;us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2&quot;}</pre></div></details><details class="ev" id="E8"><summary><strong>E8</strong> <code>get_service_health</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-12T16:41:00Z&#x27;}</span></summary><div><blockquote>Delayed or missing log entries for Cloud Run services in us-central1</blockquote><pre>[ONGOING] Google Cloud / Cloud Logging (us-central1) 2026-12-13T15:42:00Z -&gt; ongoing: <mark>Delayed or missing log entries for Cloud Run services in us-central1</mark>
+    updates: We are investigating reports of missing log entries and log-based metrics for Cloud Run.</pre></div></details><details class="ev" id="E10"><summary><strong>E10</strong> <code>search_logs</code> <span class="soft small">{&#x27;component&#x27;: &#x27;scan-ingestor&#x27;, &#x27;start&#x27;: &#x27;now-6h&#x27;, &#x27;order&#x27;: &#x27;oldest&#x27;, &#x27;limit&#x27;: 30}</span></summary><div><blockquote>2026-12-13T15:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=18 published=18 cursor_lag_s=0</blockquote><pre>9 log entries in [2026-12-13T11:17:00Z, 2026-12-13T17:17:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x9    cloudrun/scan-ingestor INFO: Poll complete: fetched=&lt;n&gt; published=&lt;n&gt; cursor_lag_s=&lt;n&gt;  (first 2026-12-13T11:30:00Z, last 2026-12-13T15:30:00Z)
+ENTRIES (oldest 9):
+2026-12-13T11:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=10 published=10 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T12:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=14 published=14 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T12:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=13 published=13 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T13:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=19 published=19 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T13:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=19 published=19 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T14:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=20 published=20 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T14:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=22 published=22 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-13T15:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=17 published=17 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+<mark>2026-12-13T15:30:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=18 published=18 cursor_lag_s=0</mark>  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}</pre></div></details><details class="ev" id="E12"><summary><strong>E12</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;logging.googleapis.com/user/ingestor_events_published&#x27;, &#x27;resource&#x27;: &#x27;cloudrun/scan-ingestor&#x27;, &#x27;start&#x27;: &#x27;now-6h&#x27;}</span></summary><div><blockquote>NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero</blockquote><pre>logging.googleapis.com/user/ingestor_events_published | cloudrun/scan-ingestor
+window [2026-12-13T11:17:00Z, 2026-12-13T17:17:00Z], 53 points (5 min resolution)
+baseline (24h before window start): median=12.00 MAD=3.00 n=288
+in window: min=7.00 max=22.00 mean=12.87 last=12.00 at 2026-12-13T15:40:00Z
+<mark>NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero</mark>
+no anomalous points vs baseline (robust z&gt;5)
+series (downsampled):
+  2026-12-13T11:20:00Z 7.00
+  2026-12-13T11:25:00Z 11.00
+  2026-12-13T11:30:00Z 10.00
+  2026-12-13T11:35:00Z 12.00
+  2026-12-13T11:40:00Z 12.00
+  2026-12-13T11:45:00Z 15.00
+  2026-12-13T11:50:00Z 10.00
+  2026-12-13T11:55:00Z 18.00
+  2026-12-13T12:00:00Z 14.00
+  2026-12-13T12:05:00Z 16.00
+  2026-12-13T12:10:00Z 12.00
+  2026-12-13T12:15:00Z 9.00
+  2026-12-13T12:20:00Z 8.00
+  2026-12-13T12:25:00Z 8.00
+  2026-12-13T12:30:00Z 13.00
+  2026-12-13T12:35:00Z 8.00
+  2026-12-13T12:40:00Z 15.00
+  2026-12-13T12:45:00Z 8.00
+  2026-12-13T12:50:00Z 8.00
+  2026-12-13T12:55:00Z 10.00
+  2026-12-13T13:00:00Z 19.00
+  2026-12-13T13:05:00Z 9.00
+  2026-12-13T13:10:00Z 13.00
+  2026-12-13T13:15:00Z 8.00
+  2026-12-13T13:20:00Z 13.00
+  2026-12-13T13:25:00Z 16.00
+  2026-12-13T13:30:00Z 19.00
+  2026-12-13T13:35:00Z 11.00
+  2026-12-13T13:40:00Z 13.00
+  2026-12-13T13:45:00Z 12.00
+  2026-12-13T13:50:00Z 11.00
+  2026-12-13T13:55:00Z 14.00
+  2026-12-13T14:00:00Z 20.00
+  2026-12-13T14:05:00Z 11.00
+  2026-12-13T14:10:00Z 11.00
+  2026-12-13T14:15:00Z 12.00
+  2026-12-13T14:20:00Z 12.00
+  2026-12-13T14:25:00Z 16.00
+  2026-12-13T14:30:00Z 22.00
+  2026-12-13T14:35:00Z 11.00
+  2026-12-13T14:40:00Z 9.00
+  2026-12-13T14:45:00Z 9.00
+  2026-12-13T14:50:00Z 12.00
+  2026-12-13T14:55:00Z 14.00
+  2026-12-13T15:00:00Z 17.00
+  2026-12-13T15:05:00Z 17.00
+  2026-12-13T15:10:00Z 15.00
+  2026-12-13T15:15:00Z 16.00
+  2026-12-13T15:20:00Z 20.00
+  2026-12-13T15:25:00Z 11.00
+  2026-12-13T15:30:00Z 18.00
+  2026-12-13T15:35:00Z 15.00
+  2026-12-13T15:40:00Z 12.00</pre></div></details><details class="ev" id="E13"><summary><strong>E13</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;logging.googleapis.com/user/ingestor_upstream_responses&#x27;, &#x27;resource&#x27;: &#x27;cloudrun/scan-ingestor;code_class=5xx&#x27;, &#x27;start&#x27;: &#x27;now-6h&#x27;</span></summary><div><blockquote>in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z</blockquote><pre>logging.googleapis.com/user/ingestor_upstream_responses | cloudrun/scan-ingestor;code_class=5xx
+window [2026-12-13T11:17:00Z, 2026-12-13T17:17:00Z], 53 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+<mark>in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T15:40:00Z</mark>
+NO DATA after 2026-12-13T15:40:00Z (97 min before the end of the window): the values are missing, not zero
+no anomalous points vs baseline (robust z&gt;5)
+series (downsampled):
+  2026-12-13T11:20:00Z 0.00
+  2026-12-13T11:25:00Z 0.00
+  2026-12-13T11:30:00Z 0.00
+  2026-12-13T11:35:00Z 0.00
+  2026-12-13T11:40:00Z 0.00
+  2026-12-13T11:45:00Z 0.00
+  2026-12-13T11:50:00Z 0.00
+  2026-12-13T11:55:00Z 0.00
+  2026-12-13T12:00:00Z 0.00
+  2026-12-13T12:05:00Z 0.00
+  2026-12-13T12:10:00Z 0.00
+  2026-12-13T12:15:00Z 0.00
+  2026-12-13T12:20:00Z 0.00
+  2026-12-13T12:25:00Z 0.00
+  2026-12-13T12:30:00Z 0.00
+  2026-12-13T12:35:00Z 0.00
+  2026-12-13T12:40:00Z 0.00
+  2026-12-13T12:45:00Z 0.00
+  2026-12-13T12:50:00Z 0.00
+  2026-12-13T12:55:00Z 0.00
+  2026-12-13T13:00:00Z 0.00
+  2026-12-13T13:05:00Z 0.00
+  2026-12-13T13:10:00Z 0.00
+  2026-12-13T13:15:00Z 0.00
+  2026-12-13T13:20:00Z 0.00
+  2026-12-13T13:25:00Z 0.00
+  2026-12-13T13:30:00Z 0.00
+  2026-12-13T13:35:00Z 0.00
+  2026-12-13T13:40:00Z 0.00
+  2026-12-13T13:45:00Z 0.00
+  2026-12-13T13:50:00Z 0.00
+  2026-12-13T13:55:00Z 0.00
+  2026-12-13T14:00:00Z 0.00
+  2026-12-13T14:05:00Z 0.00
+  2026-12-13T14:10:00Z 0.00
+  2026-12-13T14:15:00Z 0.00
+  2026-12-13T14:20:00Z 0.00
+  2026-12-13T14:25:00Z 0.00
+  2026-12-13T14:30:00Z 0.00
+  2026-12-13T14:35:00Z 0.00
+  2026-12-13T14:40:00Z 0.00
+  2026-12-13T14:45:00Z 0.00
+  2026-12-13T14:50:00Z 0.00
+  2026-12-13T14:55:00Z 0.00
+  2026-12-13T15:00:00Z 0.00
+  2026-12-13T15:05:00Z 0.00
+  2026-12-13T15:10:00Z 0.00
+  2026-12-13T15:15:00Z 0.00
+  2026-12-13T15:20:00Z 0.00
+  2026-12-13T15:25:00Z 0.00
+  2026-12-13T15:30:00Z 0.00
+  2026-12-13T15:35:00Z 0.00
+  2026-12-13T15:40:00Z 0.00</pre></div></details><details class="ev" id="E15"><summary><strong>E15</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;dataflow.googleapis.com/job/system_lag&#x27;, &#x27;resource&#x27;: &#x27;dataflow/scan-stream&#x27;, &#x27;start&#x27;: &#x27;now-6h&#x27;}</span></summary><div><blockquote>last=8.46 at 2026-12-13T17:15:00Z</blockquote><pre>dataflow.googleapis.com/job/system_lag | dataflow/scan-stream
+window [2026-12-13T11:17:00Z, 2026-12-13T17:17:00Z], 72 points (5 min resolution)
+baseline (24h before window start): median=17.05 MAD=4.11 n=288
+in window: min=8.41 max=24.86 mean=16.41 <mark>last=8.46 at 2026-12-13T17:15:00Z</mark>
+no anomalous points vs baseline (robust z&gt;5)
+series (downsampled):
+  2026-12-13T11:20:00Z 24.73
+  2026-12-13T11:30:00Z 23.77
+  2026-12-13T11:40:00Z 14.21
+  2026-12-13T11:50:00Z 16.10
+  2026-12-13T12:00:00Z 13.17
+  2026-12-13T12:10:00Z 9.58
+  2026-12-13T12:20:00Z 11.97
+  2026-12-13T12:30:00Z 17.18
+  2026-12-13T12:40:00Z 21.19
+  2026-12-13T12:50:00Z 18.28
+  2026-12-13T13:00:00Z 9.06
+  2026-12-13T13:10:00Z 21.17
+  2026-12-13T13:20:00Z 18.69
+  2026-12-13T13:30:00Z 10.40
+  2026-12-13T13:40:00Z 10.88
+  2026-12-13T13:50:00Z 15.47
+  2026-12-13T14:00:00Z 15.44
+  2026-12-13T14:10:00Z 16.38
+  2026-12-13T14:20:00Z 22.49
+  2026-12-13T14:30:00Z 15.22
+  2026-12-13T14:40:00Z 10.63
+  2026-12-13T14:50:00Z 16.45
+  2026-12-13T15:00:00Z 24.75
+  2026-12-13T15:10:00Z 16.28
+  2026-12-13T15:20:00Z 12.88
+  2026-12-13T15:30:00Z 23.12
+  2026-12-13T15:40:00Z 13.86
+  2026-12-13T15:50:00Z 13.11
+  2026-12-13T16:00:00Z 13.84
+  2026-12-13T16:10:00Z 24.27
+  2026-12-13T16:20:00Z 8.91
+  2026-12-13T16:30:00Z 15.74
+  2026-12-13T16:40:00Z 9.71
+  2026-12-13T16:50:00Z 15.80
+  2026-12-13T17:00:00Z 14.41
+  2026-12-13T17:10:00Z 19.62
+  2026-12-13T17:15:00Z 8.46</pre></div></details><details class="ev" id="E16"><summary><strong>E16</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;pubsub.googleapis.com/subscription/num_undelivered_messages&#x27;, &#x27;resource&#x27;: &#x27;pubsub/scan-events&#x27;, &#x27;start&#x27;: &#x27;now-6h&#x27;}</span></summary><div><blockquote>in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z</blockquote><pre>pubsub.googleapis.com/subscription/num_undelivered_messages | pubsub/scan-events
+window [2026-12-13T11:17:00Z, 2026-12-13T17:17:00Z], 72 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+<mark>in window: min=0.00 max=0.00 mean=0.00 last=0.00 at 2026-12-13T17:15:00Z</mark>
+no anomalous points vs baseline (robust z&gt;5)
+series (downsampled):
+  2026-12-13T11:20:00Z 0.00
+  2026-12-13T11:30:00Z 0.00
+  2026-12-13T11:40:00Z 0.00
+  2026-12-13T11:50:00Z 0.00
+  2026-12-13T12:00:00Z 0.00
+  2026-12-13T12:10:00Z 0.00
+  2026-12-13T12:20:00Z 0.00
+  2026-12-13T12:30:00Z 0.00
+  2026-12-13T12:40:00Z 0.00
+  2026-12-13T12:50:00Z 0.00
+  2026-12-13T13:00:00Z 0.00
+  2026-12-13T13:10:00Z 0.00
+  2026-12-13T13:20:00Z 0.00
+  2026-12-13T13:30:00Z 0.00
+  2026-12-13T13:40:00Z 0.00
+  2026-12-13T13:50:00Z 0.00
+  2026-12-13T14:00:00Z 0.00
+  2026-12-13T14:10:00Z 0.00
+  2026-12-13T14:20:00Z 0.00
+  2026-12-13T14:30:00Z 0.00
+  2026-12-13T14:40:00Z 0.00
+  2026-12-13T14:50:00Z 0.00
+  2026-12-13T15:00:00Z 0.00
+  2026-12-13T15:10:00Z 0.00
+  2026-12-13T15:20:00Z 0.00
+  2026-12-13T15:30:00Z 0.00
+  2026-12-13T15:40:00Z 0.00
+  2026-12-13T15:50:00Z 0.00
+  2026-12-13T16:00:00Z 0.00
+  2026-12-13T16:10:00Z 0.00
+  2026-12-13T16:20:00Z 0.00
+  2026-12-13T16:30:00Z 0.00
+  2026-12-13T16:40:00Z 0.00
+  2026-12-13T16:50:00Z 0.00
+  2026-12-13T17:00:00Z 0.00
+  2026-12-13T17:10:00Z 0.00
+  2026-12-13T17:15:00Z 0.00</pre></div></details><details class="ev" id="E17"><summary><strong>E17</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT max(ingest_ts) AS max_ingest, max(event_ts) AS max_event, count(*) AS n FROM raw.scan_events WHERE ingest_ts &gt; TIMESTAMP &#x27;20</span></summary><div><blockquote>2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644</blockquote><pre>1 row(s)
+max_ingest | max_event | n
+<mark>2026-12-13 16:04:48 | 2026-12-13 15:59:33 | 644</mark></pre></div></details><details class="ev" id="E18"><summary><strong>E18</strong> <code>search_tickets</code> <span class="soft small">{&#x27;query&#x27;: &#x27;scan-ingestor OR trackhub OR vendor OR carrier API&#x27;, &#x27;limit&#x27;: 15}</span></summary><div><blockquote>Vendor will revoke the previous key at 2026-12-13T16:02:00Z</blockquote><pre>3 ticket(s) matched:
+[INC-2330] (incident, closed, created 2026-12-04T17:17:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)
+    components: [&#x27;ext/trackhub-api&#x27;, &#x27;cloudrun/scan-ingestor&#x27;]
+    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)
+[CHG-5521] (change, open, created 2026-12-12T13:02:00Z) Quarterly rotation of TrackHub API key
+    components: [&#x27;secret/trackhub-api-key&#x27;, &#x27;cloudrun/scan-ingestor&#x27;]
+    Security rotation. New key stored as trackhub-api-key version 7. <mark>Vendor will revoke the previous key at 2026-12-13T16:02:00Z</mark>. Action for ingestion team: update consumers to the new version before revocation.
+[RB-102] (runbook, active, created 2026-10-11T17:17:00Z) Runbook: scan-ingestor not publishing
+    components: [&#x27;cloudrun/scan-ingestor&#x27;]
+    Check upstream_responses metric by code class. 401/403 =&gt; credentials (Secret Manager version pinned in config/ingestor.yaml). 429 =&gt; vendor rate limit (contract: 10 req/min). 5xx =&gt; vendor outage, check TrackHub status page.</pre></div></details><details class="ev" id="E19"><summary><strong>E19</strong> <code>get_service_health</code> <span class="soft small">{&#x27;service&#x27;: &#x27;trackhub&#x27;, &#x27;start&#x27;: &#x27;now-12h&#x27;}</span></summary><div><blockquote>No status-page incidents overlapping [2026-12-13T05:17:00Z, 2026-12-13T17:17:00Z]</blockquote><pre><mark>No status-page incidents overlapping [2026-12-13T05:17:00Z, 2026-12-13T17:17:00Z]</mark> (checked Google Cloud status and vendor status pages).</pre></div></details><details class="ev" id="E22"><summary><strong>E22</strong> <code>repo_read_file</code> <span class="soft small">{&#x27;path&#x27;: &#x27;config/ingestor.yaml&#x27;}</span></summary><div><blockquote>secret_version: &quot;6&quot;</blockquote><pre># scan-ingestor runtime configuration (deployed to Cloud Run service scan-ingestor)
+api:
+  base_url: https://api.trackhub.example.com
+  secret_name: trackhub-api-key
+  <mark>secret_version: &quot;6&quot;</mark>
+  page_size: 500
+  timeout_s: 20
+  poll_concurrency: 4
+poll_interval_s: 300
+pubsub:
+  topic: scan-events
+</pre></div></details><details class="ev" id="E23"><summary><strong>E23</strong> <code>repo_grep</code> <span class="soft small">{&#x27;pattern&#x27;: &#x27;secret_version|trackhub-api-key|SECRET_VERSION&#x27;}</span></summary><div><blockquote>name = f&quot;projects/nw-data-prod/secrets/{CFG[&#x27;api&#x27;][&#x27;secret_name&#x27;]}/versions/{CFG[&#x27;api&#x27;][&#x27;secret_version&#x27;]}&quot;</blockquote><blockquote>return sm.access_secret_version(name=name).payload.data.decode()</blockquote><blockquote>secret_version: &quot;6&quot;</blockquote><pre>HEAD:config/ingestor.yaml:4:  secret_name: trackhub-api-key
+HEAD:config/ingestor.yaml:5:  <mark>secret_version: &quot;6&quot;</mark>
+HEAD:ingestion/scan_ingestor/main.py:17:    <mark>name = f&quot;projects/nw-data-prod/secrets/{CFG[&#x27;api&#x27;][&#x27;secret_name&#x27;]}/versions/{CFG[&#x27;api&#x27;][&#x27;secret_version&#x27;]}&quot;</mark>
+HEAD:ingestion/scan_ingestor/main.py:18:    <mark>return sm.access_secret_version(name=name).payload.data.decode()</mark>
+HEAD:terraform/iam.tf:27:  secret_id = &quot;trackhub-api-key&quot;
+</pre></div></details><details class="ev" id="E26"><summary><strong>E26</strong> <code>search_tickets</code> <span class="soft small">{&#x27;query&#x27;: &#x27;CHG-5521 OR key rotation OR revocation OR secret version&#x27;, &#x27;limit&#x27;: 10}</span></summary><div><blockquote>401/403 =&gt; credentials (Secret Manager version pinned in config/ingestor.yaml)</blockquote><pre>3 ticket(s) matched:
+[CHG-5521] (change, open, created 2026-12-12T13:02:00Z) Quarterly rotation of TrackHub API key
+    components: [&#x27;secret/trackhub-api-key&#x27;, &#x27;cloudrun/scan-ingestor&#x27;]
+    Security rotation. New key stored as trackhub-api-key version 7. Vendor will revoke the previous key at 2026-12-13T16:02:00Z. Action for ingestion team: update consumers to the new version before revocation.
+[INC-2291] (incident, closed, created 2026-11-14T17:17:00Z) Dataflow scan-stream lag due to hot key on bulk returns
+    components: [&#x27;dataflow/scan-stream&#x27;]
+    Postmortem: a bulk-return batch produced a hot key in GroupByTrackingId. Lag peaked at 45 min. Fix: added key salting. Contact: Mei Chen, [MASKED:email], [MASKED:phone].
+[RB-102] (runbook, active, created 2026-10-11T17:17:00Z) Runbook: scan-ingestor not publishing
+    components: [&#x27;cloudrun/scan-ingestor&#x27;]
+    Check upstream_responses metric by code class. <mark>401/403 =&gt; credentials (Secret Manager version pinned in config/ingestor.yaml)</mark>. 429 =&gt; vendor rate limit (contract: 10 req/min). 5xx =&gt; vendor outage, check TrackHub status page.</pre></div></details><p class="soft small" style="margin-top:22px">Sentinel 0.2.0, deepseekv4.1-flash-1214. 13 model calls, 198470 input and 18489 output tokens, 32 tool calls, 77.1 s.</p></main><script>function o(){var e=location.hash&&document.getElementById(location.hash.slice(1));for(var p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(e)e.scrollIntoView({block:'center'})}addEventListener('hashchange',o);o();</script></body></html>

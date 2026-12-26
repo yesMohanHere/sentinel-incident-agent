@@ -1,0 +1,648 @@
+{
+  "package_version": "2.0",
+  "revision": 1,
+  "summary": {
+    "what_broke": "mart.delivery_kpis freshness climbed monotonically past its 90-minute SLA (97.8 min at alert time, 242.8 min at 12:30) because the hourly shipment_marts run stopped producing output: fct_shipments and stg_scans BigQuery jobs hit the 30-minute job timeout and the fct_shipments task failed after 3 tries.",
+    "why": "The prod-batch BigQuery reservation was right-sized from 500 to 50 slots by a terraform apply at 09:05 UTC; the hourly shipment_marts jobs need the same slot-ms as before (approx. 42M slot-ms for fct_shipments) but with one tenth of the capacity they can no longer finish inside the 30-minute job timeout, so they fail and the marts go stale.",
+    "what_to_change": "Restore google_bigquery_reservation.prod_batch slot_capacity from 50 back to 500 in terraform/bigquery.tf and apply it, then re-run the failed shipment_marts hours so mart.fct_shipments and mart.delivery_kpis catch up.",
+    "action_type": "infrastructure_change",
+    "verdict": "real_incident",
+    "severity": "SEV2",
+    "confidence": {
+      "level": "high",
+      "score": 0.9
+    }
+  },
+  "incident": {
+    "alert_id": "ALR-12141005-511",
+    "policy": "mart.delivery_kpis freshness SLA",
+    "grouped_alerts": [
+      "ALR-12141001-479",
+      "ALR-12141113-275",
+      "ALR-12141116-520"
+    ],
+    "fired_at": "2026-12-14T10:06:00Z",
+    "world": "ho-04-slots",
+    "investigated_at_world_time": "2026-12-14T12:35:00Z"
+  },
+  "is_incident": true,
+  "detection": {
+    "outcome": {
+      "state": "ongoing",
+      "recovered_by": "not_recovered",
+      "lasting_harm": "present",
+      "explanation": "At the investigation clock the reservation is still at 50 slots, the shipment_marts tasks are still timing out, and mart.delivery_kpis has not been recomputed since 08:27:13, so the 09:00-12:00 KPI hours are missing for consumers.",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "last=50.00 at 2026-12-14T12:30:00Z"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-14 08:00:00 | 2026-12-14 08:27:13 | 105"
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "error=google.api_core.exceptions: Job execution was cancelled: Job timed out after 30 minutes. reason: timeout"
+        }
+      ]
+    },
+    "verdict": "real_incident",
+    "rationale": "The freshness breach is not a blip: the capacity cut is still in force, the hourly mart jobs keep failing after three tries, and the tier-1 KPI table is roughly four hours stale with missing hours, so someone must act.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "Delivery KPI table not refreshed within its 90 minute SLA."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "last=242.78 at 2026-12-14T12:30:00Z"
+      },
+      {
+        "evidence_id": "E18",
+        "quote": "max_kpi_hour | last_computed_at | rows"
+      }
+    ]
+  },
+  "symptom": {
+    "summary": "mart.delivery_kpis freshness climbed monotonically past its 90-minute SLA (97.8 min at alert time, 242.8 min at 12:30) because the hourly shipment_marts run stopped producing output: fct_shipments and stg_scans BigQuery jobs hit the 30-minute job timeout and the fct_shipments task failed after 3 tries.",
+    "citations": [
+      {
+        "evidence_id": "E1",
+        "quote": "\"observed_value\": 97.8"
+      },
+      {
+        "evidence_id": "E5",
+        "quote": "Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes."
+      },
+      {
+        "evidence_id": "E4",
+        "quote": "first at 2026-12-14T10:50:00Z value=142.78"
+      }
+    ]
+  },
+  "related_alerts": [
+    {
+      "alert_id": "ALR-12141001-479",
+      "relation": "same_incident",
+      "reason": "mart.fct_shipments freshness breach 5 min earlier is the same stalled shipment_marts run under the reduced reservation."
+    },
+    {
+      "alert_id": "ALR-12141113-275",
+      "relation": "same_incident",
+      "reason": "The Composer task failure for shipment_marts.fct_shipments is the direct cause of the stale marts."
+    },
+    {
+      "alert_id": "ALR-12141116-520",
+      "relation": "same_incident",
+      "reason": "Run duration 7069.8 s reflects the same jobs timing out and retrying under 50 slots."
+    },
+    {
+      "alert_id": "ALR-12140952-713",
+      "relation": "separate",
+      "reason": "ETA API certificate expiry notice (20 days out, auto-renewal) is unrelated to batch slot capacity and the mart freshness."
+    }
+  ],
+  "first_affected_component": "bq-reservation/prod-batch",
+  "failure_domain": "infra_config_change",
+  "severity": "SEV2",
+  "severity_rationale": "A tier-1 mart (mart.delivery_kpis, SLA 90 min) is stale by roughly four hours with the 09:00-12:00 hours missing, its tier-1 downstream looker/ontime-dashboard is served stale data, and the tier-1 shipment_marts pipeline is broken with repeated task failures; impact is internal/BI rather than direct customer-facing, so SEV2.",
+  "severity_citations": [
+    {
+      "evidence_id": "E3",
+      "quote": "description: Hourly delivery KPIs (SLA: fresh within 90 min)"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- looker/ontime-dashboard (tier 1, dashboard)"
+    },
+    {
+      "evidence_id": "E18",
+      "quote": "2026-12-14 08:00:00 | 2026-12-14 08:27:13 | 105"
+    }
+  ],
+  "affected_components": [
+    "bq-reservation/prod-batch",
+    "composer/shipment_marts",
+    "bq/mart.delivery_kpis",
+    "bq/mart.fct_shipments",
+    "looker/ontime-dashboard"
+  ],
+  "impact": "mart.delivery_kpis holds no KPI rows after kpi_hour 08:00 (last computed 08:27:13), so the 09:00-12:00 hourly delivery KPIs are missing and the tier-1 on-time dashboard shows stale figures; mart.fct_shipments is likewise not refreshed. If the 50-slot reservation is left in place the hourly batch will keep timing out and the gap will grow.",
+  "impact_citations": [
+    {
+      "evidence_id": "E18",
+      "quote": "2026-12-14 08:00:00 | 2026-12-14 08:27:13 | 105"
+    },
+    {
+      "evidence_id": "E3",
+      "quote": "- looker/ontime-dashboard (tier 1, dashboard)"
+    },
+    {
+      "evidence_id": "E4",
+      "quote": "last=242.78 at 2026-12-14T12:30:00Z"
+    }
+  ],
+  "root_cause": {
+    "summary": "The prod-batch BigQuery reservation was right-sized from 500 to 50 slots by a terraform apply at 09:05 UTC; the hourly shipment_marts jobs need the same slot-ms as before (approx. 42M slot-ms for fct_shipments) but with one tenth of the capacity they can no longer finish inside the 30-minute job timeout, so they fail and the marts go stale.",
+    "component": "bq-reservation/prod-batch",
+    "trigger": "terraform apply of commit 12d32a60e05894b0e1f973e6efb38982ce4bf041 (\"finops: right-size prod-batch reservation\") at 2026-12-14T09:05:00Z",
+    "failure_basis": "observed",
+    "failure_evidence": [
+      {
+        "evidence_id": "E12",
+        "quote": "first at 2026-12-14T09:05:00Z value=50.00"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes."
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=403 | total_slot_ms=43104891"
+      }
+    ],
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -> 50"
+      },
+      {
+        "evidence_id": "E15",
+        "quote": "-  slot_capacity     = 500"
+      },
+      {
+        "evidence_id": "E12",
+        "quote": "baseline (24h before window start): median=500.00 MAD=25.00 n=288"
+      }
+    ]
+  },
+  "causal_chain": [
+    {
+      "step": "Commit 12d32a60 changes google_bigquery_reservation.prod_batch slot_capacity from 500 to 50 in terraform/bigquery.tf.",
+      "at": "2026-12-14T08:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E15",
+          "quote": "+  slot_capacity     = 50"
+        },
+        {
+          "evidence_id": "E14",
+          "quote": "finops: right-size prod-batch reservation"
+        }
+      ]
+    },
+    {
+      "step": "Terraform apply by platform-infra-ci puts the 50-slot capacity into effect; the reservation capacity metric drops from 500 to 50 at 09:05 and stays there.",
+      "at": "2026-12-14T09:05:00Z",
+      "citations": [
+        {
+          "evidence_id": "E7",
+          "quote": "Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -> 50"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-14T09:05:00Z value=50.00"
+        }
+      ]
+    },
+    {
+      "step": "The 09:15 shipment_marts run starts; stg_scans stretches to 1373 s (vs 183-253 s earlier) and fct_shipments, needing approx. 42M slot-ms as before, cannot finish in 30 minutes.",
+      "at": "2026-12-14T09:15:14Z",
+      "citations": [
+        {
+          "evidence_id": "E13",
+          "quote": "created=2026-12-14T09:15:14Z | job_id=bqjob_202612140915_00344"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "duration_s=403 | total_slot_ms=43104891"
+        }
+      ]
+    },
+    {
+      "step": "fct_shipments times out on all three tries and the task fails; stg_scans for the 10:15 run also times out.",
+      "at": "2026-12-14T11:12:39Z",
+      "citations": [
+        {
+          "evidence_id": "E5",
+          "quote": "Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes."
+        },
+        {
+          "evidence_id": "E6",
+          "quote": "try_number=3 | state=failed | duration_s=1800"
+        }
+      ]
+    },
+    {
+      "step": "With no successful hourly run, mart.delivery_kpis freshness rises past the 90-minute SLA and the alert fires; the table's newest kpi_hour remains 08:00.",
+      "at": "2026-12-14T10:06:00Z",
+      "citations": [
+        {
+          "evidence_id": "E1",
+          "quote": "\"fired_at\": \"2026-12-14T10:06:00Z\""
+        },
+        {
+          "evidence_id": "E4",
+          "quote": "first at 2026-12-14T10:50:00Z value=142.78"
+        },
+        {
+          "evidence_id": "E18",
+          "quote": "2026-12-14 08:00:00 | 2026-12-14 08:27:13 | 105"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T08:05:00Z",
+      "event": "Commit 12d32a60 'finops: right-size prod-batch reservation' changes slot_capacity 500 -> 50 in terraform/bigquery.tf.",
+      "evidence_id": "E14",
+      "quote": "finops: right-size prod-batch reservation"
+    },
+    {
+      "at": "2026-12-14T09:05:00Z",
+      "event": "Terraform apply sets prod-batch slot_capacity to 50; capacity metric drops 500 -> 50.",
+      "evidence_id": "E7",
+      "quote": "Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -> 50"
+    },
+    {
+      "at": "2026-12-14T09:15:14Z",
+      "event": "shipment_marts run scheduled__2026-12-14T09:15:00Z starts; stg_scans takes 1373 s.",
+      "evidence_id": "E13",
+      "quote": "created=2026-12-14T09:15:14Z | job_id=bqjob_202612140915_00344"
+    },
+    {
+      "at": "2026-12-14T10:08:19Z",
+      "event": "First fct_shipments try fails with 30-minute job timeout.",
+      "evidence_id": "E5",
+      "quote": "Task shipment_marts.fct_shipments (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes."
+    },
+    {
+      "at": "2026-12-14T10:45:11Z",
+      "event": "stg_scans of the 10:15 run also times out after 30 minutes.",
+      "evidence_id": "E5",
+      "quote": "Task shipment_marts.stg_scans (try 1/3) failed: Job execution was cancelled: Job timed out after 30 minutes."
+    },
+    {
+      "at": "2026-12-14T11:12:39Z",
+      "event": "Third fct_shipments try fails; the task instance ends in state failed.",
+      "evidence_id": "E6",
+      "quote": "end=2026-12-14T11:12:39Z | dag_id=shipment_marts | task_id=fct_shipments"
+    },
+    {
+      "at": "2026-12-14T12:30:00Z",
+      "event": "mart.delivery_kpis freshness reaches 242.78 min and reservation capacity is still 50 slots.",
+      "evidence_id": "E4",
+      "quote": "last=242.78 at 2026-12-14T12:30:00Z"
+    }
+  ],
+  "hypotheses_considered": [
+    {
+      "hypothesis": "The 09:05 terraform apply right-sizing bq-reservation/prod-batch from 500 to 50 slots starved the shipment_marts BigQuery jobs, causing 30-minute timeouts and the freshness SLA breach.",
+      "verdict": "supported",
+      "reason": "Capacity metric drops to 50 exactly at 09:05 and stays there; jobs need the same slot-ms as before (approx. 42M for fct_shipments) but now time out at 1800 s; demand is flat.",
+      "citations": [
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-14T09:05:00Z value=50.00"
+        },
+        {
+          "evidence_id": "E13",
+          "quote": "duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes."
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "duration_s=403 | total_slot_ms=43104891"
+        }
+      ]
+    },
+    {
+      "hypothesis": "An upstream volume spike or bad data in raw.scan_events made the mart jobs scan far more data and time out.",
+      "verdict": "refuted",
+      "reason": "Hourly scan_events volume is flat (approx. 100-155 events/hour) across the whole day, including after 09:00, and the jobs' slot-ms consumption did not grow.",
+      "citations": [
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-14 09:00:00 | 116"
+        },
+        {
+          "evidence_id": "E19",
+          "quote": "2026-12-14 10:00:00 | 144"
+        }
+      ]
+    },
+    {
+      "hypothesis": "A code or SQL change in shipment_marts or agg_delivery_kpis slowed the queries.",
+      "verdict": "refuted",
+      "reason": "The only change in the window affecting the batch is the terraform reservation edit; no SQL/DAG change appears in the change list, and the same jobs succeeded at 500 slots.",
+      "citations": [
+        {
+          "evidence_id": "E14",
+          "quote": "finops: right-size prod-batch reservation"
+        },
+        {
+          "evidence_id": "E10",
+          "quote": "label=agg_delivery_kpis | destination=mart.delivery_kpis | reservation=prod-batch | duration_s=100"
+        }
+      ]
+    },
+    {
+      "hypothesis": "BigQuery platform degradation in us-central1 caused the job timeouts.",
+      "verdict": "refuted",
+      "reason": "No status-page incidents overlap the window, and the timeouts begin immediately after our own capacity change.",
+      "citations": [
+        {
+          "evidence_id": "E8",
+          "quote": "No status-page incidents overlapping [2026-12-13T10:06:00Z, 2026-12-14T12:35:00Z]"
+        },
+        {
+          "evidence_id": "E12",
+          "quote": "first at 2026-12-14T09:05:00Z value=50.00"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "score": 0.9,
+    "level": "high",
+    "rationale": "The capacity metric moves at the exact apply time, the job slot-ms work is unchanged while duration hits the 30-minute timeout, demand is flat, and no provider or code change competes as an explanation."
+  },
+  "missing_evidence": [],
+  "security_notes": [],
+  "validation": {
+    "passed": true,
+    "attempts": 1,
+    "errors": [],
+    "repairs": [],
+    "unverified_figures": []
+  },
+  "recommendation": {
+    "label": "PROPOSED, NOT APPLIED",
+    "written_by": "model",
+    "action_type": "infrastructure_change",
+    "summary": "Restore google_bigquery_reservation.prod_batch slot_capacity from 50 back to 500 in terraform/bigquery.tf and apply it, then re-run the failed shipment_marts hours so mart.fct_shipments and mart.delivery_kpis catch up.",
+    "rationale": "The 50-slot reservation is the root cause: the hourly jobs still need roughly the same slot-ms (fct_shipments ~42M slot-ms, 403 s at 500 slots) but at one tenth of the capacity they cannot finish inside the 30-minute job timeout, so every hourly run fails and the marts go stale. Restoring the last capacity known to work removes the cause; the missing KPI hours are then repaired by re-running the DAG, not by touching the SQL.",
+    "citations": [
+      {
+        "evidence_id": "E7",
+        "quote": "Apply: google_bigquery_reservation.prod_batch slot_capacity 500 -> 50"
+      },
+      {
+        "evidence_id": "E13",
+        "quote": "duration_s=1800 | total_slot_ms=41742355 | error_result=Job execution was cancelled: Job timed out after 30 minutes."
+      },
+      {
+        "evidence_id": "E10",
+        "quote": "label=fct_shipments | destination=mart.fct_shipments | reservation=prod-batch | duration_s=403 | total_slot_ms=43104891"
+      }
+    ],
+    "component": "bq-reservation/prod-batch",
+    "changes": [
+      {
+        "path": "terraform/bigquery.tf",
+        "before": "  slot_capacity     = 50",
+        "after": "  slot_capacity     = 500",
+        "explanation": "Restore the reservation capacity that the hourly shipment_marts jobs were sized for; 500 is the value in place before the right-size apply and the baseline median of the slots_capacity metric."
+      }
+    ],
+    "steps": [
+      "Review the revert of slot_capacity 50 -> 500 in terraform/bigquery.tf (this undoes the finops right-size apply of 2026-12-14T09:05:00Z; the cost goal is deferred, see follow_ups).",
+      "Apply the terraform change through the normal platform-infra-ci pipeline and confirm the apply log shows slot_capacity 50 -> 500.",
+      "Confirm the reservation metric bigquery.googleapis.com/reservation/slots_capacity for bq-reservation/prod-batch reads 500 before re-running anything.",
+      "Re-run the failed shipment_marts runs for the hours after 08:00 (the 09:15, 10:15, 11:15 and 12:15 scheduled runs) in order, oldest first, so stg_scans, fct_shipments, agg_delivery_kpis, dq_checks and publish_kpis complete for each hour.",
+      "Verify mart.delivery_kpis now has kpi_hour rows through the current hour and that freshness_minutes for bq/mart.delivery_kpis drops back under the 90-minute SLA; confirm mart.fct_shipments was refreshed.",
+      "Tell the dashboard owners that the 09:00-12:00 KPI hours were backfilled and the on-time dashboard can be re-read."
+    ],
+    "follow_ups": [
+      {
+        "action_type": "config_change",
+        "description": "Re-do the finops right-size with a capacity that meets the measured demand (fct_shipments needs ~42M slot-ms and stg_scans ~24M slot-ms per hourly run) instead of 50 slots, and validate against a full hourly run before applying."
+      },
+      {
+        "action_type": "code_change",
+        "description": "Add a check that alerts when a shipment_marts run fails or when mart.delivery_kpis freshness exceeds the SLA, so a capacity regression is caught before the dashboard goes stale."
+      },
+      {
+        "action_type": "config_change",
+        "description": "Require a capacity/utilisation review (runbook RB-101 step 4) on terraform changes to google_bigquery_reservation before apply."
+      }
+    ],
+    "risks": [
+      {
+        "risk": "Restoring 500 slots raises BigQuery batch cost back to the pre-change level, which is what the finops change was trying to reduce.",
+        "likelihood": "high",
+        "mitigation": "Accept the cost temporarily to restore the tier-1 KPI table, and track the right-size follow-up with a demand-based capacity."
+      },
+      {
+        "risk": "Re-running the missed hours concurrently with the next scheduled run could double-insert KPI rows for the same kpi_hour.",
+        "likelihood": "medium",
+        "mitigation": "Re-run the missed hours oldest first and check mart.delivery_kpis for duplicate kpi_hour values before releasing the next scheduled run."
+      },
+      {
+        "risk": "The terraform apply is reverted by another pending change or the pipeline does not pick up the revert.",
+        "likelihood": "low",
+        "mitigation": "Confirm the apply log and the slots_capacity metric read 500 before re-running the DAG."
+      }
+    ],
+    "impacted_components": [
+      "bq-reservation/prod-batch",
+      "composer/shipment_marts",
+      "bq/mart.delivery_kpis",
+      "bq/mart.fct_shipments",
+      "looker/ontime-dashboard"
+    ],
+    "impact": "Restoring 500 slots lets the hourly shipment_marts jobs finish inside the 30-minute timeout again, so mart.fct_shipments and mart.delivery_kpis resume refreshing and the on-time dashboard stops showing stale figures. Without it the hourly batch keeps timing out and the 09:00-12:00 KPI gap grows.",
+    "validation": [
+      {
+        "check": "terraform apply log for google_bigquery_reservation.prod_batch",
+        "expected": "slot_capacity 50 -> 500 applied"
+      },
+      {
+        "check": "bigquery.googleapis.com/reservation/slots_capacity for bq-reservation/prod-batch",
+        "expected": "500 (baseline median) instead of 50"
+      },
+      {
+        "check": "shipment_marts run for the next hour: fct_shipments job duration and error_result",
+        "expected": "completes in roughly 400 s with no 'Job timed out after 30 minutes' error"
+      },
+      {
+        "check": "SELECT max(kpi_hour), max(computed_at) FROM mart.delivery_kpis",
+        "expected": "kpi_hour rows present for the 09:00-12:00 hours and computed_at recent"
+      },
+      {
+        "check": "custom.googleapis.com/table/freshness_minutes for bq/mart.delivery_kpis",
+        "expected": "back under the 90-minute SLA"
+      }
+    ],
+    "rollback": {
+      "how": "Revert terraform/bigquery.tf slot_capacity back to 50 and apply, accepting that the hourly marts will time out again.",
+      "when": "The apply does not restore capacity to 500, or the re-run jobs still hit the 30-minute timeout at 500 slots (which would mean the cause is not capacity)."
+    },
+    "alternatives": [
+      {
+        "option": "Raise the BigQuery job timeout or add retries in the DAG",
+        "why_not": "The jobs need ~42M slot-ms; at 50 slots they cannot finish in any reasonable timeout, and retries only repeat the same failure. It treats the symptom, not the capacity cut."
+      },
+      {
+        "option": "Leave 50 slots and shrink the SQL to fit",
+        "why_not": "That is a redesign of the hourly pipeline, not the smallest change that removes the cause; the last known-good capacity is 500."
+      },
+      {
+        "option": "Wait for the next scheduled run",
+        "why_not": "The reservation is still at 50 slots and every hourly run keeps timing out, so the gap only grows."
+      }
+    ],
+    "urgency": "now",
+    "preconditions": [
+      "Confirm no other terraform change to google_bigquery_reservation.prod_batch is in flight that would conflict with the revert.",
+      "Confirm the finops owner accepts the temporary cost increase of 500 slots."
+    ],
+    "patch": "--- a/terraform/bigquery.tf\n+++ b/terraform/bigquery.tf\n@@ -2,7 +2,7 @@\n resource \"google_bigquery_reservation\" \"prod_batch\" {\n   name              = \"prod-batch\"\n   location          = \"us-central1\"\n-  slot_capacity     = 50\n+  slot_capacity     = 500\n   ignore_idle_slots = false\n }\n \n",
+    "owner": "platform-infra",
+    "checks": {
+      "passed": true,
+      "attempts": 1,
+      "errors": [],
+      "repairs": [],
+      "allowed_because": "the root cause is well supported",
+      "cut_off": false,
+      "unverified_figures": []
+    }
+  },
+  "loops": [],
+  "playbooks_used": [
+    "infra_config_change",
+    "data_quality_source",
+    "application_code_defect",
+    "gcp_service"
+  ],
+  "security_events": [],
+  "hypotheses_trace": [
+    {
+      "t": 1798263030.437105,
+      "phase": "detect",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "id": "H1",
+          "statement": "The 09:05 terraform apply right-sizing bq-reservation/prod-batch from 500 to 50 slots starved shipment_marts BigQuery jobs, causing 30-minute timeouts, missed hourly refreshes and the freshness SLA breach on mart.delivery_kpis and mart.fct_shipments.",
+          "status": "open",
+          "failure_domain": "infra_config_change",
+          "next_check": "Check prod-batch slot utilisation/allocation metrics and BigQuery job durations before vs after 09:05; confirm jobs queued rather than errored."
+        },
+        {
+          "id": "H2",
+          "statement": "An upstream data source (raw.scan_events / raw.orders / customs_manifest) delivered a volume spike or bad data, making the mart jobs scan far more data and time out.",
+          "status": "open",
+          "failure_domain": "data_quality_source",
+          "next_check": "Compare raw table row counts / bytes processed per run before and after 09:15."
+        },
+        {
+          "id": "H3",
+          "statement": "A code or SQL change in shipment_marts / agg_delivery_kpis made the queries slower or wrong, independent of the reservation change.",
+          "status": "open",
+          "failure_domain": "application_code_defect",
+          "next_check": "Check repo_log for recent commits to sql/ and dags/ and whether any deployed near 09:00."
+        },
+        {
+          "id": "H4",
+          "statement": "BigQuery platform degradation in the region caused job timeouts (provider-side).",
+          "status": "open",
+          "failure_domain": "gcp_service",
+          "next_check": "Status pages showed no incidents (E8); check BigQuery job error patterns for backend/internal errors."
+        }
+      ]
+    },
+    {
+      "t": 1798263041.7049284,
+      "phase": "diagnose",
+      "is_real_incident": "yes",
+      "hypotheses": [
+        {
+          "evidence_ids": [
+            "E7",
+            "E12",
+            "E15",
+            "E13",
+            "E18",
+            "E19",
+            "E5",
+            "E6"
+          ],
+          "failure_domain": "infra_config_change",
+          "id": "H1",
+          "statement": "The 09:05 terraform apply 'finops: right-size prod-batch reservation' cut google_bigquery_reservation.prod_batch slot_capacity 500 -> 50; shipment_marts jobs now need the same slot-ms but cannot finish within the 30-minute job timeout, so fct_shipments/stg_scans fail after 3 tries and mart.delivery_kpis has not refreshed since 08:27.",
+          "status": "supported"
+        },
+        {
+          "evidence_ids": [
+            "E19",
+            "E13"
+          ],
+          "failure_domain": "data_quality_source",
+          "id": "H2",
+          "statement": "An upstream volume spike in raw.scan_events made the mart jobs scan far more data and time out.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E14",
+            "E13"
+          ],
+          "failure_domain": "application_code_defect",
+          "id": "H3",
+          "statement": "A code/SQL change in shipment_marts or agg_delivery_kpis slowed the queries.",
+          "status": "refuted"
+        },
+        {
+          "evidence_ids": [
+            "E8",
+            "E13"
+          ],
+          "failure_domain": "gcp_service",
+          "id": "H4",
+          "statement": "BigQuery platform degradation in us-central1 caused the job timeouts.",
+          "status": "refuted"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "name": "sentinel",
+    "version": "0.2.0",
+    "mode": "guided",
+    "model": {
+      "provider": "sarvam",
+      "sdk": "sarvamai 0.1.51",
+      "model": "deepseekv4.1-flash-1214",
+      "think": true,
+      "reasoning_effort": "high",
+      "prompt_budget_tokens": 32768,
+      "temperature": 0.2,
+      "seed": 7,
+      "prices_inr_per_mtok": {
+        "in": 14.0,
+        "cached": 0.25,
+        "out": 55.0
+      },
+      "max_run_inr": 60.0,
+      "budget_cap_inr": 850.0,
+      "spent_before_run_inr": 122.03,
+      "endpoint": "https://api.sarvam.ai/v2/chat/completions",
+      "note": "hosted model: seed is best-effort only"
+    }
+  },
+  "bundle": "worlds/ho-04-slots",
+  "previous_revisions": [],
+  "gate": {
+    "status": "pending_approval",
+    "meaning": "Waiting for an engineer. Nothing has been changed.",
+    "allowed_decisions": [
+      "approve",
+      "reject",
+      "investigate"
+    ],
+    "decision": null
+  }
+}

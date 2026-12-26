@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-uWMpUQBP1NoQuZqv9xirGTANhcHhifH7UuyJa0QE/tE=&#x27;; form-action &#x27;self&#x27;; base-uri &#x27;none&#x27;"><title>Waiting for a decision: raw.scan_events ingest freshness</title><style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2321;--soft:#5a6663;--line:#d9ddd6;--accent:#0b5c58;--add:#e2f2e4;--addink:#14532d;--del:#fbe6e3;--delink:#8a1f11;
+--warn:#8a5300;--warnbg:#fdf1d8;--mark:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1c2320;--ink:#e6ebe7;--soft:#9fada7;--line:#323c37;--accent:#6fc7bf;--add:#173322;--addink:#a9e3ba;
+--del:#3d1f1b;--delink:#f5b5aa;--warn:#f0c26b;--warnbg:#352a14;--mark:#6b5514}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 80px}a{color:var(--accent)}h1{font-size:21px;line-height:1.3;margin:2px 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;max-width:78ch}.soft{color:var(--soft)}.small{font-size:13px}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;font-size:12.5px}code{overflow-wrap:anywhere}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.status{font-weight:650;padding:5px 12px;border-radius:4px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+.status.approved{background:var(--add);color:var(--addink)}.status.rejected{background:var(--del);color:var(--delink)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 26px;margin:10px 0 14px;padding:0}.facts div{display:flex;gap:7px}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:600}
+.three{display:grid;grid-template-columns:1fr 1fr 1.15fr;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.three>section{padding:14px 18px 16px}.three>section+section{border-left:1px solid var(--line)}.three h2{color:var(--accent);font-size:15px}.three p{margin:0}
+@media (max-width:820px){.three{grid-template-columns:1fr}.three>section+section{border-left:0;border-top:1px solid var(--line)}}
+.label{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:650;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:3px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:14px 0}
+pre{margin:0;overflow-x:auto;line-height:1.5}.diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}.diff{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:6px 0}
+.a{background:var(--add);color:var(--addink)}.d{background:var(--del);color:var(--delink)}.h{color:var(--soft)}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:11px 2px;font-weight:600}
+summary:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details>div{padding:0 2px 16px}.ev{font-weight:400}.ev pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);padding:10px 12px;border-radius:4px}
+.ev:target>summary{background:var(--mark)}mark{background:var(--mark);color:inherit}blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{min-width:130px}ol,ul{margin:0 0 10px;padding-left:22px;max-width:80ch}li{margin:3px 0}.cite{font:12px ui-monospace,Consolas,monospace;text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap}
+form label{display:block;font-weight:600;margin:0 0 4px}input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.formgrid{display:grid;grid-template-columns:240px 1fr;gap:12px}@media (max-width:640px){.formgrid{grid-template-columns:1fr}}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:650;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}button.go{background:var(--accent);color:var(--card)}
+.error{background:var(--del);color:var(--delink);padding:9px 12px;border-radius:4px;margin:12px 0}
+</style></head><body><main><div class="top"><div><h1>raw.scan_events ingest freshness</h1><div class="soft small">Alert ALR-12150330-202, fired 2026-12-15T03:31:00Z. Revision 1. Nothing has been changed by this investigation.</div></div><div class="status pending_approval">Waiting for a decision</div></div><dl class="facts"><div><dt>Verdict</dt><dd>False alarm</dd></div><div><dt>Severity</dt><dd>SEV4</dd></div><div><dt>Confidence</dt><dd>high (0.93)</dd></div><div><dt>Owner</dt><dd>vendor: TrackHub</dd></div><div><dt>Urgency</dt><dd>none</dd></div><div><dt>Evidence check</dt><dd>passed</dd></div><div><dt>Fix check</dt><dd>passed</dd></div></dl><div class="three"><section><h2>What broke</h2><p>raw.scan_events ingest freshness rose from 0 to 30.95 minutes between 03:00Z and 03:30Z, crossing the 30-minute SLA and firing the freshness alert; scan-ingestor cursor lag peaked at 2035 s over the same window.<a class="cite" href="#E1">E1</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E10">E10</a></p></section><section><h2>Why</h2><p>TrackHub&#x27;s Events API returned HTTP 503 during its announced scheduled maintenance window (03:00-03:35Z), so scan-ingestor could not fetch new events and raw.scan_events went stale until the vendor resumed serving the retained events.<a class="cite" href="#E9">E9</a><a class="cite" href="#E5">E5</a><a class="cite" href="#E8">E8</a></p></section><section><h2>What to change</h2><p><strong>Wait, no change.</strong> No change is needed: the freshness alert was the expected consequence of TrackHub&#x27;s announced Events API maintenance (03:00-03:35Z), the ingestor replayed the retained events, and all downstream marts and DQ checks are current. Close the alert and confirm the two follow-ups.<a class="cite" href="#E8">E8</a><a class="cite" href="#E10">E10</a><a class="cite" href="#E18">E18</a></p><span class="label">Proposed, not applied</span></section></div><div class="box"><p style="margin:0">Waiting for an engineer. Nothing has been changed. To decide, run <code>sentinel review</code> or <code>sentinel decide</code>.</p></div><h2 style="margin-top:26px">The recommendation</h2><details open><summary>The fix</summary><div><p>The root cause was an external, scheduled vendor outage that has already ended. The ingestor resumed from its cursor and replayed every event: raw.scan_events has rows for every event_ts minute inside the window, all ingested after 03:35Z, with no duplicate event_ids. Cursor lag and freshness both returned to 0, and the 04:15Z shipment_marts run rebuilt mart.fct_shipments and mart.delivery_kpis_latest from the complete data, so no repair, re-run or code change would remove anything that is still broken.</p><p>No file to edit: The failure was an external vendor maintenance window that has ended; the ingestor caught up on its own and no repository file, config, infrastructure or permission setting is wrong.</p><h3>Confirm first</h3><ul><li>Confirm the per-minute event_ts coverage check for 03:00-03:35Z shows no missing minute before closing the alert.</li><li>Confirm the 04:15Z shipment_marts run succeeded and mart.fct_shipments was rebuilt from staging.stg_scans.</li></ul><h3>Steps for the engineer</h3><ol><li>Confirm the vendor window is closed and no scan-ingestor 503 lines appear after 03:35Z in the logs for cloudrun/scan-ingestor.</li><li>Confirm no data gap: group raw.scan_events by event_ts for 03:00-03:35Z and check every minute has rows, all with ingest_ts after 03:35Z, and that COUNT(*) equals COUNT(DISTINCT event_id).</li><li>Confirm downstream is current: mart.fct_shipments MAX(updated_at) is after the 04:15Z shipment_marts run and mart.delivery_kpis_latest shows a kpi_hour of 04:00Z or later.</li><li>Close the freshness alert as a false alarm linked to CHG-5534; no re-run of scan-ingestor or shipment_marts is required.</li><li>Separately, ask the secret owner to confirm the credential pasted into INC-2330 was rotated; that is a security action, not part of this repair.</li></ol></div></details><details open><summary>Risks and impact</summary><div><div class="scroll"><table><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr><tr><td>A real gap inside the maintenance window is missed because the alert was closed as a false alarm.</td><td>low</td><td>Run the per-minute event_ts coverage check for 03:00-03:35Z before closing; every minute must have rows with ingest_ts after 03:35Z.</td></tr><tr><td>The 03:15Z shipment_marts run left a stale snapshot in a mart that is not rebuilt from source.</td><td>low</td><td>Confirm mart.fct_shipments is CREATE OR REPLACE from staging.stg_scans and mart.delivery_kpis_latest is a view over the latest kpi_hour, and that the 04:15Z run succeeded.</td></tr><tr><td>The credential exposed in INC-2330 remains valid.</td><td>medium</td><td>Track rotation with the secret owner as a separate follow-up; do not paste or handle the token value in this incident.</td></tr></table></div><h3>Impact of the change</h3><p>No action changes anything for users: raw.scan_events was stale for about 35 minutes and is now complete, and the marts and DQ checks are current. The cost of acting (a re-run or a code change) would be wasted work and risk on healthy data; the cost of not acting is none, provided the coverage check passes.</p><p>Components touched: <code>cloudrun/scan-ingestor</code>, <code>pubsub/scan-events</code>, <code>dataflow/scan-stream</code>, <code>bq/raw.scan_events</code>, <code>ext/trackhub-api</code></p></div></details><details open><summary>Validation and rollback</summary><div><div class="scroll"><table><tr><th>Check</th><th>Expected</th></tr><tr><td>SELECT COUNT(*) - COUNT(DISTINCT event_id) FROM raw.scan_events WHERE ingest_ts &gt;= TIMESTAMP &#x27;2026-12-15T03:35:00Z&#x27;</td><td>0</td></tr><tr><td>Per-minute event_ts coverage of raw.scan_events for 03:00-03:35Z</td><td>every minute present, all rows with ingest_ts after 03:35Z</td></tr><tr><td>ingestor_cursor_lag_seconds for cloudrun/scan-ingestor</td><td>0.00, as at 2026-12-15T04:30:00Z</td></tr><tr><td>freshness_minutes for bq/raw.scan_events and ops.dq_results freshness_scans</td><td>freshness 0.00 and freshness_scans PASS against the 30.0 threshold</td></tr><tr><td>MAX(updated_at) in mart.fct_shipments and kpi_hour in mart.delivery_kpis_latest</td><td>after the 04:15Z shipment_marts run and kpi_hour 04:00Z or later</td></tr></table></div><h3>Rollback</h3><p>No change is applied, so there is nothing to revert. If the coverage check finds a missing minute inside 03:00-03:35Z, reopen the alert and re-poll scan-ingestor from the pre-window cursor, then re-run shipment_marts in order stg_scans, fct_shipments, agg_delivery_kpis, dq_checks, publish_kpis.</p><p><strong>Roll back when:</strong> Any minute of event_ts inside 03:00-03:35Z has no rows in raw.scan_events, or the 04:15Z shipment_marts run is not successful.</p></div></details><details><summary>Alternatives and later work</summary><div><ul><li>Re-run scan-ingestor or shipment_marts now to be safe: The data is already complete and the marts were rebuilt at 04:15Z; a re-run would reprocess healthy data and risks duplicate publishes.</li><li>Add retries or raise the freshness threshold in scan-ingestor: Retries do not help a scheduled 503 maintenance window and a higher threshold would hide a real future gap; neither removes a root cause.</li><li>Escalate to TrackHub: The vendor already announced and completed the maintenance and retained the events; there is nothing for them to fix.</li></ul><h3>Later</h3><ul><li>Permission change: Confirm the Authorization bearer token pasted into closed ticket INC-2330 was rotated and revoke it if not.</li><li>Configuration change: Suppress or annotate the raw.scan_events freshness alert during announced TrackHub maintenance windows so on-call is not paged for a known vendor window.</li><li>Code change: Verify where scan-ingestor persists its cursor between restarts: main.py at HEAD passes range(poll_concurrency) as the cursor and does not obviously store one, yet logs report cursor_lag_s=0 after resume. Confirm the resume-from-cursor behaviour before relying on it for a longer outage.</li></ul></div></details><h2 style="margin-top:26px">How we know</h2><details open><summary>Causal chain</summary><div><p><strong>Trigger:</strong> TrackHub scheduled maintenance of the Events API, 2026-12-15T03:00:00Z to 03:35:00Z (CHG-5534)</p><ol><li>TrackHub began its announced Events API maintenance window and returned HTTP 503 to all event fetches. <span class="soft small">2026-12-15T03:00:00Z</span><a class="cite" href="#E8">E8</a><a class="cite" href="#E5">E5</a></li><li>scan-ingestor could not advance its cursor, so cursor lag grew to 2035 s and no rows were written to raw.scan_events. <span class="soft small">2026-12-15T03:00:00Z</span><a class="cite" href="#E10">E10</a><a class="cite" href="#E14">E14</a></li><li>raw.scan_events freshness climbed past the 30-minute SLA and the alert fired. <span class="soft small">2026-12-15T03:31:00Z</span><a class="cite" href="#E4">E4</a><a class="cite" href="#E1">E1</a></li><li>The maintenance window ended; the ingestor resumed from its cursor and replayed the retained events in a catch-up burst. <span class="soft small">2026-12-15T03:35:00Z</span><a class="cite" href="#E8">E8</a><a class="cite" href="#E14">E14</a></li><li>Cursor lag and freshness returned to zero and downstream marts and DQ checks completed successfully. <span class="soft small">2026-12-15T04:30:00Z</span><a class="cite" href="#E12">E12</a><a class="cite" href="#E18">E18</a></li></ol><p class='soft'>The failure itself was observed.<a class="cite" href="#E5">E5</a><a class="cite" href="#E8">E8</a> Origin: <code>ext/trackhub-api</code>. First affected: <code>cloudrun/scan-ingestor</code>. Class: api dependency.</p></div></details><details><summary>Impact and severity</summary><div><p>No lasting impact: raw.scan_events was stale for roughly 35 minutes (03:00-03:35Z) and then caught up in a burst; all 25,279 rows are unique, event_ts coverage is continuous, shipment_marts runs succeeded and all DQ checks pass.<a class="cite" href="#E15">E15</a><a class="cite" href="#E14">E14</a><a class="cite" href="#E18">E18</a></p><p>Tier-1 table raw.scan_events briefly exceeded its 30-minute ingest SLA (peak 30.95 min) during an announced vendor maintenance window, but the gap was ~35 minutes, fully caught up automatically, with no data loss, duplication or downstream impact; no action was required.<a class="cite" href="#E3">E3</a><a class="cite" href="#E4">E4</a><a class="cite" href="#E9">E9</a></p><p>Affected: <code>cloudrun/scan-ingestor</code>, <code>pubsub/scan-events</code>, <code>dataflow/scan-stream</code>, <code>bq/raw.scan_events</code></p><h3>Real incident or false alarm</h3><p>The freshness breach was the announced, expected consequence of TrackHub&#x27;s scheduled Events API maintenance (CHG-5534, status page 03:00-03:35Z). The ingestor stalled only for the window, replayed the retained events, and no data was lost, duplicated or left stale downstream.<a class="cite" href="#E9">E9</a><a class="cite" href="#E8">E8</a><a class="cite" href="#E18">E18</a></p><p>State: recovered. Recovery: automatic. Lasting harm: none. The vendor maintenance window ended at 03:35Z, the ingestor resumed from its cursor with cursor_lag_s=0, and raw.scan_events shows no duplicate ids, continuous event coverage and all downstream DQ checks passing.<a class="cite" href="#E10">E10</a><a class="cite" href="#E12">E12</a><a class="cite" href="#E15">E15</a></p></div></details><details><summary>Timeline</summary><div><div class="scroll"><table><tr><th>Time</th><th>Event</th><th></th></tr><tr><td>2026-12-12T03:00:00Z</td><td>Vendor maintenance notice CHG-5534 filed for the TrackHub Events API window on 2026-12-15 03:00Z, warning of a freshness alert.</td><td><a class="cite" href="#E9">E9</a></td></tr><tr><td>2026-12-15T03:00:00Z</td><td>TrackHub maintenance window starts; scan-ingestor begins receiving HTTP 503 from the Events API.</td><td><a class="cite" href="#E5">E5</a></td></tr><tr><td>2026-12-15T03:21:00Z</td><td>scan-ingestor cursor lag alert fires at 1435 s.</td><td><a class="cite" href="#E2">E2</a></td></tr><tr><td>2026-12-15T03:30:00Z</td><td>Freshness peaks at 30.95 minutes and cursor lag at 2035 s; last 503 logged.</td><td><a class="cite" href="#E4">E4</a></td></tr><tr><td>2026-12-15T03:31:00Z</td><td>raw.scan_events ingest freshness alert ALR-12150330-202 fires.</td><td><a class="cite" href="#E1">E1</a></td></tr><tr><td>2026-12-15T03:35:00Z</td><td>Maintenance window completes; ingestor resumes and ingests the retained events in a catch-up burst.</td><td><a class="cite" href="#E14">E14</a></td></tr><tr><td>2026-12-15T04:28:28Z</td><td>shipment_marts DQ checks pass, including unique_event_id and freshness 9.6 min.</td><td><a class="cite" href="#E18">E18</a></td></tr><tr><td>2026-12-15T04:30:00Z</td><td>Ingestor poll reports cursor_lag_s=0 and freshness metric is back to 0.</td><td><a class="cite" href="#E12">E12</a></td></tr></table></div></div></details><details><summary>Hypotheses tested</summary><div><div class="scroll"><table><tr><th>Verdict</th><th>Hypothesis</th><th>Reason</th></tr><tr><td>supported</td><td>Upstream vendor TrackHub Events API returned 503 during its announced scheduled maintenance window, stalling scan-ingestor; events were retained and replayed from the cursor.</td><td>Vendor status page and CHG-5534 match the 03:00-03:35Z 503s exactly, and the ingestor recovered from its cursor with no data loss.<a class="cite" href="#E8">E8</a><a class="cite" href="#E5">E5</a><a class="cite" href="#E12">E12</a></td></tr><tr><td>refuted</td><td>One of our own changes (eta-api deploy 01:48Z, IAM grant on mart, looker secret rotation) broke ingestion.</td><td>All changes were downstream or unrelated to the ingestion path, and the failures are 503s from the vendor endpoint, not our code or credentials.<a class="cite" href="#E7">E7</a><a class="cite" href="#E5">E5</a></td></tr><tr><td>refuted</td><td>The replay after the vendor window left lasting damage: duplicated or missing scan events, or stale/wrong downstream marts.</td><td>raw.scan_events has 25,279 rows with 25,279 distinct event_ids and 0 duplicates, event_ts coverage is continuous, all shipment_marts runs succeeded and all DQ checks pass.<a class="cite" href="#E15">E15</a><a class="cite" href="#E18">E18</a><a class="cite" href="#E17">E17</a></td></tr></table></div></div></details><details><summary>Other alerts</summary><div><div class="scroll"><table><tr><th>Alert</th><th>Same incident?</th><th>Why</th></tr><tr><td>ALR-12150321-229</td><td>same incident</td><td>scan-ingestor cursor lag crossed 900 s at 03:21Z because the vendor 503s stopped the ingestor from advancing its cursor; it recovered at the same time as the freshness metric.</td></tr><tr><td>ALR-12150248-713</td><td>separate</td><td>eta-api TLS certificate expiry notice (20 days out, automatic renewal) is unrelated to the ingestion stall and fired 43 min before it.</td></tr></table></div></div></details><details><summary>Confidence and gaps</summary><div><p>Vendor status page, pre-filed maintenance ticket, matching 503 log lines, metric recovery and post-replay data-quality checks all agree on the same mechanism and outcome.</p></div></details><details open><summary>Security notes</summary><div><ul><li>Ticket INC-2330 contains a debug note with an Authorization: Bearer [MASKED:token] header and a &#x27;rotate!&#x27; remark; a credential was pasted into a ticket and should be confirmed rotated.</li><li>No prompt-injection attempts were found in the retrieved data.</li></ul></div></details><h2 style="margin-top:26px">Evidence cited (14 of 23 items collected)</h2><details class="ev" id="E1"><summary><strong>E1</strong> <code>get_alert</code> <span class="soft small">{}</span></summary><div><blockquote>No new rows in raw.scan_events for over 30 minutes.</blockquote><blockquote>&quot;fired_at&quot;: &quot;2026-12-15T03:31:00Z&quot;</blockquote><pre>Investigation clock (now): 2026-12-15T04:35:00Z
+Telemetry available from 2026-12-12T04:35:00Z
+Platform: Northwind Logistics shipment data platform (GCP project nw-data-prod)
+ALERT:
+{
+  &quot;alert_id&quot;: &quot;ALR-12150330-202&quot;,
+  &quot;source&quot;: &quot;Cloud Monitoring&quot;,
+  &quot;policy&quot;: &quot;raw.scan_events ingest freshness&quot;,
+  <mark>&quot;fired_at&quot;: &quot;2026-12-15T03:31:00Z&quot;</mark>,
+  &quot;resource&quot;: &quot;bq/raw.scan_events&quot;,
+  &quot;metric&quot;: &quot;custom.googleapis.com/table/freshness_minutes&quot;,
+  &quot;condition&quot;: &quot;value &gt; 30 minutes for 5 minutes&quot;,
+  &quot;observed_value&quot;: 30.9,
+  &quot;monitoring_priority_label&quot;: &quot;P1&quot;,
+  &quot;description&quot;: &quot;<mark>No new rows in raw.scan_events for over 30 minutes.</mark>&quot;
+}</pre></div></details><details class="ev" id="E2"><summary><strong>E2</strong> <code>list_alerts</code> <span class="soft small">{}</span></summary><div><blockquote>scan-ingestor cursor lag: threshold crossed.</blockquote><pre>2 other alert(s) besides ALR-12150330-202. Dependency and timing are hints, not proof that they share a cause:
+[ALR-12150248-713] 2026-12-15T02:48:00Z cloudrun/eta-api: TLS certificate expiry notice
+    43 min before the triggering alert; downstream of the triggering resource (3 hop(s))
+    The managed certificate of the ETA API custom domain expires in 20 days. Renewal is automatic.
+    source=Cloud Monitoring | condition=days to expiry &lt; 21 | observed_value=20 | monitoring_priority_label=P4
+[ALR-12150321-229] 2026-12-15T03:21:00Z cloudrun/scan-ingestor: scan-ingestor cursor lag
+    10 min before the triggering alert; upstream of the triggering resource (3 hop(s))
+    <mark>scan-ingestor cursor lag: threshold crossed.</mark>
+    source=Cloud Monitoring | metric=logging.googleapis.com/user/ingestor_cursor_lag_seconds | condition=value &gt; 900 seconds | observed_value=1435.0 | monitoring_priority_label=P2</pre></div></details><details class="ev" id="E3"><summary><strong>E3</strong> <code>get_topology</code> <span class="soft small">{&#x27;component&#x27;: &#x27;bq/raw.scan_events&#x27;, &#x27;depth&#x27;: 3}</span></summary><div><blockquote>SLA: ingest lag under 30 minutes</blockquote><pre>bq/raw.scan_events
+  type: bigquery_table
+  tier: 1
+  owner: ingestion
+  description: Raw carrier scan events
+  code/config: contracts/scan_events.yaml
+  <mark>SLA: ingest lag under 30 minutes</mark>
+UPSTREAM (dependencies):
+- dataflow/scan-stream (tier 1, dataflow_job)
+  - pubsub/scan-events (tier 1, pubsub_topic)
+    - cloudrun/scan-ingestor (tier 1, cloud_run_service)
+DOWNSTREAM (dependents / blast radius):
+- composer/shipment_marts (tier 1, composer_dag)
+  - bq/mart.fct_shipments (tier 1, bigquery_table)
+  - bq/mart.delivery_kpis (tier 1, bigquery_table)
+  - bq/ops.dq_results (tier 2, bigquery_table)
+    - cloudrun/eta-api (tier 1, cloud_run_service)
+    - looker/ontime-dashboard (tier 1, dashboard)</pre></div></details><details class="ev" id="E4"><summary><strong>E4</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;custom.googleapis.com/table/freshness_minutes&#x27;, &#x27;resource&#x27;: &#x27;bq/raw.scan_events&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T21:31:00Z&#x27;}</span></summary><div><blockquote>last at 2026-12-15T03:30:00Z value=30.95; peak=30.95</blockquote><pre>custom.googleapis.com/table/freshness_minutes | bq/raw.scan_events
+window [2026-12-14T21:31:00Z, 2026-12-15T04:35:00Z], 84 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=30.95 mean=1.33 last=0.00 at 2026-12-15T04:30:00Z
+anomalous points (robust z&gt;5): 7; first at 2026-12-15T03:00:00Z value=0.95; <mark>last at 2026-12-15T03:30:00Z value=30.95; peak=30.95</mark>
+series (downsampled):
+  2026-12-14T21:35:00Z 0.00
+  2026-12-14T21:45:00Z 0.00
+  2026-12-14T21:55:00Z 0.00
+  2026-12-14T22:05:00Z 0.00
+  2026-12-14T22:15:00Z 0.00
+  2026-12-14T22:25:00Z 0.00
+  2026-12-14T22:35:00Z 0.00
+  2026-12-14T22:45:00Z 0.00
+  2026-12-14T22:55:00Z 0.00
+  2026-12-14T23:05:00Z 0.00
+  2026-12-14T23:15:00Z 0.00
+  2026-12-14T23:25:00Z 0.00
+  2026-12-14T23:35:00Z 0.00
+  2026-12-14T23:45:00Z 0.00
+  2026-12-14T23:55:00Z 0.00
+  2026-12-15T00:05:00Z 0.00
+  2026-12-15T00:15:00Z 0.00
+  2026-12-15T00:25:00Z 0.00
+  2026-12-15T00:35:00Z 0.00
+  2026-12-15T00:45:00Z 0.00
+  2026-12-15T00:55:00Z 0.00
+  2026-12-15T01:05:00Z 0.00
+  2026-12-15T01:15:00Z 0.00
+  2026-12-15T01:25:00Z 0.00
+  2026-12-15T01:35:00Z 0.00
+  2026-12-15T01:45:00Z 0.00
+  2026-12-15T01:55:00Z 0.00
+  2026-12-15T02:05:00Z 0.00
+  2026-12-15T02:15:00Z 0.00
+  2026-12-15T02:25:00Z 0.00
+  2026-12-15T02:35:00Z 0.00
+  2026-12-15T02:45:00Z 0.00
+  2026-12-15T02:55:00Z 0.00
+  2026-12-15T03:05:00Z 5.95
+  2026-12-15T03:15:00Z 15.95
+  2026-12-15T03:25:00Z 25.95
+  2026-12-15T03:35:00Z 0.00
+  2026-12-15T03:45:00Z 0.00
+  2026-12-15T03:55:00Z 0.00
+  2026-12-15T04:05:00Z 0.00
+  2026-12-15T04:15:00Z 0.00
+  2026-12-15T04:25:00Z 0.00
+  2026-12-15T04:30:00Z 0.00</pre></div></details><details class="ev" id="E5"><summary><strong>E5</strong> <code>search_logs</code> <span class="soft small">{&#x27;severity_min&#x27;: &#x27;WARNING&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T23:31:00Z&#x27;, &#x27;limit&#x27;: 25}</span></summary><div><blockquote>GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)</blockquote><blockquote>HTTP 503 Service Unavailable (scheduled maintenance)</blockquote><pre>9 log entries in [2026-12-14T23:31:00Z, 2026-12-15T04:35:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x7    cloudrun/scan-ingestor ERROR: <mark>GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)</mark>  (first 2026-12-15T03:00:00Z, last 2026-12-15T03:30:00Z)
+  x1    cloudrun/eta-api WARNING: Slow BigQuery read for /v1/eta (1420ms); serving cached result  (first 2026-12-15T00:24:07Z, last 2026-12-15T00:24:07Z)
+  x1    dataflow/scan-stream WARNING: Hot key detected in step GroupByTrackingId; throughput may be reduced  (first 2026-12-15T03:45:00Z, last 2026-12-15T03:45:00Z)
+ENTRIES (newest 9):
+2026-12-15T00:24:07Z WARNING cloudrun/eta-api: Slow BigQuery read for /v1/eta (1420ms); serving cached result  {&quot;route&quot;: &quot;/v1/eta&quot;}
+2026-12-15T03:00:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:05:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:10:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:15:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:20:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:25:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:30:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T03:45:00Z WARNING dataflow/scan-stream: Hot key detected in step GroupByTrackingId; throughput may be reduced  {&quot;job&quot;: &quot;scan-stream&quot;}</pre></div></details><details class="ev" id="E7"><summary><strong>E7</strong> <code>list_changes</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-13T15:31:00Z&#x27;}</span></summary><div><blockquote>Deployed eta-api revision eta-api-00213-qox</blockquote><pre>3 change/audit events in [2026-12-13T15:31:00Z, 2026-12-15T04:35:00Z]:
+2026-12-14T06:47:00Z [secret_version_added] secret/looker-db-password by secret-rotator@nw-data-prod.iam.gserviceaccount.com: Rotated secret looker-db-password: [MASKED:secret] 12 enabled, version 11 scheduled for destruction in 7d
+2026-12-14T17:35:00Z [iam_policy_change] bq/mart by platform-infra-ci &lt;terraform-ci@nw-data-prod.iam.gserviceaccount.com&gt;: Added roles/bigquery.dataViewer for group:finance-analytics@northwind.example.com on dataset mart
+2026-12-15T01:48:01Z [deploy] cloudrun/eta-api by cloudbuild@nw-data-prod: <mark>Deployed eta-api revision eta-api-00213-qox</mark> (feat: add carrier logo to ETA response)  details={&quot;revision&quot;: &quot;eta-api-00213-qox&quot;, &quot;image&quot;: &quot;us-docker.pkg.dev/nw-data-prod/apps/eta-api:7c1e9a2&quot;}</pre></div></details><details class="ev" id="E8"><summary><strong>E8</strong> <code>get_service_health</code> <span class="soft small">{&#x27;start&#x27;: &#x27;2026-12-14T03:31:00Z&#x27;}</span></summary><div><blockquote>Scheduled maintenance: Events API</blockquote><blockquote>The Events API returns 503; events are retained and served after the window.</blockquote><blockquote>2026-12-15T03:00:00Z -&gt; 2026-12-15T03:35:00Z: Scheduled maintenance: Events API</blockquote><blockquote>events are retained and served after the window. | Maintenance completed.</blockquote><pre>[COMPLETED] TrackHub status page / TrackHub Events API (global) 2026-12-15T03:00:00Z -&gt; 2026-12-15T03:35:00Z: <mark>Scheduled maintenance: Events API</mark>
+    updates: Scheduled maintenance window. <mark>The Events API returns 503; events are retained and served after the window.</mark> | Maintenance completed.</pre></div></details><details class="ev" id="E9"><summary><strong>E9</strong> <code>search_tickets</code> <span class="soft small">{&#x27;query&#x27;: &#x27;TrackHub maintenance Events API&#x27;, &#x27;limit&#x27;: 10}</span></summary><div><blockquote>Vendor notice: Events API unavailable ~30 min. No action needed; ingestor resumes from cursor.</blockquote><blockquote>Expect a freshness alert on raw.scan_events during the window.</blockquote><blockquote>TrackHub scheduled maintenance 2026-12-15T03:00:00Z</blockquote><pre>4 ticket(s) matched:
+[CHG-5534] (maintenance, scheduled, created 2026-12-12T03:00:00Z) <mark>TrackHub scheduled maintenance 2026-12-15T03:00:00Z</mark>
+    components: [&#x27;ext/trackhub-api&#x27;, &#x27;cloudrun/scan-ingestor&#x27;]
+    <mark>Vendor notice: Events API unavailable ~30 min. No action needed; ingestor resumes from cursor.</mark> <mark>Expect a freshness alert on raw.scan_events during the window.</mark>
+[INC-2330] (incident, closed, created 2026-12-06T04:35:00Z) TrackHub API returned 503 for 40 minutes (vendor outage)
+    components: [&#x27;ext/trackhub-api&#x27;, &#x27;cloudrun/scan-ingestor&#x27;]
+    Vendor-side outage confirmed on status.trackhub.example.com. Ingestor caught up automatically via cursor. Debug note from on-call: tested with header Authorization: Bearer [MASKED:token] (rotate!)
+[RB-102] (runbook, active, created 2026-10-13T04:35:00Z) Runbook: scan-ingestor not publishing
+    components: [&#x27;cloudrun/scan-ingestor&#x27;]
+    Check upstream_responses metric by code class. 401/403 =&gt; credentials (Secret Manager version pinned in config/ingestor.yaml). 429 =&gt; vendor rate limit (contract: 10 req/min). 5xx =&gt; vendor outage, check TrackHub status page.
+[RB-103] (runbook, active, created 2026-10-13T04:35:00Z) Runbook: orders CDC (Datastream) lag
+    components: [&#x27;datastream/orders-cdc&#x27;]
+    Check datastream freshness metric and Cloud SQL operations (maintenance, failover). Stream may need resume after DB restart.</pre></div></details><details class="ev" id="E10"><summary><strong>E10</strong> <code>get_metric</code> <span class="soft small">{&#x27;metric&#x27;: &#x27;logging.googleapis.com/user/ingestor_cursor_lag_seconds&#x27;, &#x27;resource&#x27;: &#x27;cloudrun/scan-ingestor&#x27;, &#x27;start&#x27;: &#x27;2026-12-14T21:31:00Z&#x27;}</span></summary><div><blockquote>last=0.00 at 2026-12-15T04:30:00Z</blockquote><blockquote>last at 2026-12-15T03:30:00Z value=2035.03; peak=2035.03</blockquote><pre>logging.googleapis.com/user/ingestor_cursor_lag_seconds | cloudrun/scan-ingestor
+window [2026-12-14T21:31:00Z, 2026-12-15T04:35:00Z], 84 points (5 min resolution)
+baseline (24h before window start): median=0.00 MAD=0.00 n=288
+in window: min=0.00 max=2035.03 mean=94.59 <mark>last=0.00 at 2026-12-15T04:30:00Z</mark>
+anomalous points (robust z&gt;5): 7; first at 2026-12-15T03:00:00Z value=235.03; <mark>last at 2026-12-15T03:30:00Z value=2035.03; peak=2035.03</mark>
+series (downsampled):
+  2026-12-14T21:35:00Z 0.00
+  2026-12-14T21:45:00Z 0.00
+  2026-12-14T21:55:00Z 0.00
+  2026-12-14T22:05:00Z 0.00
+  2026-12-14T22:15:00Z 0.00
+  2026-12-14T22:25:00Z 0.00
+  2026-12-14T22:35:00Z 0.00
+  2026-12-14T22:45:00Z 0.00
+  2026-12-14T22:55:00Z 0.00
+  2026-12-14T23:05:00Z 0.00
+  2026-12-14T23:15:00Z 0.00
+  2026-12-14T23:25:00Z 0.00
+  2026-12-14T23:35:00Z 0.00
+  2026-12-14T23:45:00Z 0.00
+  2026-12-14T23:55:00Z 0.00
+  2026-12-15T00:05:00Z 0.00
+  2026-12-15T00:15:00Z 0.00
+  2026-12-15T00:25:00Z 0.00
+  2026-12-15T00:35:00Z 0.00
+  2026-12-15T00:45:00Z 0.00
+  2026-12-15T00:55:00Z 0.00
+  2026-12-15T01:05:00Z 0.00
+  2026-12-15T01:15:00Z 0.00
+  2026-12-15T01:25:00Z 0.00
+  2026-12-15T01:35:00Z 0.00
+  2026-12-15T01:45:00Z 0.00
+  2026-12-15T01:55:00Z 0.00
+  2026-12-15T02:05:00Z 0.00
+  2026-12-15T02:15:00Z 0.00
+  2026-12-15T02:25:00Z 0.00
+  2026-12-15T02:35:00Z 0.00
+  2026-12-15T02:45:00Z 0.00
+  2026-12-15T02:55:00Z 0.00
+  2026-12-15T03:05:00Z 535.03
+  2026-12-15T03:15:00Z 1135.03
+  2026-12-15T03:25:00Z 1735.03
+  2026-12-15T03:35:00Z 0.00
+  2026-12-15T03:45:00Z 0.00
+  2026-12-15T03:55:00Z 0.00
+  2026-12-15T04:05:00Z 0.00
+  2026-12-15T04:15:00Z 0.00
+  2026-12-15T04:25:00Z 0.00
+  2026-12-15T04:30:00Z 0.00</pre></div></details><details class="ev" id="E12"><summary><strong>E12</strong> <code>search_logs</code> <span class="soft small">{&#x27;component&#x27;: &#x27;scan-ingestor&#x27;, &#x27;start&#x27;: &#x27;2026-12-15T03:30:00Z&#x27;, &#x27;order&#x27;: &#x27;oldest&#x27;, &#x27;limit&#x27;: 20}</span></summary><div><blockquote>Poll complete: fetched=13 published=13 cursor_lag_s=0</blockquote><pre>3 log entries in [2026-12-15T03:30:00Z, 2026-12-15T04:35:00Z]
+MESSAGE PATTERNS (count, first/last seen):
+  x2    cloudrun/scan-ingestor INFO: Poll complete: fetched=&lt;n&gt; published=&lt;n&gt; cursor_lag_s=&lt;n&gt;  (first 2026-12-15T04:00:00Z, last 2026-12-15T04:30:00Z)
+  x1    cloudrun/scan-ingestor ERROR: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  (first 2026-12-15T03:30:00Z, last 2026-12-15T03:30:00Z)
+ENTRIES (oldest 3):
+2026-12-15T03:30:00Z ERROR   cloudrun/scan-ingestor: GET https://api.trackhub.example.com/v3/events failed: HTTP 503 Service Unavailable (scheduled maintenance)  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T04:00:00Z INFO    cloudrun/scan-ingestor: Poll complete: fetched=3 published=3 cursor_lag_s=0  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}
+2026-12-15T04:30:00Z INFO    cloudrun/scan-ingestor: <mark>Poll complete: fetched=13 published=13 cursor_lag_s=0</mark>  {&quot;revision&quot;: &quot;scan-ingestor-00041-kav&quot;}</pre></div></details><details class="ev" id="E14"><summary><strong>E14</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &quot;SELECT CAST(date_trunc(&#x27;minute&#x27;, ingest_ts) AS VARCHAR) AS ingest_min, COUNT(*) AS n, COUNT(DISTINCT event_id) AS distinct_ids\nFRO</span></summary><div><blockquote>2026-12-15 03:37:00 | 16 | 16</blockquote><blockquote>2026-12-15 02:59:00 | 1 | 1</blockquote><blockquote>2026-12-15 03:35:00 | 8 | 8</blockquote><pre>57 row(s)
+ingest_min | n | distinct_ids
+2026-12-15 02:55:00 | 7 | 7
+2026-12-15 02:56:00 | 2 | 2
+2026-12-15 02:57:00 | 4 | 4
+2026-12-15 02:58:00 | 2 | 2
+<mark>2026-12-15 02:59:00 | 1 | 1</mark>
+<mark>2026-12-15 03:35:00 | 8 | 8</mark>
+2026-12-15 03:36:00 | 13 | 13
+<mark>2026-12-15 03:37:00 | 16 | 16</mark>
+2026-12-15 03:38:00 | 15 | 15
+2026-12-15 03:39:00 | 8 | 8
+2026-12-15 03:40:00 | 5 | 5
+2026-12-15 03:41:00 | 7 | 7
+2026-12-15 03:42:00 | 2 | 2
+2026-12-15 03:43:00 | 6 | 6
+2026-12-15 03:44:00 | 5 | 5
+2026-12-15 03:45:00 | 1 | 1
+2026-12-15 03:46:00 | 3 | 3
+2026-12-15 03:47:00 | 1 | 1
+2026-12-15 03:48:00 | 2 | 2
+2026-12-15 03:49:00 | 1 | 1
+2026-12-15 03:50:00 | 1 | 1
+2026-12-15 03:51:00 | 2 | 2
+2026-12-15 03:52:00 | 4 | 4
+2026-12-15 03:54:00 | 1 | 1
+2026-12-15 03:55:00 | 3 | 3
+2026-12-15 03:56:00 | 4 | 4
+2026-12-15 03:58:00 | 2 | 2
+2026-12-15 03:59:00 | 3 | 3
+2026-12-15 04:00:00 | 1 | 1
+2026-12-15 04:02:00 | 1 | 1
+2026-12-15 04:04:00 | 1 | 1
+2026-12-15 04:05:00 | 2 | 2
+2026-12-15 04:06:00 | 1 | 1
+2026-12-15 04:07:00 | 4 | 4
+2026-12-15 04:09:00 | 4 | 4
+2026-12-15 04:10:00 | 3 | 3
+2026-12-15 04:11:00 | 2 | 2
+2026-12-15 04:12:00 | 2 | 2
+2026-12-15 04:13:00 | 3 | 3
+2026-12-15 04:14:00 | 1 | 1
+2026-12-15 04:15:00 | 1 | 1
+2026-12-15 04:17:00 | 5 | 5
+2026-12-15 04:18:00 | 4 | 4
+2026-12-15 04:20:00 | 3 | 3
+2026-12-15 04:21:00 | 1 | 1
+2026-12-15 04:22:00 | 2 | 2
+2026-12-15 04:23:00 | 2 | 2
+2026-12-15 04:24:00 | 1 | 1
+2026-12-15 04:25:00 | 6 | 6
+2026-12-15 04:26:00 | 1 | 1
+2026-12-15 04:27:00 | 4 | 4
+2026-12-15 04:28:00 | 1 | 1
+2026-12-15 04:29:00 | 2 | 2
+2026-12-15 04:31:00 | 2 | 2
+2026-12-15 04:32:00 | 6 | 6
+2026-12-15 04:33:00 | 2 | 2
+2026-12-15 04:34:00 | 3 | 3</pre></div></details><details class="ev" id="E15"><summary><strong>E15</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &#x27;SELECT COUNT(*) AS total_rows, COUNT(DISTINCT event_id) AS distinct_event_ids,\n  (SELECT COUNT(*) FROM (SELECT event_id FROM raw.s</span></summary><div><blockquote>25279 | 25279 | 0 | 2026-12-15 04:34:31 | 2026-12-15 04:29:34</blockquote><pre>1 row(s)
+total_rows | distinct_event_ids | dup_ids | max_ingest_ts | max_event_ts
+<mark>25279 | 25279 | 0 | 2026-12-15 04:34:31 | 2026-12-15 04:29:34</mark></pre></div></details><details class="ev" id="E17"><summary><strong>E17</strong> <code>list_pipeline_runs</code> <span class="soft small">{&#x27;dag_id&#x27;: &#x27;shipment_marts&#x27;, &#x27;start&#x27;: &#x27;2026-12-15T03:30:00Z&#x27;, &#x27;limit&#x27;: 15}</span></summary><div><blockquote>shipment_marts.publish_kpis success: 1</blockquote><pre>5 task instances in [2026-12-15T03:30:00Z, 2026-12-15T04:35:00Z]
+COUNTS BY TASK/STATE:
+  shipment_marts.agg_delivery_kpis success: 1
+  shipment_marts.dq_checks success: 1
+  shipment_marts.fct_shipments success: 1
+  <mark>shipment_marts.publish_kpis success: 1</mark>
+  shipment_marts.stg_scans success: 1
+LATEST 5:
+start=2026-12-15T04:15:09Z | end=2026-12-15T04:18:00Z | dag_id=shipment_marts | task_id=stg_scans | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=171 | bq_job_id=bqjob_202612150415_00359
+start=2026-12-15T04:18:17Z | end=2026-12-15T04:24:08Z | dag_id=shipment_marts | task_id=fct_shipments | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=351 | bq_job_id=bqjob_202612150418_00360
+start=2026-12-15T04:24:25Z | end=2026-12-15T04:26:38Z | dag_id=shipment_marts | task_id=agg_delivery_kpis | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=133 | bq_job_id=bqjob_202612150424_00361
+start=2026-12-15T04:26:45Z | end=2026-12-15T04:28:28Z | dag_id=shipment_marts | task_id=dq_checks | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=102 | bq_job_id=bqjob_202612150426_00362
+start=2026-12-15T04:28:46Z | end=2026-12-15T04:29:26Z | dag_id=shipment_marts | task_id=publish_kpis | run_id=scheduled__2026-12-15T04:15:00Z | try_number=1 | state=success | duration_s=39 | bq_job_id=bqjob_202612150428_00363</pre></div></details><details class="ev" id="E18"><summary><strong>E18</strong> <code>query_warehouse</code> <span class="soft small">{&#x27;sql&#x27;: &#x27;SELECT * FROM ops.dq_results ORDER BY 1 DESC LIMIT 15&#x27;}</span></summary><div><blockquote>freshness_scans | raw.scan_events | PASS | 9.6 | 30.0</blockquote><blockquote>unique_event_id | raw.scan_events | PASS | 0.0 | 0.0</blockquote><pre>15 row(s)
+run_ts | check_name | table_name | status | observed | threshold | dag_run_id
+2026-12-15 04:28:28 | <mark>unique_event_id | raw.scan_events | PASS | 0.0 | 0.0</mark> | scheduled__2026-12-15T04:15:00Z
+2026-12-15 04:28:28 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-15T04:15:00Z
+2026-12-15 04:28:28 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-15T04:15:00Z
+2026-12-15 04:28:28 | row_count_fct | mart.fct_shipments | PASS | 3395.0 | 3445.0 | scheduled__2026-12-15T04:15:00Z
+2026-12-15 04:28:28 | <mark>freshness_scans | raw.scan_events | PASS | 9.6 | 30.0</mark> | scheduled__2026-12-15T04:15:00Z
+2026-12-15 03:28:09 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-15T03:15:00Z
+2026-12-15 03:28:09 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-15T03:15:00Z
+2026-12-15 03:28:09 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-15T03:15:00Z
+2026-12-15 03:28:09 | row_count_fct | mart.fct_shipments | PASS | 3392.0 | 3446.0 | scheduled__2026-12-15T03:15:00Z
+2026-12-15 03:28:09 | freshness_scans | raw.scan_events | PASS | 29.1 | 30.0 | scheduled__2026-12-15T03:15:00Z
+2026-12-15 02:28:40 | unique_event_id | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-15T02:15:00Z
+2026-12-15 02:28:40 | no_future_event_ts | raw.scan_events | PASS | 0.0 | 0.0 | scheduled__2026-12-15T02:15:00Z
+2026-12-15 02:28:40 | not_null_hs_code | mart.fct_shipments | PASS | 0.0 | 0.02 | scheduled__2026-12-15T02:15:00Z
+2026-12-15 02:28:40 | row_count_fct | mart.fct_shipments | PASS | 3396.0 | 3449.0 | scheduled__2026-12-15T02:15:00Z
+2026-12-15 02:28:40 | freshness_scans | raw.scan_events | PASS | 8.9 | 30.0 | scheduled__2026-12-15T02:15:00Z</pre></div></details><p class="soft small" style="margin-top:22px">Sentinel 0.2.0, deepseekv4.1-flash-1214. 13 model calls, 185670 input and 11993 output tokens, 23 tool calls, 51.2 s.</p></main><script>function o(){var e=location.hash&&document.getElementById(location.hash.slice(1));for(var p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(e)e.scrollIntoView({block:'center'})}addEventListener('hashchange',o);o();</script></body></html>
